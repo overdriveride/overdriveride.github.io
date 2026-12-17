@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en" data-alone data-scores="https://mlo-scores.ermac-games.workers.dev">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="Mona Lisa Overdrive: a neon 3D motorbike chase in the browser, on a computer or a phone.">
+<title>Mona Lisa Overdrive</title>
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Mona Lisa Overdrive: can you outrun them?">
+<meta property="og:description" content="A neon motorbike chase in your browser. Ramps, jumps, slow motion. Free, on a phone or a computer.">
+<meta property="og:url" content="https://overdriveride.github.io/">
+<meta property="og:image" content="https://overdriveride.github.io/preview.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#000000">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; overscroll-behavior: none; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+  #oops { position: absolute; color: #f66; font: 14px monospace; padding: 1em; white-space: pre-wrap; }
+</style>
+<script defer src="https://cloud.umami.is/script.js" data-website-id="6e92e172-e58a-4987-8443-8e7776885e1a" data-domains="vidalfontoura.github.io,overdriveride.github.io" data-performance="true" data-errors="true"></script>
+</head>
+<body>
+<canvas id="world"></canvas>
+<canvas id="hud"></canvas>
+<div id="oops" hidden></div>
+<script src="js/py.js?v=202612171334"></script>
+<script src="js/colours.js?v=202612171334"></script>
+<script src="js/sound.js?v=202612171334"></script>
+<script src="js/chase.js?v=202612171334"></script>
+<script src="js/gl.js?v=202612171334"></script>
+<script src="js/chasesound.js?v=202612171334"></script>
+<script src="js/touch.js?v=202612171334"></script>
+<script src="js/controls.js?v=202612171334"></script>  <!-- (which key does what: the player may change them) -->
+<script src="js/chase3d.js?v=202612171334"></script>
+<script src="js/cars3d.js?v=202612171334"></script>  <!-- (lorry cabs and lights) -->
+<script src="js/real3d.js?v=202612171334"></script>  <!-- (the detailed bike and cars) -->
+<script src="js/moon3d.js?v=202612171334"></script>  <!-- (the moon: its sky, its colony, the portal) -->
+<script src="js/mars3d.js?v=202612171334"></script>  <!-- (Mars: its sky, its storms, the aliens) -->
+<script src="js/ponies3d.js?v=202612171334"></script>  <!-- (Ponyland: its sky, its meadows, the ponies) -->
+<script src="js/bosch3d.js?v=202612171334"></script>  <!-- (the Garden of Earthly Delights: paradise, the garden, hell) -->
+<script src="js/bike3d.js?v=202612171334"></script>  <!-- (the bike in the corners, and what its rider sees) -->
+<script>
+  try {
+    const q = new URLSearchParams(location.search);
+    const app = new MR.chase3d.ChaseApp(document.getElementById("world"), document.getElementById("hud"),
+      { behind: !q.has("above"), view: q.has("first") ? "first" : q.has("above") ? "above" : null, sound: q.has("sound") ? q.get("sound") !== "off" : null, music: q.has("music") ? q.get("music") !== "off" : null, volume: q.get("volume") ? Number(q.get("volume")) : undefined,
+        difficulty: q.has("easy") ? "easy" : q.has("hard") ? "hard" : q.has("normal") ? "normal" : null });
+    window.app = app;
+    if (q.get("stage")) { app.from = Math.max(0, Math.min(MR.chase.STAGES.length, Number(q.get("stage")) || 1) - 1); app.restart(); }      // (?stage=2: practice from there)
+    if (q.get("seed")) app.game = new MR.chase.Chase({ seed: Number(q.get("seed")), difficulty: app.difficulty });   // (repeatable runs)
+    // (for screenshots: ?steps=N runs the game on N frames first, ?go presses ↑ to ride off)
+    if (q.has("go")) app.game.command("faster");
+    for (let i = 0; i < (Number(q.get("steps")) || 0); i++) {
+      app.game.step(1 / 30);
+      if (i === 90 && q.has("go")) app.game.command("faster");
+      if (q.get("turn") && i === Number(q.get("turn"))) app.game.command("turn");
+      if (q.has("lift")) {                     // (for screenshots: steer for the overpass ramps)
+        const g = app.game, r = g.vehicles.find((v) => v.kind === "lift" && v.y > g.y && v.y - g.y < 16);
+        if (r && !g.lifting) { g.to_x = r.x; g.hurt = 1; }
+      }
+      if (q.has("bridge")) {                   // (for screenshots: steer for the jump ramps)
+        const g = app.game, leap = g.vehicles.find((v) => v.kind === "leap" && v.y > g.y && v.y - g.y < 16);
+        if (leap && !g.cross) { g.to_x = leap.x; g.hurt = 1; }
+      }
+      if (q.has("bombs") && i % 25 === 0 && i > 60) app.game.command(["bomb", "oil", "emp", "focus"][(i / 25) % 4]);
+    }
+    if (q.get("send")) {                       // (for screenshots: chasers now, a moment later)
+      for (const k of q.get("send").split(",")) app.game.send(k);
+      for (let i = 0; i < (Number(q.get("after")) || 25); i++) app.game.step(1 / 30);
+    }
+    if (q.has("jumper")) {                     // (for screenshots: jumpers on a roof and in mid-leap)
+      const g = app.game, V = MR.chase.Vehicle;
+      g.vehicles = g.vehicles.filter((v) => Math.abs(v.y - g.y) > 14);
+      const car = new V("car", Math.min(4.5, g.x + 1.3), g.y + 3.2, g.speed), fed = new V("federal", Math.max(0.5, g.x - 1.3), g.y + 5, g.speed);
+      fed.jumper_cool = 99; g.vehicles.push(car, fed);
+      g.jumpers.push({ x: car.x, y: car.y, h: 0.55, state: "ride", on: car, t: 0, dur: 0, timer: 99, age: 0 });
+      g.jumpers.push({ x: (fed.x + g.x) / 2, y: g.y + 3.5, h: 1.3, state: "leap", on: "bike", from: [fed.x, fed.y, 0.6], t: 0.45, dur: 0.9, timer: 0, age: 0 });
+    }
+    if (q.has("paused")) app.paused = true;
+    app.run();
+    if (q.has("debug")) setTimeout(() => console.log("DEBUG", JSON.stringify({ proj: app.renderer.project(app.game, 2.5), ow: app.overlay.clientWidth,
+      oh: app.overlay.clientHeight, ih: innerHeight, iw: innerWidth, cw: app.renderer.canvas.clientWidth, hunters: app.game.vehicles.filter((v) => MR.chase.HUNTERS.includes(v.kind)).map((v) => app.game.y - v.y) })), 300);
+  } catch (e) {
+    const oops = document.getElementById("oops");
+    oops.hidden = false;
+    oops.textContent = "Something went wrong starting the chase:\n" + (e && e.stack || e);
+    throw e;
+  }
+</script>
+<script src="js/welcome.js?v=202612171334"></script>
+<script src="js/stats.js?v=202612171334"></script>
+<script src="js/scores.js?v=202612171334"></script>
+</body>
+</html>
