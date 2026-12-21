@@ -978,13 +978,14 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 let drag = null;
-canvas.addEventListener('pointerdown', e => { drag = {x: e.clientX, y: e.clientY, moved: 0}; canvas.setPointerCapture(e.pointerId); });
+const at = e => window.MOBILE && MOBILE.at ? MOBILE.at(e) : [e.clientX, e.clientY];   // where the finger is on the picture, which may be turned
+canvas.addEventListener('pointerdown', e => { const [x, y] = at(e); drag = {x, y, moved: 0}; canvas.setPointerCapture(e.pointerId); });
 canvas.addEventListener('pointermove', e => {
   if (!drag) return;
-  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  const [x, y] = at(e), dx = x - drag.x, dy = y - drag.y;
   drag.moved += Math.abs(dx) + Math.abs(dy);
   me.yaw -= dx * 0.004; me.pitch = Math.max(-1.2, Math.min(1.2, me.pitch - dy * 0.004));
-  drag.x = e.clientX; drag.y = e.clientY;
+  drag.x = x; drag.y = y;
 });
 canvas.addEventListener('pointerup', () => { if (drag && drag.moved < 6) greet(); drag = null; });
 
@@ -2776,7 +2777,7 @@ function greet() {
 }
 
 function resize() {
-  const w = innerWidth, h = innerHeight;
+  const [w, h] = window.MOBILE && MOBILE.size ? MOBILE.size() : [innerWidth, innerHeight];   // the phone layer may have turned the picture sideways
   renderer.setSize(w, h, false);
   camera.aspect = w / h; camera.updateProjectionMatrix();
 }

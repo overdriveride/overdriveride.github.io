@@ -46,7 +46,8 @@ const setDir = (dx, dy) => {                               // dx, dy in -1..1, u
 };
 const stickMove = e => {
   const r = stick.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-  let dx = (e.clientX - cx) / (r.width / 2), dy = (e.clientY - cy) / (r.height / 2); const m = Math.hypot(dx, dy); if (m > 1) { dx /= m; dy /= m; }
+  let dx = (e.clientX - cx) / (r.width / 2), dy = (e.clientY - cy) / (r.height / 2);
+  if (sideways) [dx, dy] = [dy, -dx];                      // the picture is turned a quarter: so are the thumb's directions const m = Math.hypot(dx, dy); if (m > 1) { dx /= m; dy /= m; }
   setDir(dx, dy);
 };
 stick.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); sid = e.pointerId; stick.setPointerCapture(sid); stickMove(e); audio(); });
@@ -87,6 +88,42 @@ const tips = document.createElement('div'); tips.id = 'tips';
 tips.innerHTML = 'Left thumb: walk (push to the edge to run). Drag anywhere to look. Tap someone, or press <b>Use</b>, to greet them or eat.';
 document.body.appendChild(tips); setTimeout(() => tips.remove(), 9000); tips.addEventListener('pointerdown', () => tips.remove());
 
-/* ---- turn the phone sideways ---- */
-try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (e) {}
+/* ---- turn the phone sideways, as the bike game does: held upright, a card asks for it ("or tap here, and the game turns itself").
+   A tap goes fullscreen and holds the screen sideways where the browser allows; where it cannot (iPhones), the game turns its own
+   picture a quarter turn and reads the fingers to match. Either sideways direction plays. ---- */
+const turn = document.createElement('div'); turn.id = 'turn'; turn.hidden = true;
+turn.innerHTML = '<i></i><div>Turn your phone sideways</div><small>or tap here, and the game turns itself</small>';
+document.body.appendChild(turn);
+const css2 = document.createElement('style');
+css2.textContent = `html.sideways body{position:fixed;left:0;top:0;width:var(--long);height:var(--short);transform-origin:0 0;transform:translateX(var(--short)) rotate(90deg)}
+#turn{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;text-align:center;padding:24px;
+  background:#2b1216f4;color:#f4ead6;font:600 26px/1.3 'Grenze Gotisch',Grenze,serif;touch-action:none}
+#turn[hidden]{display:none}
+#turn i{width:60px;height:106px;border:4px solid #f4ead6;border-radius:14px;box-shadow:0 0 22px #e9a7a066;animation:turnleft 2.4s ease-in-out infinite}
+#turn small{font:16px Grenze,serif;opacity:.85;max-width:22em}
+@keyframes turnleft{0%,25%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}`;
+document.head.appendChild(css2);
+let sideways = false, itself = false;
+const wide = () => {                                       // the whole screen, sideways, where the browser allows it
+  const el = document.documentElement; if (document.fullscreenElement || !el.requestFullscreen) return;
+  Promise.resolve(el.requestFullscreen({navigationUI: 'hide'})).then(() => screen.orientation.lock('landscape')).catch(() => {});
+};
+MB.size = () => sideways ? [innerHeight, innerWidth] : [innerWidth, innerHeight];
+MB.at = e => sideways ? [e.clientY, innerWidth - e.clientX] : [e.clientX, e.clientY];
+MB.turned = () => sideways;
+function look() {                                          // upright? turn the picture, or ask for the phone to be turned
+  const W = innerWidth, H = innerHeight, page = document.documentElement;
+  const side = H > W && itself, up = H > W && !side;
+  if (side !== sideways) { sideways = side; page.classList.toggle('sideways', side); }
+  for (const [k, v] of [['--long', H], ['--short', W]]) { if (side) page.style.setProperty(k, v + 'px'); else page.style.removeProperty(k); }
+  turn.hidden = !up;
+  resize();
+}
+turn.addEventListener('click', () => { wide(); setTimeout(() => { if (innerHeight > innerWidth) { itself = true; look(); } }, document.documentElement.requestFullscreen ? 700 : 0); });
+if (Q.has('turned')) itself = true;                       // test: as if tapped on a phone that cannot turn its screen
+addEventListener('resize', look); addEventListener('orientationchange', look); look();
+addEventListener('pointerdown', function first(e) {       // in landscape, the first tap also takes the whole screen
+  if (e.target.closest && e.target.closest('#turn')) return;
+  removeEventListener('pointerdown', first); if (innerWidth > innerHeight) wide();
+});
 })();
