@@ -1,0 +1,92 @@
+/* ---------- the phone version: on a touch screen, a thumbstick to walk (or steer the unicorn), drag anywhere else to look,
+   buttons for the keys, a lighter renderer, and a smaller layout. Nothing changes on a computer.
+   ?touch forces it on for testing. Loaded after the page's main script and uses its globals. ---------- */
+(() => {
+const touch = Q.has('touch') || matchMedia('(pointer: coarse)').matches || ('ontouchstart' in window && navigator.maxTouchPoints > 0);
+if (!touch) return;
+const MB = window.MOBILE = {on: true};
+document.documentElement.classList.add('touch');
+
+/* ---- a lighter renderer: fewer pixels, no shadows, a shorter view ---- */
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
+renderer.shadowMap.enabled = false;
+const fixShadows = () => edenScene.traverse(o => { if (o.isMesh && o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); });
+setTimeout(fixShadows, 100); setTimeout(fixShadows, 4000); setTimeout(fixShadows, 12000);   // models arrive over time
+// (the view distance stays: the sky dome sits far out)
+if (edenScene.fog) { edenScene.fog.near = 45; edenScene.fog.far = 190; }
+
+/* ---- layout ---- */
+const css = document.createElement('style');
+css.textContent = `
+html.touch #help{display:none}
+html.touch #title{font-size:24px;top:max(10px,env(safe-area-inset-top));left:14px}
+html.touch #sin{transform:scale(.72);transform-origin:top right}
+html.touch #near{bottom:auto;top:20%;font-size:15px}
+html.touch #say{top:auto;bottom:calc(150px + env(safe-area-inset-bottom));font-size:15px;max-width:86vw;padding:9px 13px}
+#stick{position:fixed;left:calc(18px + env(safe-area-inset-left));bottom:calc(18px + env(safe-area-inset-bottom));width:130px;height:130px;border-radius:50%;
+  background:radial-gradient(circle,#f4ead655 0,#f4ead630 60%,#f4ead618 100%);border:2px solid #f4ead6aa;touch-action:none;z-index:50}
+#stick i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:#f4ead6e6;box-shadow:0 2px 8px #0005}
+#pad{position:fixed;right:calc(14px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(3,58px);gap:10px;z-index:50;touch-action:none}
+#pad button{width:58px;height:58px;border-radius:50%;border:2px solid #f4ead6cc;background:#2b1216b8;color:#f4ead6;font:600 13px/1.05 Grenze,serif;padding:0;touch-action:none;user-select:none;-webkit-user-select:none}
+#pad button.big{grid-column:3;grid-row:2/4;height:126px;border-radius:30px;font-size:16px;background:#b3152ad0}
+#pad button:active,#pad button.down{background:#b3152a}
+#pad button[hidden]{visibility:hidden;display:block}
+#tips{position:fixed;left:50%;top:calc(52px + env(safe-area-inset-top));transform:translateX(-50%);max-width:88vw;padding:8px 14px;background:#f4ead6ee;border-radius:8px;font-size:14px;text-align:center;z-index:51;box-shadow:0 2px 10px #0004}
+`;
+document.head.appendChild(css);
+
+/* ---- the thumbstick: maps to the walking keys; pushed to the rim, it runs (or gallops) ---- */
+const stick = document.createElement('div'); stick.id = 'stick'; stick.innerHTML = '<i></i>'; document.body.appendChild(stick);
+const knob = stick.firstChild; let sid = null;
+const setDir = (dx, dy) => {                               // dx, dy in -1..1, up is -1
+  const m = Math.hypot(dx, dy);
+  keys.KeyW = dy < -0.3; keys.KeyS = dy > 0.45; keys.KeyA = dx < -0.35; keys.KeyD = dx > 0.35;
+  keys.ShiftLeft = m > 0.92 && dy < -0.3;
+  knob.style.transform = `translate(${dx * 38}px,${dy * 38}px)`;
+};
+const stickMove = e => {
+  const r = stick.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  let dx = (e.clientX - cx) / (r.width / 2), dy = (e.clientY - cy) / (r.height / 2); const m = Math.hypot(dx, dy); if (m > 1) { dx /= m; dy /= m; }
+  setDir(dx, dy);
+};
+stick.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); sid = e.pointerId; stick.setPointerCapture(sid); stickMove(e); audio(); });
+stick.addEventListener('pointermove', e => { if (e.pointerId === sid) stickMove(e); });
+const stickUp = e => { if (e.pointerId !== sid) return; sid = null; setDir(0, 0); };
+stick.addEventListener('pointerup', stickUp); stick.addEventListener('pointercancel', stickUp);
+
+/* ---- the buttons: each presses its key while held, so holding works where the game wants it (prying, diving) ---- */
+const press = (code, down) => document.body.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', {code, key: code, bubbles: true}));
+const pad = document.createElement('div'); pad.id = 'pad';
+const BTN = [['KeyF', 'Pay<br>respects'], ['KeyR', 'Ride'], ['KeyE', 'Use', 'big'], ['Space', 'Dive'], ['Escape', 'Back'], ['KeyM', 'Hum']];
+const btns = {};
+for (const [code, label, cls] of BTN) {
+  const b = document.createElement('button'); b.innerHTML = label; if (cls) b.className = cls; btns[code] = b;
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); b.setPointerCapture(e.pointerId); b.classList.add('down'); press(code, true); audio(); });
+  const up = e => { if (!b.classList.contains('down')) return; b.classList.remove('down'); press(code, false); };
+  b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('contextmenu', e => e.preventDefault());
+  pad.appendChild(b);
+}
+document.body.appendChild(pad);
+
+/* ---- show only the buttons that mean something right now ---- */
+let tick = 0;
+MB.tick = dt => {
+  tick -= dt; if (tick > 0) return; tick = 0.25;
+  const n = window.nearest || (typeof nearest !== 'undefined' ? nearest : null);
+  const riding = U && U.riding, nearU = U && Math.hypot(me.x - U.x, me.z - U.z) < 5 && (U.pets || 0) >= 2;
+  btns.KeyR.hidden = !(riding || nearU); btns.KeyR.innerHTML = riding ? 'Climb<br>down' : 'Ride';
+  btns.KeyF.hidden = !(n && n.name === 'God');
+  btns.Space.hidden = !(window.WATER && (WATER.swim || WATER.under || WATER.inGrotto || WATER.speedK < 1));
+  btns.Escape.hidden = !document.getElementById('earthlens');
+  btns.KeyM.hidden = !(window.GAME && GAME.hunt);
+  btns.KeyE.innerHTML = riding ? 'Use' : n ? (n.use ? 'Use' : 'Greet') : 'Use';
+};
+
+/* ---- a short first-time tip in place of the keyboard help ---- */
+const tips = document.createElement('div'); tips.id = 'tips';
+tips.innerHTML = 'Left thumb: walk (push to the edge to run). Drag anywhere to look. Tap someone, or press <b>Use</b>, to greet them or eat.';
+document.body.appendChild(tips); setTimeout(() => tips.remove(), 9000); tips.addEventListener('pointerdown', () => tips.remove());
+
+/* ---- turn the phone sideways ---- */
+try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (e) {}
+})();

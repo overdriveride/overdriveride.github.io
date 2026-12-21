@@ -1,0 +1,2875 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Eden: a walk in Bosch's garden</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@600&family=Grenze:wght@400;600&display=swap">
+<style>
+:root{--ink:#2b1216;--paper:#f4ead6;--rose:#e9a7a0}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#cfe0e4;font:17px/1.4 Grenze,Georgia,serif;color:var(--ink)}
+canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+canvas:active{cursor:grabbing}
+#title{position:fixed;left:20px;top:14px;margin:0;font:600 34px/1 'Grenze Gotisch',serif;color:var(--paper);text-shadow:0 1px 3px #0007;pointer-events:none}
+#help{position:fixed;left:20px;bottom:16px;max-width:520px;padding:10px 14px;background:#f4ead6e6;border-radius:6px;box-shadow:0 2px 10px #0003}
+#help kbd{font:600 14px Grenze,serif;padding:0 5px;border:1px solid #8a6a5a;border-radius:3px;background:#fff8ee}
+#near{position:fixed;left:50%;bottom:22%;transform:translateX(-50%);padding:6px 14px;background:#2b1216d9;color:var(--paper);border-radius:20px;font-size:18px;pointer-events:none;white-space:nowrap}
+#say{position:fixed;left:50%;top:14%;transform:translateX(-50%);max-width:min(620px,90vw);padding:12px 18px;background:#f4ead6f2;border-left:4px solid #b3152a;border-radius:4px;box-shadow:0 3px 14px #0004;font-size:19px}
+#say b{font-family:'Grenze Gotisch',serif;font-weight:600;color:#b3152a;margin-right:6px}
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .6s}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:#e9a7a0;transition:opacity .8s}
+#load div{text-align:center}
+#load h1{margin:0 0 6px;font:600 48px/1 'Grenze Gotisch',serif}
+#bar{width:260px;height:6px;margin:12px auto 0;background:#fff6;border-radius:3px;overflow:hidden}
+#bar i{display:block;height:100%;width:0;background:#b3152a;transition:width .2s}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<h1 id="title">Eden</h1>
+<div id="help"><kbd>W A S D</kbd> or arrows to walk, <kbd>Shift</kbd> to run, drag to look. <kbd>E</kbd> or click to greet whoever is near. <kbd>F</kbd> before God to pay respects. <kbd>H</kbd> hides this.</div>
+<div id="near" hidden></div>
+<div id="say" hidden></div>
+<div id="fade"></div>
+<div id="load"><div><h1>Eden</h1><span id="lt">Planting the garden…</span><div id="bar"><i></i></div></div></div>
+<script>
+if (new URLSearchParams(location.search).has('hell')) {
+  document.getElementById('load').style.cssText = 'background:#100302;color:#f1cd95';
+  document.querySelector('#load h1').textContent = 'Hell';
+  document.getElementById('lt').textContent = 'Descending into the cavern…';
+}
+</script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="meshopt_decoder.js"></script>
+<script src="meshopt_simplifier.js"></script>
+<script src="hell-motion.js"></script>
+<script>
+const T = THREE, $ = s => document.querySelector(s);
+const canvas = $('#view');
+const renderer = new T.WebGLRenderer({canvas, antialias: true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputEncoding = T.sRGBEncoding;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = T.PCFSoftShadowMap;
+const edenScene = new T.Scene(), hellScene = new T.Scene();
+let scene = edenScene;
+hellScene.fog = new T.Fog('#140604', 6, 48);
+hellScene.background = new T.Color('#140604');
+hellScene.add(new T.HemisphereLight('#f6f1de', '#5d6a32', 0.25));
+const HORIZON = new T.Color('#e6ecd8');
+scene.fog = new T.Fog(HORIZON, 60, 230);
+const camera = new T.PerspectiveCamera(60, 1, 0.1, 600);
+
+/* ---------- sky: the pale band at the horizon and the blue above, as in the painting ---------- */
+scene.add(new T.Mesh(new T.SphereGeometry(500, 32, 16), new T.ShaderMaterial({
+  side: T.BackSide, depthWrite: false, fog: false,
+  uniforms: {lo: {value: HORIZON}, hi: {value: new T.Color('#7fa6c4')}},
+  vertexShader: 'varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: 'uniform vec3 lo,hi;varying vec3 p;void main(){gl_FragColor=vec4(mix(lo,hi,smoothstep(-.02,.45,p.y)),1.);}'
+})));
+
+/* ---------- light ---------- */
+const hemi = new T.HemisphereLight('#f6f1de', '#5d6a32', 0.7);
+scene.add(hemi);
+const sun = new T.DirectionalLight('#fff3d8', 0.9);
+sun.position.set(-40, 70, 30);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, {left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 200});
+sun.shadow.bias = -0.0005;
+scene.add(sun, sun.target);
+
+/* ---------- ground: rolling meadow, hills rising behind, hollows for the ponds ---------- */
+const PONDS = [
+  {x: 0, z: -24, r: 15},    // the pond of the Fountain of Life
+  {x: -24, z: -30, r: 9},   // the inlet on the left where the animals drink
+  {x: 9, z: 17, r: 5.5},    // the dark pool at the bottom of the panel
+];
+const WATER_Y = -0.35;
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+// smooth value noise, for the patchy colour of the meadow and its small bumps
+const hash = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); };
+function noise(x, z) {
+  const i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j;
+  const u = fx * fx * (3 - 2 * fx), w = fz * fz * (3 - 2 * fz);
+  const a = hash(i, j), b = hash(i + 1, j), c = hash(i, j + 1), d = hash(i + 1, j + 1);
+  return a + (b - a) * u + (c - a) * w + (a - b - c + d) * u * w;
+}
+const fbm = (x, z) => 0.55 * noise(x, z) + 0.3 * noise(x * 2.1 + 5, z * 2.1 + 9) + 0.15 * noise(x * 4.3 + 2, z * 4.3 + 7);
+const WADI = [[10, -62], [8.5, -72], [12, -81], [9, -90], [11, -99], [10, -112]];
+function wadiDist(x, z) {
+  let best = 1e9;
+  for (let i = 0; i < WADI.length - 1; i++) {
+    const [ax, az] = WADI[i], [bx, bz] = WADI[i + 1], dx = bx - ax, dz = bz - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+    best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t));
+  }
+  return best;
+}
+function height(x, z) {
+  let h = 0.7 * Math.sin(x * 0.07) * Math.cos(z * 0.06) + 0.45 * Math.sin(x * 0.031 + 1) * Math.sin(z * 0.045 + 2);
+  h += (fbm(x * 0.12, z * 0.12) - 0.5) * 0.6;                                // small hummocks
+  h += Math.max(0, -z - 45) * 0.16 + Math.max(0, -z - 80) * 0.25;           // hills behind
+  h += Math.max(0, -x - 45) * 0.2;                                          // a gentle wall on the left
+  h += Math.min(Math.max(0, x - 45), 16) * 0.2 - Math.max(0, x - 61) * 0.02;  // on the right a ridge, then the far plateau of the Socotra trees
+  if (z < -60 && x > -6 && x < 26) {                                         // a wadi cut into the hills behind the fountain (wadi.js dresses it)
+    const d = wadiDist(x, z), floor = Math.max(0, -z - 45) * 0.07 + 0.2;
+    h = h + (floor - h) * smooth(8.5, 2.8, d) * smooth(-62, -68, z);
+  }
+  const edge = 120 + 2.5 * Math.sin(z * 0.06);                               // the plateau ends in limestone cliffs over the sea
+  h -= smooth(edge, edge + 3.5, x) * (9.6 + Math.max(0, -z - 45) * 0.16 + Math.max(0, -z - 80) * 0.25) + Math.max(0, x - edge - 3.5) * 0.3;   // the back hills stop at the cliffs too
+  for (const p of PONDS) {
+    const d = Math.hypot(x - p.x, z - p.z);
+    const flat = smooth(p.r * 1.8, p.r * 1.1, d);
+    h = h * (1 - flat) + 0.05 * flat;                                        // flatten the banks
+    h -= smooth(p.r * 1.05, p.r * 0.55, d) * 1.6;                            // carve the basin
+  }
+  return h;
+}
+/* a small painted texture, drawn once on a canvas: short grass strokes in light and dark */
+function strokeTexture(size, strokes, draw) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const x = c.getContext('2d');
+  draw(x, size, strokes);
+  const t = new T.CanvasTexture(c);
+  t.wrapS = t.wrapT = T.RepeatWrapping;
+  t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  t.encoding = T.sRGBEncoding;
+  return t;
+}
+let seed = 7;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const onLand = (x, z, margin = 1.25) => !PONDS.some(p => Math.hypot(x - p.x, z - p.z) < p.r * margin);
+const CLEAR = [[-14, 5, 10], [21, -13, 10], [-32, -78, 16], [12, -40, 10], [-22, -18, 8], [0, 7, 6]];   // landmarks, paths, the three figures
+const clearOf = (x, z) => !CLEAR.some(([cx, cz, cr]) => Math.hypot(x - cx, z - cz) < cr);
+
+{
+  const grassTex = strokeTexture(512, 5000, (x, n, k) => {
+    x.fillStyle = '#d9d9cf'; x.fillRect(0, 0, n, n);
+    for (let i = 0; i < k; i++) {
+      const px = rnd() * n, py = rnd() * n, l = 3 + rnd() * 9, a = -Math.PI / 2 + (rnd() - 0.5) * 0.9, v = 150 + rnd() * 110;
+      x.strokeStyle = `rgba(${v * 0.92 | 0},${v | 0},${v * 0.78 | 0},${0.35 + rnd() * 0.4})`;
+      x.lineWidth = 0.8 + rnd() * 1.4;
+      x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(a) * l, py + Math.sin(a) * l); x.stroke();
+    }
+  });
+  grassTex.repeat.set(110, 110);
+
+  // Keep the one-metre grid under the player and along the banks. Beyond the
+  // walkable area, use a wider spacing on the same grid to avoid cracks.
+  function terrainAxis(lo, hi) {
+    const axis = [];
+    for (let p = -160; p <= 160; p += p < lo || p >= hi ? 4 : 1) axis.push(p);
+    return axis;
+  }
+  const xs = terrainAxis(-64, 64), zs = terrainAxis(-100, 44);
+  const g = new T.PlaneGeometry(320, 320, xs.length - 1, zs.length - 1);
+  const pos = g.attributes.position, col = [], c = new T.Color();
+  // the meadow of the painting: warm yellow-green, deeper green patches, a darker foreground
+  const light = new T.Color('#a2ad48'), mid = new T.Color('#82993b'), deep = new T.Color('#557229');
+  const mud = new T.Color('#6e6038'), sand = new T.Color('#b9a86a');
+  for (let i = 0; i < pos.count; i++) {
+    const x = xs[i % xs.length], z = zs[Math.floor(i / xs.length)], y = height(x, z);
+    pos.setXYZ(i, x, y, z);
+    g.attributes.uv.setXY(i, (160+x)/320, (160-z)/320);
+    const n = fbm(x * 0.05, z * 0.05), m = fbm(x * 0.21 + 3, z * 0.21 + 1);
+    c.copy(light).lerp(mid, smooth(0.35, 0.6, n)).lerp(deep, smooth(0.55, 0.8, n) * 0.8);
+    c.lerp(deep, smooth(10, 35, z) * 0.35);                         // the foreground is darker, as in the panel
+    c.multiplyScalar(0.92 + 0.16 * m);
+    let shore = 1;
+    for (const p of PONDS) shore = Math.min(shore, (Math.hypot(x - p.x, z - p.z) - p.r * 1.02) / (p.r * 0.25));
+    if (shore < 1) c.lerp(sand, (1 - Math.max(0, shore)) * 0.55);   // a sandy rim
+    if (y < WATER_Y + 0.15) c.lerp(mud, Math.min(1, (WATER_Y + 0.15 - y) * 2));
+    col.push(c.r, c.g, c.b);
+  }
+  g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  const ground = new T.Mesh(g, new T.MeshStandardMaterial({vertexColors: true, map: grassTex, roughness: 1, metalness: 0}));
+  ground.receiveShadow = true;
+  scene.add(ground);
+}
+
+/* ---------- water: still and glassy, lighter at the edge ---------- */
+for (const p of PONDS) {
+  const dark = p === PONDS[2];
+  const w = new T.Mesh(new T.CircleGeometry(p.r * 1.12, 64), new T.MeshStandardMaterial({
+    color: dark ? '#1d2a2b' : '#4f86a6', roughness: 0.08, metalness: 0.15, transparent: true, opacity: dark ? 0.94 : 0.88}));
+  w.rotation.x = -Math.PI / 2;
+  w.position.set(p.x, WATER_Y, p.z);
+  w.receiveShadow = true;
+  scene.add(w);
+}
+
+const SHARED = {};
+const TREE_SPOTS = [];                                   // where the modelled fruit trees stand: [x, z, size]
+/* ---------- grass tufts, reeds at the water and small flowers ---------- */
+{
+  const bladeTex = strokeTexture(128, 22, (x, n, k) => {
+    for (let i = 0; i < k; i++) {
+      const bx = 10 + rnd() * (n - 20), h = n * (0.45 + rnd() * 0.55), lean = (rnd() - 0.5) * 30, w = 3 + rnd() * 3;
+      const gr = x.createLinearGradient(0, n, 0, n - h);
+      gr.addColorStop(0, '#6f7f3a'); gr.addColorStop(1, '#e6e8b0');
+      x.fillStyle = gr;
+      x.beginPath(); x.moveTo(bx - w, n); x.quadraticCurveTo(bx + lean * 0.3, n - h * 0.6, bx + lean, n - h); x.lineTo(bx + w, n); x.fill();
+    }
+  });
+  // three crossed cards make a tuft that reads from every side
+  const card = new T.PlaneGeometry(1, 1); card.translate(0, 0.5, 0);
+  const parts = [0, 60, 120].map(a => card.clone().rotateY(a * Math.PI / 180));
+  const tuft = new T.BufferGeometry();
+  const merge = (list) => {
+    const P = [], N = [], U = [], I = []; let off = 0;
+    for (const q of list) {
+      P.push(...q.attributes.position.array); N.push(...q.attributes.normal.array); U.push(...q.attributes.uv.array);
+      I.push(...q.index.array.map(v => v + off)); off += q.attributes.position.count;
+    }
+    tuft.setAttribute('position', new T.Float32BufferAttribute(P, 3));
+    tuft.setAttribute('normal', new T.Float32BufferAttribute(N, 3));
+    tuft.setAttribute('uv', new T.Float32BufferAttribute(U, 2));
+    tuft.setIndex(I);
+  };
+  merge(parts);
+  const mat = new T.MeshLambertMaterial({map: bladeTex, alphaTest: 0.45, side: T.DoubleSide});
+  const COUNT = 9000, REEDS = 1600;
+  const grass = new T.InstancedMesh(tuft, mat, COUNT + REEDS);
+  const m = new T.Matrix4(), q = new T.Quaternion(), sc = new T.Vector3(), at = new T.Vector3(), col = new T.Color(), up = new T.Vector3(0, 1, 0);
+  let n = 0;
+  for (let tries = 0; n < COUNT && tries < COUNT * 4; tries++) {
+    const r = Math.sqrt(rnd()) * 70, a = rnd() * Math.PI * 2;
+    const x = Math.cos(a) * r * 0.95, z = -14 + Math.sin(a) * r * 0.85;
+    if (!onLand(x, z, 1.08) || Math.abs(x) > 60) continue;
+    const s = 0.1 + rnd() * 0.2;
+    q.setFromAxisAngle(up, rnd() * Math.PI * 2);
+    m.compose(at.set(x, height(x, z) - 0.03, z), q, sc.set(s * 1.3, s, s * 1.3));
+    grass.setMatrixAt(n, m);
+    const v = fbm(x * 0.05, z * 0.05);
+    grass.setColorAt(n, col.setHSL(0.17 + rnd() * 0.04, 0.42, 0.62 - v * 0.18 + rnd() * 0.08));
+    n++;
+  }
+  // reeds: tall dark blades in a ring just inside each bank
+  for (let i = 0; i < REEDS; i++) {
+    const p = PONDS[i % 2], a = rnd() * Math.PI * 2, d = p.r * (0.98 + rnd() * 0.16);
+    if (rnd() < 0.7 || noise(a * 3, p.x) < 0.45) continue;    // reeds grow in clumps, not a fence
+    const x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d, s = 0.35 + rnd() * 0.6;
+    q.setFromAxisAngle(up, rnd() * Math.PI * 2);
+    m.compose(at.set(x, Math.max(height(x, z), WATER_Y) - 0.05, z), q, sc.set(0.6, s, 0.6));
+    grass.setMatrixAt(n, m);
+    grass.setColorAt(n, col.setHSL(0.22, 0.4, 0.3 + rnd() * 0.08));
+    n++;
+  }
+  grass.count = n;
+  grass.instanceMatrix.needsUpdate = true;
+  if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
+  scene.add(grass);
+  SHARED.tuft = tuft; SHARED.blade = bladeTex;
+
+  // flowers: tiny white, pink and yellow heads scattered in the grass
+  const FL = 2200, petal = new T.IcosahedronGeometry(0.03, 0);
+  const flowers = new T.InstancedMesh(petal, new T.MeshLambertMaterial(), FL);
+  const tones = ['#fbf6ea', '#f3c6cf', '#f2dc6a', '#ffffff', '#e9a7a0'];
+  let f = 0;
+  for (let tries = 0; f < FL && tries < FL * 4; tries++) {
+    const x = (rnd() - 0.5) * 100, z = 28 - rnd() * 90;
+    if (!onLand(x, z, 1.15)) continue;
+    m.compose(at.set(x, height(x, z) + 0.08 + rnd() * 0.08, z), q.identity(), sc.setScalar(0.6 + rnd() * 0.7));
+    flowers.setMatrixAt(f, m);
+    flowers.setColorAt(f, col.set(tones[Math.floor(rnd() * tones.length)]));
+    f++;
+  }
+  flowers.count = f;
+  scene.add(flowers);
+}
+
+/* ---------- trees as Bosch paints them: crowns built from many small clumps of round leaves,
+   lit yellow-green on top and dark underneath, thin dark trunks, red and orange fruit ---------- */
+{
+  const leafTex = strokeTexture(256, 900, (x, n, k) => {
+    x.fillStyle = '#7d7d7d'; x.fillRect(0, 0, n, n);
+    for (let i = 0; i < k; i++) {                       // little round leaves, each with a dark rim
+      const px = rnd() * n, py = rnd() * n, r = 3 + rnd() * 5, v = 120 + rnd() * 135;
+      x.fillStyle = `rgb(${v * 0.55 | 0},${v * 0.6 | 0},${v * 0.5 | 0})`; x.beginPath(); x.arc(px, py, r + 1.2, 0, 7); x.fill();
+      x.fillStyle = `rgb(${v | 0},${v | 0},${v * 0.86 | 0})`; x.beginPath(); x.arc(px, py, r, 0, 7); x.fill();
+    }
+  });
+  leafTex.repeat.set(2, 2);
+  // one lumpy ball geometry, reused for every clump
+  const clumpGeo = new T.SphereGeometry(1, 10, 7);
+  {
+    const p = clumpGeo.attributes.position, v = new T.Vector3();
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i);
+      const s = 1 + 0.22 * (noise(v.x * 2.6 + 4, v.y * 2.6 + v.z * 2) - 0.5) * 2;
+      p.setXYZ(i, v.x * s, v.y * s * 0.85, v.z * s);
+    }
+    clumpGeo.computeVertexNormals();
+  }
+  const trunkGeo = new T.CylinderGeometry(0.07, 0.13, 1, 7); trunkGeo.translate(0, 0.5, 0);
+  const clumps = [], trunks = [], fruits = [];
+
+  // kind: orchard (dark, fruiting), poplar (narrow, yellow-green, feathery), bush (low, dark)
+  const KIND = {
+    orchard: {trunk: [2.0, 3.0], w: [1.4, 2.0], h: [2.6, 3.6], n: 14, r: [0.55, 0.85], dark: '#22381a', lit: '#7f9a3a', fruit: 0.5},
+    poplar:  {trunk: [1.6, 2.4], w: [0.7, 1.0], h: [3.0, 4.6], n: 10, r: [0.4, 0.6],  dark: '#3d5524', lit: '#a9b850', fruit: 0},
+    bush:    {trunk: [0, 0],     w: [1.0, 1.7], h: [1.0, 1.5], n: 7,  r: [0.45, 0.7], dark: '#21331a', lit: '#5f7a2f', fruit: 0.3},
+  };
+  const lerp = ([a, b]) => a + rnd() * (b - a);
+  function tree(kind, x, z) {
+    if (kind !== 'bush') { TREE_SPOTS.push([x, z, kind === 'poplar' ? 0.75 : 1]); return; }
+    const K = KIND[kind], y0 = height(x, z) - 0.05, th = lerp(K.trunk), w = lerp(K.w), h = lerp(K.h);
+    if (th) trunks.push([x, y0, z, th + h * 0.3]);
+    const cy = y0 + th + h * 0.5;
+    const dark = new T.Color(K.dark), lit = new T.Color(K.lit);
+    for (let i = 0; i < K.n; i++) {
+      // spread the clumps through an egg-shaped crown, more of them on the outside
+      const a = rnd() * Math.PI * 2, u = rnd() * 2 - 1, rr = 0.55 + 0.45 * Math.sqrt(rnd());
+      const s = Math.sqrt(1 - u * u);
+      const px = x + Math.cos(a) * s * w * rr * 0.75, py = cy + u * h * 0.5 * rr * 0.8, pz = z + Math.sin(a) * s * w * rr * 0.75;
+      const r = lerp(K.r) * (kind === 'bush' ? 1 : 1 - 0.25 * Math.max(0, u));
+      const lightness = Math.min(1, Math.max(0, (u + 1) / 2 * 0.85 + rnd() * 0.25));   // lit from above
+      clumps.push([px, py, pz, r, new T.Color().copy(dark).lerp(lit, lightness)]);
+      if (rnd() < K.fruit) {
+        const fa = rnd() * Math.PI * 2;
+        fruits.push([px + Math.cos(fa) * r * 0.85, py + (rnd() - 0.3) * r * 0.6, pz + Math.sin(fa) * r * 0.85, kind === 'bush' ? '#e8862a' : rnd() < 0.6 ? '#c8321f' : '#e0662a']);
+      }
+    }
+  }
+  const free = (x, z, m = 1.6) => onLand(x, z, m) && clearOf(x, z) && !(Math.abs(x) < 4 && z > -9 && z < 18);
+  // the orchard behind God, Adam and Eve, open in the middle so the fountain stays in view
+  for (let i = 0; i < 70; i++) {
+    const side = rnd() < 0.5 ? -1 : 1, x = side * (5 + rnd() * 14), z = -1 - rnd() * 7;
+    if (free(x, z)) tree('orchard', x, z);
+  }
+  // a darker wood on the slope far behind the pond, like the band of trees at the top of the panel
+  for (let i = 0; i < 70; i++) {
+    const x = (rnd() - 0.5) * 110, z = -50 - rnd() * 16;
+    if (free(x, z)) tree(rnd() < 0.7 ? 'orchard' : 'poplar', x, z);
+  }
+  // slender trees dotted over the open meadow
+  for (let i = 0; i < 45; i++) {
+    const x = (rnd() - 0.5) * 100, z = 22 - rnd() * 70;
+    if (free(x, z, 1.8)) tree('poplar', x, z);
+  }
+  // dark bushes along the banks, at the foot of the rocks and at the edges
+  for (let i = 0; i < 70; i++) {
+    const p = PONDS[i % 3], a = rnd() * Math.PI * 2, d = p.r * (1.5 + rnd() * 0.8);
+    const x = i % 4 === 0 ? (rnd() < 0.5 ? -1 : 1) * (35 + rnd() * 15) : p.x + Math.cos(a) * d;
+    const z = i % 4 === 0 ? 25 - rnd() * 70 : p.z + Math.sin(a) * d;
+    if (free(x, z, 1.4)) tree('bush', x, z);
+  }
+  for (let i = 0; i < 6; i++) tree('bush', 18 + rnd() * 8, -6 - rnd() * 10);   // round the serpent's rock
+
+  const mat = new T.MeshStandardMaterial({map: leafTex, roughness: 0.95});
+  const cm = new T.InstancedMesh(clumpGeo, mat, clumps.length);
+  const m = new T.Matrix4(), q = new T.Quaternion(), sc = new T.Vector3(), at = new T.Vector3(), up = new T.Vector3(0, 1, 0);
+  clumps.forEach(([x, y, z, r, c], i) => {
+    q.setFromAxisAngle(up, rnd() * 6.28);
+    cm.setMatrixAt(i, m.compose(at.set(x, y, z), q, sc.setScalar(r)));
+    cm.setColorAt(i, c);
+  });
+  cm.castShadow = cm.receiveShadow = true;
+  scene.add(cm);
+  const tm = new T.InstancedMesh(trunkGeo, new T.MeshStandardMaterial({color: '#3b2c1e', roughness: 1}), trunks.length);
+  trunks.forEach(([x, y, z, h], i) => tm.setMatrixAt(i, m.compose(at.set(x, y, z), q.identity(), sc.set(1, h, 1))));
+  tm.castShadow = true;
+  scene.add(tm);
+  const fm = new T.InstancedMesh(new T.SphereGeometry(0.09, 8, 6), new T.MeshStandardMaterial({roughness: 0.5}), fruits.length);
+  fruits.forEach(([x, y, z, c], i) => { fm.setMatrixAt(i, m.compose(at.set(x, y, z), q.identity(), sc.setScalar(1))); fm.setColorAt(i, new T.Color(c)); });
+  scene.add(fm);
+
+  // the big spiky agave-like plants at the foot of the dragon tree and along the left edge
+  const spikes = new T.InstancedMesh(SHARED.tuft, new T.MeshLambertMaterial({map: SHARED.blade, alphaTest: 0.45, side: T.DoubleSide}), 60);
+  let k = 0;
+  for (let i = 0; i < 60; i++) {
+    const near = i < 24, x = near ? -14 + (rnd() - 0.5) * 9 : -30 - rnd() * 12, z = near ? 8 + rnd() * 6 : 20 - rnd() * 40;
+    if (!onLand(x, z)) continue;
+    const s = 1.1 + rnd() * 1.1;
+    q.setFromAxisAngle(up, rnd() * 6.28);
+    spikes.setMatrixAt(k, m.compose(at.set(x, height(x, z) - 0.05, z), q, sc.set(s * 1.6, s, s * 1.6)));
+    spikes.setColorAt(k, new T.Color().setHSL(0.24, 0.35, 0.3 + rnd() * 0.12));
+    k++;
+  }
+  spikes.count = k;
+  spikes.castShadow = true;
+  scene.add(spikes);
+}
+
+/* ---------- the swarm of birds over the pink rock at the top left of the panel: they pour out of
+   the hole in the rock, ring its spire, then stream away across the sky and come back ---------- */
+function makeFlock({points, N, color, speed, size, spread, flapRate}) {
+  const ring = new T.CatmullRomCurve3(points, true, 'centripetal');
+  const wing = new T.BufferGeometry();
+  wing.setAttribute('position', new T.Float32BufferAttribute([0, 0, -0.18, 0, 0, 0.14, 0.62, 0, -0.08], 3));   // one wing, body at x=0
+  const mat = new T.MeshBasicMaterial({color, side: T.DoubleSide});
+  const L = new T.InstancedMesh(wing, mat, N), R = new T.InstancedMesh(wing, mat, N);
+  L.frustumCulled = R.frustumCulled = false;
+  edenScene.add(L, R);
+  const birds = Array.from({length: N}, (_, i) => ({
+    u: i / N + (Math.random() - 0.5) * 0.004,
+    off: new T.Vector3((Math.random() - 0.5) * spread, (Math.random() - 0.5) * spread * 0.6, (Math.random() - 0.5) * spread),
+    phase: Math.random() * 6.28, rate: flapRate + Math.random() * 5, size: size * (0.8 + Math.random() * 0.5),
+  }));
+  const pos = new T.Vector3(), ahead = new T.Vector3(), m = new T.Matrix4(), q = new T.Quaternion(), q2 = new T.Quaternion(),
+        look = new T.Matrix4(), up = new T.Vector3(0, 1, 0), fwd = new T.Vector3(0, 0, 1), sc = new T.Vector3();
+  return function update(t) {
+    for (let i = 0; i < N; i++) {
+      const b = birds[i], u = Math.min(0.9999, (((b.u + t * speed) % 1) + 1) % 1);
+      ring.getPointAt(u, pos); ring.getPointAt((u + 0.002) % 1, ahead);
+      const wob = Math.sin(t * 0.7 + b.phase);
+      pos.add(b.off).addScaledVector(up, wob * 0.6); ahead.add(b.off).addScaledVector(up, wob * 0.6);
+      look.lookAt(ahead, pos, up); q.setFromRotationMatrix(look);
+      const flap = Math.sin(t * b.rate + b.phase) * 0.7;
+      sc.setScalar(b.size);
+      L.setMatrixAt(i, m.compose(pos, q2.setFromAxisAngle(fwd, flap).premultiply(q), sc));
+      sc.x = -b.size;
+      R.setMatrixAt(i, m.compose(pos, q2.setFromAxisAngle(fwd, -flap).premultiply(q), sc));
+    }
+    L.instanceMatrix.needsUpdate = R.instanceMatrix.needsUpdate = true;
+  };
+}
+const SWARM = (() => {
+  const c = new T.Vector3(-32, height(-32, -78) - 1.5, -78), H = 30;          // the rock castle
+  const P = (x, y, z) => new T.Vector3(c.x + x, c.y + y * H, c.z + z);
+  const flocks = [];
+  // the dark swarm pouring out of the hole in the rock
+  flocks.push(makeFlock({N: 360, color: '#2a2520', speed: 0.006, size: 1, spread: 3.5, flapRate: 9, points: [                                          // out of the hole, round the spire
+    P(2, 0.5, 7), P(-6, 0.62, 9), P(-12, 0.85, 4), P(-10, 1.1, -4), P(-2, 1.25, -8), P(7, 1.2, -5),
+    P(11, 1.0, 3), P(7, 0.75, 9), P(-4, 0.9, 12), P(-18, 1.05, 10), P(-34, 1.25, 2),   // ...and off across the sky
+    P(-44, 1.35, -14), P(-30, 1.4, -26), P(-8, 1.3, -20), P(6, 0.9, -6), P(5, 0.6, 4),
+  ]}));
+  // white doves fluttering low round the foot of the rock, where Bosch paints them
+  flocks.push(makeFlock({N: 70, color: '#f4f1ea', speed: 0.012, size: 0.75, spread: 2.5, flapRate: 11, points: [
+    P(12, 0.12, 10), P(4, 0.2, 16), P(-8, 0.16, 14), P(-16, 0.28, 6), P(-12, 0.4, -2), P(0, 0.3, 2), P(10, 0.2, 2),
+  ]}));
+  // a white flock high in the sky over the blue mountains, top right of the panel
+  const M = (x, y, z) => new T.Vector3(x, y, z);
+  flocks.push(makeFlock({N: 110, color: '#f7f4ee', speed: 0.004, size: 1.3, spread: 6, flapRate: 8, points: [
+    M(10, 48, -95), M(30, 56, -85), M(52, 50, -100), M(45, 44, -125), M(20, 52, -130), M(4, 46, -112),
+  ]}));
+  // dark swallows darting along the right-hand edge of the sky
+  flocks.push(makeFlock({N: 24, color: '#1f2630', speed: 0.009, size: 1.1, spread: 9, flapRate: 13, points: [
+    M(48, 30, -70), M(66, 36, -82), M(70, 26, -100), M(55, 22, -88),
+  ]}));
+  const update = t => flocks.forEach(f => f(t));
+  update.add = f => flocks.push(f);
+  return update;
+})();
+// pale birds streaming into a small dark cave in the blue mountain: the cave is put where a ray
+// actually meets the rock, once the mountain has loaded
+function addCave() {
+  const hill = named.find(n => n.name === 'The blue mountains');
+  if (!hill) return;
+  hill.g.updateMatrixWorld(true);
+  // r128 cannot raycast compressed meshes, so look through the vertices: the rock point nearest the
+  // meadow (largest z) on the left flank, about 10 m above the ground, becomes the cave mouth
+  const v = new T.Vector3(), best = new T.Vector3(), nrm = new T.Vector3(), n = new T.Vector3();
+  let top = -1e9;
+  hill.g.traverse(o => {
+    if (!o.isMesh) return;
+    const P = o.geometry.attributes.position, N = o.geometry.attributes.normal;
+    for (let i = 0; i < P.count; i += 3) {
+      v.set(comp(P, i, 0), comp(P, i, 1), comp(P, i, 2)).applyMatrix4(o.matrixWorld);
+      const above = v.y - height(v.x, v.z);
+      if (v.x < 16 || v.x > 30 || above < 7 || above > 14) continue;
+      if (v.z > top) { top = v.z; best.copy(v); if (N) nrm.set(comp(N, i, 0), comp(N, i, 1), comp(N, i, 2)).transformDirection(o.matrixWorld); }
+    }
+  });
+  if (top < -1e8) return;
+  n.copy(nrm.lengthSq() > 0.1 ? nrm : new T.Vector3(0, 0, 1)); n.y *= 0.3; n.normalize();
+  const hit = {point: best};
+  const mouth = new T.Mesh(new T.CircleGeometry(1, 24), new T.MeshBasicMaterial({color: '#070a0c', fog: false}));
+  mouth.scale.set(1.6, 2.4, 1);
+  mouth.position.copy(hit.point).addScaledVector(n, 0.15);
+  mouth.lookAt(hit.point.clone().add(n));
+  edenScene.add(mouth); console.info('cave at', hit.point.toArray().map(v => v.toFixed(1)).join(','));
+  const a = hit.point, inside = a.clone().addScaledVector(n, -6), V = (x, y, z) => a.clone().add(new T.Vector3(x, y, z));
+  SWARM.add(makeFlock({N: 60, color: '#ece7da', speed: 0.01, size: 0.55, spread: 1.6, flapRate: 12, points: [
+    inside, inside.clone().add(new T.Vector3(4, 22, -4)),              // out of sight inside the rock and up its back...
+    V(10, 26, 4), V(18, 16, 14), V(12, 8, 18), V(2, 4, 12), V(-4, 2, 6), V(-1, 0.3, 2.5), a.clone().addScaledVector(n, -1),   // ...round in front, and in through the cave
+  ]}));
+}
+
+/* ---------- who and what stands where (metres; -z is into the painting) ---------- */
+// h: height in metres, at: [x, z], r: facing in degrees (0 faces the viewer), y: lift above ground
+const HX = 0, HZ = 420, HY = 0;              // hell is a closed cavern far behind the garden
+const CAST = [
+  {k: 'princeorig', name: 'The Prince of Hell', h: 10, at: [HX + 1, HZ - 7], y: HY, prince: true},
+  {k: 'soul', h: 1.6, at: [HX + 4, HZ], y: HY, soul: true},
+  {k: 'soul', h: 1.5, at: [HX + 4, HZ], y: HY, soul: true},
+  {k: 'soul', h: 1.7, at: [HX + 4, HZ], y: HY, soul: true},
+  {k: 'soul', h: 1.55, at: [HX + 4, HZ], y: HY, soul: true},
+  {k: 'soul', h: 1.5, at: [HX + 4, HZ], y: HY, soul: true},
+  {k: 'soul', h: 1.45, at: [HX + 4, HZ], y: HY, soul: true},
+  {k: 'soul', h: 1.6, at: [HX + 4, HZ], y: HY, soul: true},
+  {k: 'treeman', name: 'The Tree-Man', h: 9, at: [HX - 13, HZ - 12], y: HY, r: 35},
+  {k: 'ears',    name: 'The ears with the knife', h: 3.6, at: [HX + 12, HZ + 3], y: HY, r: -40},
+  {k: 'harp',    name: 'The harp', h: 4.6, at: [HX - 13.4, HZ - 1.7], y: HY, r: -54},
+  {k: 'vomiter', h: 1.55, at: [HX + 3.6, HZ - 8.4], y: HY + 0.25, r: -148},
+  {k: 'soul', h: 1.95, at: [HX + 3.6, HZ - 8.4], y: HY, pitRole: 'retching'},
+  {k: 'soul', h: 1.6, at: [HX + 1.12, HZ - 6.04], y: HY, r: -79, pitRole: 'miser'},
+  {k: 'soul', h: 1.6, at: [HX - 0.8, HZ - 7.7], y: HY, r: -35, pitRole: 'drinker'},
+  {k: 'soul', h: 1.55, at: [HX + 1.57, HZ - 7.85], y: HY, r: -128, pitRole: 'beneath'},
+  {k: 'soul', h: 1.45, at: [HX + 0.56, HZ - 7.46], y: HY, r: -117, pitRole: 'drowning'},
+  {k: 'god',    name: 'God',   h: 1.95, at: [0, 6],     r: 295, who: 1},
+  {k: 'adam',   name: 'Adam',  h: 1.8,  at: [-2.6, 7],  r: 325, who: 1},
+  {k: 'eve',    name: 'Eve',   h: 1.72, at: [2.4, 7.4], r: 215, who: 1},
+  {k: 'dragontree', name: 'The dragon tree', h: 13, at: [-14, 5], r: 20},
+  {k: 'fountain', name: 'The Fountain of Life', h: 20, at: [0, -24], r: 0, y: WATER_Y - 0.6},
+  {k: 'owl',    name: 'The owl',  h: 0.6, at: [0.2, -21.4], r: 0, y: 2.2},
+  {k: 'serprock', name: 'The rock with the palm', h: 12, at: [21, -13], r: -40},
+  {k: 'serp',   name: 'The serpent', h: 1.4, at: [17.5, -9.5], r: -30},
+  {k: 'rockcastle', name: 'The rock of birds', h: 30, at: [-32, -78], r: 15, sink: 1.5},
+  {k: 'bluemountains', name: 'The blue mountains', h: 62, at: [30, -114], r: -10, sink: 8},
+  // a whole range of blue mountains along the horizon, as across the middle of the panel
+  {k: 'bluemountains', h: 48, at: [70, -104], r: 70, sink: 6},
+  {k: 'bluemountains', h: 44, at: [-4, -134], r: 200, sink: 6},
+  {k: 'bluemountains', h: 56, at: [-68, -122], r: 35, sink: 7},
+  {k: 'bluemountains', h: 40, at: [104, -78], r: 140, sink: 5},
+  {k: 'bluemountains', h: 52, at: [112, -128], r: 250, sink: 7},
+  {k: 'bluemountains', h: 38, at: [-108, -92], r: 110, sink: 5},
+  {k: 'giraffe', name: 'The giraffe', h: 5.2, walk: {c: [12, -40], r: 7, s: 0.9}},
+  {k: 'unicorn', name: 'The unicorn', h: 1.9, at: [-19, -12], r: 30, uni: {home: [-19, -12], roam: 9}},
+  {k: 'elephant', name: 'The elephant', h: 3.4, walk: {c: [-13, -44], r: 7, s: 0.9, turn: Math.PI}},
+  // a little herd of deer bounding across the slopes below the blue mountains
+  {k: 'deer_run', name: 'The deer', h: 1.3, at: [47.5, -72.0], herd: {c: [42, -72], r: 11}},
+  {k: 'deer_run', h: 1.2, at: [42.0, -65.8], herd: {c: [42, -72], r: 12.5}},
+  {k: 'deer_run', h: 1.35, at: [37.0, -72.0], herd: {c: [42, -72], r: 10}},
+  {k: 'deer_run', h: 1.15, at: [43.8, -77.6], herd: {c: [42, -72], r: 11.8}},
+  {k: 'deer_run', h: 1.25, at: [-47.5, -66.0], herd: {c: [-52, -66], r: 9}},
+  {k: 'deer_run', h: 1.2, at: [-55.0, -61.9], herd: {c: [-52, -66], r: 10.2}},
+  {k: 'whitedeer', name: 'The white deer', h: 1.5, at: [-19, -22.5], r: 100},
+  {k: 'deer',   name: 'The deer', h: 1.4, at: [-15, -21], r: 140},
+  {k: 'egret',  name: 'The egret', h: 0.8, at: [-27, -23], r: 70},
+  {k: 'egret3', name: 'The egret', h: 1.0, at: [-29.5, -24.5], r: 40},
+  {k: 'swan',   name: 'The swan', h: 0.9, at: [7, -20], r: -60, y: WATER_Y - 0.1},
+  {k: 'duck',   name: 'The duck', h: 0.45, at: [-5, -18], r: 30, y: WATER_Y - 0.05},
+  {k: 'bear',   name: 'The bear', h: 1.1, at: [4, -46], r: 10},
+  {k: 'lionprey', name: 'The lion with its prey', h: 1.5, at: [22, -52], r: -70},
+  {k: 'boar',   name: 'The boar', h: 0.9, at: [27, -48], r: -110},
+  {k: 'porcupine', name: 'The porcupine', h: 0.6, at: [17, -46], r: -30},
+  {k: 'cat',    name: 'The cat with its mouse', h: 0.55, at: [-9, 13], r: 50},
+  {k: 'rabbit', name: 'The rabbit', h: 0.35, at: [6, 3], r: -80},
+  {k: 'blackbird', name: 'The blackbird', h: 0.35, at: [3.5, 12], r: -30},
+  {k: 'frog',   name: 'The frog', h: 0.25, at: [5.5, 13.5], r: 20},
+  /* ---- the birds of the panel, where Bosch put them ---- */
+  // the strange birds of the foreground meadow, round the dark pool
+  {k: 'crow',       name: 'The hooded crow', h: 0.5,  at: [-3.2, 12.5], r: 20},
+  {k: 'hoopoe',     name: 'The crested bird', h: 0.55, at: [-6.4, 17.2], r: 30},
+  {k: 'crane',      name: 'The peacock-tailed crane', h: 1.3, at: [0.8, 14.2], r: -60},
+  {k: 'curltail',   name: 'The curl-tailed pheasant', h: 0.45, at: [-3.8, 17.8], r: 40},
+  {k: 'curlbird',   name: 'The curl-tailed bird', h: 0.55, at: [-8, 16], r: -20},
+  {k: 'flatbird',   name: 'The spiny bird', h: 0.45, at: [2.5, 12.8], r: 0, lift: 1.6},
+  {k: 'frogbird',   name: 'The bird with the frog', h: 0.6, at: [7.5, 12.8], r: -40},
+  {k: 'kingfisher', name: 'The kingfisher', h: 0.45, at: [5.2, 13.2], r: -70},
+  {k: 'magpie',     name: 'The magpie', h: 0.45, at: [6.2, 12.6], r: 60},
+  {k: 'redtail',    name: 'The red-tailed bird', h: 0.4, at: [4.3, 13.8], r: 90},
+  {k: 'reader',     name: 'The reading bird', h: 0.9, at: [11.5, 18.5], r: -30, y: WATER_Y - 0.15},
+  // the blue bird hanging from the serpent's rock
+  {k: 'bluebird',   name: 'The blue bird', h: 0.9, at: [18.3, -9.6], r: 220, lift: 3.2},
+  // more of the panel: the monkey on the elephant, the piglets by the boar, the dog-creature, the walking lizard,
+  // the grey beast at the dark pool and what swims in it, salamanders crawling from the water, ibex resting far off,
+  // and unicorns drinking at the inlet
+  {k: 'monkey', name: 'The monkey on the elephant', h: 0.75, at: [-13, -44]},
+  {k: 'piglet', name: 'The piglets', h: 0.42, at: [29.5, -46], r: -120},
+  {k: 'piglet', h: 0.38, at: [30.6, -48.6], r: -150},
+  {k: 'piglet', h: 0.4, at: [28.6, -50.4], r: -95},
+  {k: 'piglet', h: 0.36, at: [31.6, -46.8], r: -170},
+  {k: 'piglet', h: 0.4, at: [32.2, -49.8], r: -130},
+  {k: 'hound', name: 'The long-eared hound', h: 0.85, at: [8, -35.5], r: 150},
+  {k: 'lizardbiped', name: 'The walking lizard', h: 0.95, at: [24.2, -44.2], r: -140},
+  {k: 'sealbeast', name: 'The grey beast at the pool', h: 1.15, at: [3.9, 18.6], r: 95},
+  {k: 'wingfish', name: 'The winged fish', h: 0.7, at: [10.4, 18.4], r: -60, y: WATER_Y - 0.12},
+  {k: 'wingfish', h: 0.55, at: [12, 15.6], r: 120, y: WATER_Y - 0.12},
+  {k: 'threeheadbird', name: 'The three-headed bird', h: 0.75, at: [8, 15.2], r: 30, y: WATER_Y - 0.15},
+  {k: 'salamander', name: 'The salamander', h: 0.22, at: [19.6, -11.2], r: 60},
+  {k: 'salamander', h: 0.2, at: [22.6, -9.4], r: -30},
+  {k: 'salamander', h: 0.2, at: [13.2, 20.2], r: 200},
+  {k: 'salamander', h: 0.18, at: [5.2, 15.9], r: 120},
+  {k: 'ibex', name: 'The resting ibex', h: 1.0, at: [-6, -60], r: 40},
+  {k: 'ibex', h: 0.9, at: [-3.2, -62.5], r: -20},
+  {k: 'ibex', h: 0.95, at: [-8.4, -63], r: 100},
+  {k: 'unicorn', name: 'A unicorn drinking', h: 1.8, at: [-16.2, -32.8], r: -70},
+  {k: 'unicorn', name: 'A unicorn drinking', h: 1.7, at: [-16.5, -26.5], r: -115},
+  // ducks swimming on the lake of the fountain, rabbits by Eve, toads at the dark pool
+  {k: 'duck', name: 'The ducks', h: 0.42, at: [-8, -28.5], r: 40, y: WATER_Y - 0.08, swim: 1},
+  {k: 'duck', h: 0.4, at: [-4.5, -32.5], r: 120, y: WATER_Y - 0.08, swim: 1},
+  {k: 'duck', h: 0.44, at: [6.5, -30.5], r: -70, y: WATER_Y - 0.08, swim: 1},
+  {k: 'duck', h: 0.38, at: [9.5, -25.5], r: 200, y: WATER_Y - 0.08, swim: 1},
+  {k: 'duck', h: 0.42, at: [-10.5, -21.5], r: -20, y: WATER_Y - 0.08, swim: 1},
+  {k: 'duck', h: 0.4, at: [4.5, -35], r: 80, y: WATER_Y - 0.08, swim: 1},
+  {k: 'duck', h: 0.36, at: [-7, -36], r: 160, y: WATER_Y - 0.08, swim: 1},
+  {k: 'rabbit', h: 0.33, at: [4.3, 8.9], r: -60},
+  {k: 'rabbit', h: 0.3, at: [5.2, 6.4], r: 150},
+  {k: 'frog', h: 0.22, at: [6.9, 13.1], r: 70},
+  {k: 'frog', h: 0.2, at: [10.6, 12.3], r: -40},
+  {k: 'blackcurl', name: 'The black curl-tailed creature', h: 0.55, at: [-6.2, 14.6], r: 110},
+  {k: 'whitecrest', name: 'The white crested bird', h: 0.5, at: [6.2, 14.4], r: -150},
+  // long-tailed birds perched in the dragon tree, and one hanging from the fountain
+  {k: 'longtail', name: 'The long-tailed bird', h: 1.1, at: [-12.6, 5.8], r: 40, lift: 7.6},
+  {k: 'longtail', h: 1.0, at: [-15.4, 4.3], r: -60, lift: 9.4},
+  {k: 'longtail', h: 1.6, at: [3.4, -23.4], r: -90, y: 8.2},
+  {k: 'heron',     name: 'The grey heron', h: 1.4, at: [4.2, -18.8], r: -30, y: WATER_Y + 0.5},
+  {k: 'smallking', name: 'The little kingfisher', h: 0.35, at: [-3.4, -23.2], r: 80, y: 6.4},
+  // ravens on the ground at the foot of the rock of birds, and the white birds crowding below it
+  {k: 'blackbird', h: 0.4, at: [-25, -66], r: 40}, {k: 'blackbird', h: 0.38, at: [-23.5, -67.5], r: 100},
+  {k: 'blackbird', h: 0.42, at: [-27, -64.5], r: -30}, {k: 'blackbird', h: 0.36, at: [-21.8, -65.8], r: 160},
+  {k: 'blackbird', h: 0.4, at: [-24.2, -63.6], r: 70}, {k: 'blackbird', h: 0.35, at: [-26.4, -61.8], r: 200},
+  {k: 'egret', h: 0.75, at: [-36, -60], r: 30}, {k: 'egret3', h: 0.9, at: [-38.5, -58.5], r: 80},
+  {k: 'egret', h: 0.7, at: [-34, -57.5], r: -40}, {k: 'egret3', h: 0.85, at: [-40, -61.5], r: 140},
+  {k: 'egret', h: 0.72, at: [-37.2, -55.8], r: 200}, {k: 'egret', h: 0.68, at: [-32.5, -60.5], r: 10},
+  {k: 'egret3', h: 0.95, at: [-24, -28], r: 120}, {k: 'egret', h: 0.75, at: [-26, -33.5], r: -80},
+  // more ducks on the pond of the fountain
+  {k: 'duck', h: 0.42, at: [-9, -15], r: 80, y: WATER_Y - 0.05}, {k: 'duck', h: 0.44, at: [-11.5, -21], r: 200, y: WATER_Y - 0.05},
+  {k: 'duck', h: 0.4, at: [-7, -27], r: 300, y: WATER_Y - 0.05}, {k: 'duck', h: 0.45, at: [9.5, -27], r: 140, y: WATER_Y - 0.05},
+];
+const LINES = {
+  God: ['Be fruitful, and multiply.', 'Every tree of the garden is yours, save one.', 'This is the morning of the world. Look around you.'],
+  Adam: ['He made her while I slept. I woke and there she was.', 'Have you seen the giraffe? Its neck goes on for ever.'],
+  Eve: ['Everything here is new. Even the colours.', 'The fountain sings at night. Listen for it.'],
+};
+
+/* ---------- loading the models (each lives in m/<name>.js so the page works from a double-click) ---------- */
+const loader = new T.GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const mixers = [], hellMixers = [], walkers = [], people = [], named = [];
+// Decode each file once. Keep the scene and clips, release the encoded data and parser.
+async function fetchModel(k) {
+  if (!window.GLB?.[k]) {
+    const tag = document.createElement('script');
+    tag.src = 'm/' + k + '.js';
+    await new Promise(resolve => {
+      tag.onload = tag.onerror = resolve;
+      document.body.append(tag);
+    });
+    tag.remove();
+    if (!window.GLB?.[k]) return null;
+  }
+  const data = atob(GLB[k]), bytes = new Uint8Array(data.length);
+  delete GLB[k];
+  for (let i = 0; i < data.length; i++) bytes[i] = data.charCodeAt(i);
+  const model = await new Promise(resolve => loader.parse(bytes.buffer, '',
+    ({scene, animations}) => resolve({scene, animations}), () => resolve(null)));
+  if (!model || !window.createImageBitmap) return model;
+
+  // Preserve the large paintings and the Prince's texture (also used to locate his beak).
+  const limit = ['god','adam','eve','princeorig'].includes(k) ? 2048 :
+    CAST.some(d => d.k === k && d.h >= 3) || k === 'orchardtree' ? 1024 : 512;
+  const maps = new Set();
+  model.scene.traverse(o => { if (o.material?.map) maps.add(o.material.map); });
+  for (const map of maps) {
+    const img = map.image, ratio = limit / Math.max(img.width, img.height);
+    if (ratio >= 1) continue;
+    try {
+      map.image = await createImageBitmap(img, {resizeWidth: Math.round(img.width * ratio),
+        resizeHeight: Math.round(img.height * ratio), resizeQuality: 'high'});
+      map.needsUpdate = true;
+    } catch { /* Keep the original on browsers without bitmap resizing. */ }
+  }
+  return model;
+}
+// Clone bones with the hierarchy, keeping geometry, textures and animation clips shared.
+function cloneModel(model) {
+  const copy = model.scene.clone(true), nodes = new Map();
+  function pair(src, dst) {
+    nodes.set(src, dst);
+    src.children.forEach((child, i) => pair(child, dst.children[i]));
+  }
+  pair(model.scene, copy);
+  for (const [src, dst] of nodes) if (src.isSkinnedMesh) {
+    const rig = src.skeleton.clone();
+    rig.bones = src.skeleton.bones.map(b => nodes.get(b));
+    dst.bind(rig, src.bindMatrix);
+  }
+  return {scene: copy, animations: model.animations};
+}
+// Box of a model as it is actually drawn. For a rigged model that means the animated pose, not the
+// T-pose stored in the file: measuring the T-pose is what left Adam, Eve and God floating.
+// The models are stored compressed (normalized integers); three r128's getters return the raw integers,
+// so unpack them here before doing the skinning by hand.
+function comp(a, i, c) {
+  const raw = [a.getX, a.getY, a.getZ, a.getW][c].call(a, i);
+  if (!a.normalized) return raw;
+  const A = a.array || a.data.array;
+  return A instanceof Int8Array ? Math.max(raw / 127, -1) : A instanceof Uint8Array ? raw / 255
+       : A instanceof Int16Array ? Math.max(raw / 32767, -1) : A instanceof Uint16Array ? raw / 65535 : raw;
+}
+function posedBox(root) {
+  root.updateMatrixWorld(true);
+  const box = new T.Box3(), base = new T.Vector3(), acc = new T.Vector3(), tmp = new T.Vector3(), mtx = new T.Matrix4();
+  let skinned = false;
+  root.traverse(o => {
+    if (!o.isSkinnedMesh) return;
+    skinned = true;
+    const g = o.geometry, pos = g.attributes.position, si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
+    const bones = o.skeleton.bones, inv = o.skeleton.boneInverses, step = Math.max(1, Math.floor(pos.count / 4000));
+    for (let i = 0; i < pos.count; i += step) {
+      base.set(comp(pos, i, 0), comp(pos, i, 1), comp(pos, i, 2)).applyMatrix4(o.bindMatrix);
+      acc.set(0, 0, 0);
+      for (let c = 0; c < 4; c++) {
+        const w = comp(sw, i, c);
+        if (!w) continue;
+        const b = si[['getX', 'getY', 'getZ', 'getW'][c]](i);
+        mtx.multiplyMatrices(bones[b].matrixWorld, inv[b]);
+        acc.addScaledVector(tmp.copy(base).applyMatrix4(mtx), w);
+      }
+      box.expandByPoint(acc);                         // bones are already in world space
+    }
+  });
+  return skinned ? box : box.setFromObject(root);
+}
+// All levels share the vertex buffers, including skin weights and custom shader attributes.
+const detailCache = new WeakMap(), gardenDetail = [], hellDetail = [], orchards = [];
+let simplifier;
+function floatAttribute(a) {
+  if (!a.isInterleavedBufferAttribute && a.array instanceof Float32Array) return a.array;
+  const out = new Float32Array(a.count * a.itemSize);
+  for (let i = 0; i < a.count; i++) for (let j = 0; j < a.itemSize; j++) out[i*a.itemSize+j] = comp(a, i, j);
+  return out;
+}
+function detailLevels(geo, foliage = false) {
+  if (detailCache.has(geo)) return detailCache.get(geo);
+  const levels = [geo];
+  detailCache.set(geo, levels);
+  const {position, uv} = geo.attributes;
+  const xyz = floatAttribute(position);
+  // r128's automatic bounds use raw integers for quantized positions.
+  geo.boundingSphere = new T.Box3().setFromArray(xyz).getBoundingSphere(new T.Sphere());
+  geo.boundingSphere.radius *= 1.15;
+  if (!simplifier || !geo.index || geo.index.count < 9000 || geo.groups.length || !uv) return levels;
+  const texcoords = floatAttribute(uv);
+  let indices = geo.index.array;
+  // Only the orchard can merge UV seams between its many tiny leaf fragments.
+  const flags = foliage ? ['Permissive'] : [];
+  for (const fraction of foliage ? [0.4, 0.12] : [0.25, 0.06]) {
+    const target = Math.floor(geo.index.count * fraction / 3) * 3;
+    [indices] = simplifier.simplifyWithAttributes(indices, xyz, 3, texcoords, 2, [0.1, 0.1],
+      null, target, levels.length === 1 ? 0.009 : 0.025, flags);
+    const reduced = new T.BufferGeometry();
+    for (const [key, attr] of Object.entries(geo.attributes)) reduced.setAttribute(key, attr);
+    reduced.setIndex(new T.BufferAttribute(indices, 1));
+    reduced.boundingSphere = geo.boundingSphere;
+    reduced.boundingBox = geo.boundingBox;
+    levels.push(reduced);
+  }
+  return levels;
+}
+function trackDetail(mesh, root, h, list) {
+  const levels = detailLevels(mesh.geometry);
+  mesh.frustumCulled = !mesh.isSkinnedMesh;
+  if (levels.length > 1) list.push({mesh, root, levels, h, level: 0});
+}
+// Use separate approach and retreat distances so a small step doesn't flicker between levels.
+function chooseLevel(item, distance) {
+  const d = distance / item.h;
+  if (d < (item.level === 0 ? 4.2 : 3.7)) return 0;
+  return d < (item.level === 2 ? 10 : 11) ? 1 : 2;
+}
+const treeView = new T.Frustum(), clip = new T.Matrix4(), detailPoint = new T.Vector3();
+function updateDetail() {
+  for (const item of HELL.in ? hellDetail : gardenDetail) {
+    const {root, mesh, levels} = item;
+    if (!root.visible) continue;
+    const at = root.parent === scene ? root.position : root.getWorldPosition(detailPoint);
+    item.level = chooseLevel(item, camera.position.distanceTo(at));
+    mesh.geometry = levels[item.level];
+  }
+  if (HELL.in || !orchards.length) return;
+  camera.updateMatrixWorld();
+  treeView.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  for (const {batches, trees} of orchards) {
+    for (const batch of batches) batch.count = 0;
+    for (const tree of trees) {
+      const d = camera.position.distanceTo(tree.bounds.center);
+      // Keep nearby trees behind the player so their shadows still reach the ground in view.
+      if (d > 18 && !treeView.intersectsSphere(tree.bounds)) continue;
+      tree.level = chooseLevel(tree, d);
+      const batch = batches[tree.level] || batches[0];
+      batch.setMatrixAt(batch.count, tree.matrix);
+      batch.setColorAt(batch.count++, tree.color);
+    }
+    for (const batch of batches) {
+      batch.visible = batch.count > 0;
+      if (batch.visible) batch.instanceMatrix.needsUpdate = batch.instanceColor.needsUpdate = true;
+    }
+  }
+}
+function place(gltf, d) {
+  const src = gltf.scene;
+  const g = new T.Group();
+  g.add(src);
+  const clips = gltf.animations || [];
+  let mix = null, act = null, pick = () => null;
+  if (clips.length) {
+    mix = new T.AnimationMixer(src);
+    pick = n => clips.find(c => c.name.toLowerCase().includes(n));
+    act = mix.clipAction(pick(d.walk ? 'walk' : 'idle') || clips[0]);
+    act.play();
+    mix.update(0);
+  }
+  const box = posedBox(src), size = box.getSize(new T.Vector3());
+  // the feet: lowest point over a few moments of the looping clip
+  let low = box.min.y;
+  if (mix) {
+    const len = act.getClip().duration;
+    for (const f of [0.2, 0.4, 0.6, 0.8]) { mix.setTime(len * f); low = Math.min(low, posedBox(src).min.y); }
+    mix.setTime(0);
+  }
+  const s = d.h / (size.y || 1);
+  src.scale.setScalar(s);
+  src.position.set(-(box.min.x + size.x / 2) * s, -low * s, -(box.min.z + size.z / 2) * s);
+  src.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } });
+  const [x, z] = d.at || [d.walk.c[0] + d.walk.r, d.walk.c[1]];
+  g.position.set(x, (d.y ?? height(x, z)) - (d.sink || 0) + (d.lift || 0), z);   // lift: perched or flying above the ground   // sink hides the flat foot of the big rocks
+  g.rotation.y = T.MathUtils.degToRad(d.r || 0);
+  const world = z > HZ/2 ? hellScene : edenScene;
+  world.add(g);
+  if (mix) {
+    (world === hellScene ? hellMixers : mixers).push(mix);
+    g.userData = {mix, idle: act, greet: pick('greet')};
+  }
+  if (d.walk) walkers.push({g, ...d.walk, t: d.walk.t0 ?? Math.random() * 6});
+  if (d.walk && d.walk.ts && act) act.timeScale = d.walk.ts;      // a walk clip played fast reads as a bounding run
+  if (d.uni && mix) makeUnicorn(g, src, act, d.uni);
+  if (d.herd && mix) DEER.push({g, act, home: d.herd.c, roam: d.herd.r, x, z, yaw: Math.random() * 6.28, speed: 0, w: 0,
+    state: 'graze', clock: Math.random() * 6, target: null});
+  if (d.who) people.push({g, name: d.name});
+  ((window.KIND ||= {})[d.k] ||= []).push(g);            // every placed model by kind, for life.js (ducks, piglets …)
+  if (d.prince) HELL.prince = {g, src, h: d.h};
+  if (['treeman','harp','ears'].includes(d.k)) {
+    src.traverse(o => { if (o.isMesh) hellMotion.bind(d.k,o); });
+  }
+  // The Prince and the helper have bespoke cutouts and morph targets.
+  if (!d.prince && d.k !== 'vomiter') src.traverse(o => {
+    if (o.isMesh) trackDetail(o, g, d.who ? 2.6 : Math.min(d.h, 7), world === hellScene ? hellDetail : gardenDetail);
+  });
+  if (d.k === 'vomiter') HELL.vomiter = g;
+  if (d.soul || d.pitRole) {
+    const w = mix && pick('walk') ? mix.clipAction(pick('walk')) : null;
+    if (w && w !== act) { w.play(); w.setEffectiveWeight(0.001); }
+    const bones = {}, rest = {};
+    let sk = null; src.traverse(o => { if (o.isSkinnedMesh && !sk) sk = o.skeleton; });
+    if (sk) {                                            // rest pose (arms raised) from the bind matrices, without moving any bone
+      const W = sk.boneInverses.map(m => m.clone().invert()), pm = new T.Matrix4(), pp = new T.Vector3(), ps = new T.Vector3();
+      sk.bones.forEach((b, i) => {
+        if (!/^(L_|R_)?(Upperarm|Forearm|Hand|Thigh|Calf|Foot|Spine01|Spine02|Head)$/.test(b.name)) return;
+        const j = sk.bones.indexOf(b.parent); if (j < 0) return;
+        pm.copy(W[j]).invert().multiply(W[i]);
+        const qq = new T.Quaternion(); pm.decompose(pp, qq, ps);
+        bones[b.name] = b; rest[b.name] = qq;
+      });
+    }
+    const q = {g, h: d.h, state: 'queue', t: 0, idle: act, walk: w !== act ? w : null, sp: 0, yaw: 0, bones, rest, ph: Math.random() * 9};
+    if (d.pitRole) {
+      q.state = d.pitRole;
+      HELL.pitPeople.push(q);
+    } else HELL.souls.push(q);
+  }
+  if (d.name) named.push({g, name: d.name, r: Math.min(8, Math.max(1, d.h * 0.35))});
+}
+async function plantTrees() {               // one Tripo tree from the painting, repeated with size, turn and tint
+  const g = await fetchModel('orchardtree');
+  if (!g) return;
+  const step = Math.ceil(TREE_SPOTS.length / 75);      // about 75 trees: each is a detailed model
+  for (let i = TREE_SPOTS.length - 1; i >= 0; i--) if (i % step) TREE_SPOTS.splice(i, 1);
+  console.info('trees planted', TREE_SPOTS.length);
+  const src = g.scene; src.updateMatrixWorld(true);
+  const box = new T.Box3().setFromObject(src), size = box.getSize(new T.Vector3());
+  const norm = new T.Matrix4().makeScale(1 / size.y, 1 / size.y, 1 / size.y)
+    .multiply(new T.Matrix4().makeTranslation(-(box.min.x + size.x / 2), -box.min.y, -(box.min.z + size.z / 2)));
+  const parts = [];
+  src.traverse(o => { if (o.isMesh) parts.push(o); });
+  const m = new T.Matrix4(), q = new T.Quaternion(), sc = new T.Vector3(), at = new T.Vector3(), up = new T.Vector3(0, 1, 0), tint = new T.Color();
+  for (const part of parts) {
+    const geo = part.geometry.clone();
+    for (const [name, a] of Object.entries(geo.attributes)) {   // unpack compressed attributes first, or moving them zeroes the normals
+      if (a.array instanceof Float32Array && !a.isInterleavedBufferAttribute) continue;
+      const f = new Float32Array(a.count * a.itemSize);
+      for (let i = 0; i < a.count; i++) for (let c = 0; c < a.itemSize; c++) f[i * a.itemSize + c] = comp(a, i, c);
+      geo.setAttribute(name, new T.BufferAttribute(f, a.itemSize));
+    }
+    geo.applyMatrix4(new T.Matrix4().multiplyMatrices(norm, part.matrixWorld));
+    const mat = part.material.clone(); mat.roughness = 0.9; mat.metalness = 0;
+    const batches = detailLevels(geo, true).map(level => {
+      const batch = new T.InstancedMesh(level, mat, TREE_SPOTS.length);
+      // r128 allocates instanceColor at the current count on the first setColorAt.
+      batch.setColorAt(0, tint);
+      batch.castShadow = batch.receiveShadow = true;
+      batch.frustumCulled = false;
+      edenScene.add(batch);
+      return batch;
+    });
+    const trees = [];
+    let r = 1;
+    TREE_SPOTS.forEach(([x, z, k], i) => {
+      r = Math.sin(i * 12.9898 + x * 78.233) * 43758.5453; r -= Math.floor(r);        // steady random per tree
+      const h = (5 + r * 3) * k;
+      q.setFromAxisAngle(up, r * 40);
+      m.compose(at.set(x, height(x, z) - 0.1, z), q, sc.set(h * (k < 1 ? 0.75 : 1), h, h * (k < 1 ? 0.75 : 1)));
+      tint.setHSL(0.2 + r * 0.05, 0.35, 0.78 + r * 0.22);
+      trees.push({matrix: m.clone(), color: tint.clone(), bounds: geo.boundingSphere.clone().applyMatrix4(m),
+        h: h * 0.6, level: 0});
+    });
+    orchards.push({batches, trees});
+  }
+}
+let worldReady = false;
+(async () => {
+  const keys = [...new Set(CAST.map(d => d.k))];
+  if (window.MeshoptSimplifier?.supported) {
+    try { await MeshoptSimplifier.ready; simplifier = MeshoptSimplifier; }
+    catch { /* Full geometry still works without the optional simplifier. */ }
+  }
+  let done = 0;
+  const got = {};
+  await Promise.all(keys.map(k => fetchModel(k).then(g => {
+    got[k] = g; done++;
+    $('#bar i').style.width = (60 * done / keys.length) + '%';
+  })));
+  // Finish cloning before place() changes transforms or starts any animation.
+  const used = new Set();
+  const models = CAST.map(({k}) => {
+    if (got[k] && used.has(k)) return cloneModel(got[k]);
+    used.add(k);
+    return got[k];
+  });
+  let lastPaint = performance.now();
+  for (let i = 0; i < models.length; i++) {
+    if (models[i]) place(models[i], CAST[i]);
+    if (performance.now() - lastPaint > 75) {
+      $('#bar i').style.width = (60 + 38 * (i + 1) / models.length) + '%';
+      await new Promise(resolve => setTimeout(resolve, 0));
+      lastPaint = performance.now();
+    }
+  }
+  await plantTrees();
+  buildHell();
+  if (Q.has('respect')) { payRespects(); RESPECT.t = 1.5; }       // ?respect: show the kneel, for screenshots
+  addCave();
+  const missing = keys.filter(k => !got[k]);
+  if (missing.length) console.info('Not made yet, skipped:', missing.join(', '));
+  if (Q.has('herd')) console.info('HERD', walkers.filter(w => w.ts).map(w => w.g.position.toArray().map(v => v.toFixed(1)).join(',')).join(' | '));
+  if (Q.has('debug')) {                                   // ?debug lists where every model really is
+    const out = document.createElement('pre');
+    out.style.cssText = 'position:fixed;right:8px;top:8px;margin:0;padding:6px;background:#fffd;font:11px monospace;max-height:95vh;overflow:auto';
+    scene.updateMatrixWorld(true);
+    out.textContent = named.map(n => { const b = new T.Box3().setFromObject(n.g); return n.name.padEnd(24) + ' min ' + b.min.toArray().map(v => v.toFixed(1)) + '  max ' + b.max.toArray().map(v => v.toFixed(1)); }).join('\n') + '\nmissing: ' + missing.join(', ');
+    document.body.append(out);
+  }
+  worldReady = true;
+  $('#bar i').style.width = '100%';
+  if (Q.has('shot')) $('#load').hidden = true;      // ?shot: no fade, for screenshots
+  $('#load').style.opacity = 0;
+  setTimeout(() => $('#load').hidden = true, 800);
+})();
+
+/* ---------- walking and looking ---------- */
+const Q = new URLSearchParams(location.search);          // ?x=&z=&yaw= start somewhere else
+const me = {x: +(Q.get('x') ?? 0), z: +(Q.get('z') ?? 15), yaw: +(Q.get('yaw') ?? 0) * Math.PI / 180, pitch: -0.04};
+const keys = {};
+addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'KeyE' && !(U && U.riding)) greet();
+  if (e.code === 'KeyR') toggleRide();
+  if (e.code === 'KeyF' && !e.repeat) payRespects();
+  if (e.code === 'KeyH') $('#help').hidden = !$('#help').hidden;
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+let drag = null;
+canvas.addEventListener('pointerdown', e => { drag = {x: e.clientX, y: e.clientY, moved: 0}; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  drag.moved += Math.abs(dx) + Math.abs(dy);
+  me.yaw -= dx * 0.004; me.pitch = Math.max(-1.2, Math.min(1.2, me.pitch - dy * 0.004));
+  drag.x = e.clientX; drag.y = e.clientY;
+});
+canvas.addEventListener('pointerup', () => { if (drag && drag.moved < 6) greet(); drag = null; });
+
+/* ---------- the unicorn: walks its meadow, stands with its head held high, grazes,
+   and comes over to be petted when you are near. Tripo only gives a walk for four-legged
+   animals, so the neck is bent here, bone by bone, on top of the walk or the standing pose. ---------- */
+let U = null;
+/* ---------- a small dark door in Eden opens on a glimpse of hell: the Prince of Hell on his high chair
+   swallows the souls brought to him and lets them fall, digested, into the pit beneath. ---------- */
+const HELL = {piles: [], in: false, prince: null, souls: [], pitPeople: [], glows: [], eatClock: 2, bend: 0, drone: null};
+function portalMaterial(color) {
+  const m = new T.ShaderMaterial({fog: false, transparent: true, side: T.DoubleSide,
+    uniforms: {t: {value: 0}, c: {value: new T.Color(color)}},
+    vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: 'uniform float t;uniform vec3 c;varying vec2 v;void main(){vec2 q=v-vec2(.5,.35);float r=length(q*vec2(1.,.7));' +
+      'float a=atan(q.y,q.x);float sw=.5+.5*sin(a*3.+r*18.-t*2.5)+.3*sin(r*30.-t*4.);' +
+      'vec3 col=mix(vec3(0.),c,smoothstep(.55,.0,r)*(.35+.4*sw));gl_FragColor=vec4(col,1.);}'});
+  HELL.glows.push(m.uniforms.t);
+  return m;
+}
+function makeDoor(x, y, z, rot, name, go) {
+  const g = new T.Group(), stone = new T.MeshStandardMaterial({color: '#5c574d', roughness: 1, flatShading: true});
+  const rg = new T.IcosahedronGeometry(1.9, 2), rp = rg.attributes.position;
+  for (let i = 0; i < rp.count; i++) { const k = 1 + 0.13 * Math.sin(rp.getX(i) * 3.1 + rp.getZ(i) * 2.3) * Math.cos(rp.getY(i) * 2.7); rp.setXYZ(i, rp.getX(i) * k, rp.getY(i) * k, rp.getZ(i) * k); }
+  rg.computeVertexNormals();
+  const rock = new T.Mesh(rg, stone); rock.scale.set(1.05, 1.35, 0.75); rock.position.set(0, 0.6, -1.45); g.add(rock);
+  for (const sx of [-0.78, 0.78]) { const p = new T.Mesh(new T.BoxGeometry(0.32, 2.3, 0.45), stone); p.position.set(sx, 1.15, 0.02); g.add(p); }
+  const arch = new T.Mesh(new T.TorusGeometry(0.78, 0.17, 8, 18, Math.PI), stone); arch.position.set(0, 2.3, 0.02); g.add(arch);
+  const pm = portalMaterial('#c2361a');
+  const hole = new T.Mesh(new T.PlaneGeometry(1.25, 2.3), pm); hole.position.set(0, 1.15, 0.05); g.add(hole);
+  const top = new T.Mesh(new T.CircleGeometry(0.625, 18, 0, Math.PI), pm); top.position.set(0, 2.3, 0.05); g.add(top);
+  const glow = new T.PointLight('#ff5a1e', 0.9, 7); glow.position.set(0, 1.2, 0.8); g.add(glow);
+  g.traverse(o => { if (o.isMesh && o.material === stone) o.castShadow = o.receiveShadow = true; });
+  g.position.set(x, y, z); g.rotation.y = rot;
+  (z > HZ/2 ? hellScene : edenScene).add(g);
+  named.push({g, name, r: 1.2, door: go});
+}
+const hellMotion = createHellMotion(T,comp,smooth);
+// Groups from the viewer. Its baked meshes already face +Z.
+// Rows hold the asset key, label, height, floor coordinates, yaw and optional lift.
+const HELL_FIGURES = [
+  ['gurdy','The hurdy-gurdy',4.7,-10.2,-3.8,-8],
+  ['drum','The man in the drum',1.68,-8.15,-2.25,-32],
+  ['choir','The choir',2.8,-12.25,-0.55,19],
+  ['singer','The singer',1.46,-10.5,0.02,-25],
+  ['notesman','The man with the music',0.94,-12.1,0.55,-19,-0.14],
+  ['songbook','The open score',0.33,-11.05,1.16,-25,-0.025],
+  ['mirrorpair','The mirror',1.62,-3.28,-7.78,-18],
+  ['knightdog','The knight and the hound',1.78,-7.5,-11.4,8,-0.2],
+  ['nun','The pig-nun and the contract',1.8,7.45,7.6,-101,-0.035],
+  ['beetle','The iron beetle',1.16,6.6,5.75,-53],
+  ['hare','The hunting hare',2.07,10.45,5.41,-58,-0.06],
+  ['dice','The woman with the die',1.31,10.87,6.72,-87,0.48],
+  ['sleeper','The sleeper',1.23,10.8,-5.5,-53,0.46]
+];
+// Read the same compact position/UV/index blocks as viewer/index.html.
+async function loadHellFigure(key) {
+  const tag = document.createElement('script');
+  tag.src = '../viewer/m/' + key + '.js';
+  try {
+    await new Promise((resolve,reject) => {
+      tag.onload = resolve; tag.onerror = reject; document.body.append(tag);
+    });
+    const [data,url] = window.BK[key];
+    const raw = atob(data), bytes = new Uint8Array(raw.length);
+    for (let i=0;i<raw.length;i++) bytes[i] = raw.charCodeAt(i);
+    const header = new DataView(bytes.buffer), count = header.getUint32(0,true);
+    const xyz = new Int16Array(bytes.buffer,8,count*3);
+    const uv = new Uint16Array(bytes.buffer,8+count*6,count*2);
+    const idx = new Uint16Array(bytes.buffer,8+count*10,header.getUint32(4,true));
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position',new T.BufferAttribute(Float32Array.from(xyz,v=>v/16000),3));
+    geo.setAttribute('uv',new T.BufferAttribute(uv,2,true));
+    geo.setIndex(new T.BufferAttribute(idx,1));
+    geo.computeVertexNormals();
+    const img = new Image(); img.src = url; await img.decode();
+    const size = Math.min(img.width,512);
+    const bitmap = await createImageBitmap(img,{resizeWidth:size,resizeHeight:Math.round(size*img.height/img.width),resizeQuality:'high'});
+    const map = new T.Texture(bitmap);
+    map.encoding = T.sRGBEncoding; map.flipY = false; map.needsUpdate = true;
+    return new T.Mesh(geo,new T.MeshStandardMaterial({map,roughness:0.86,side:T.DoubleSide}));
+  } finally {
+    tag.remove();
+    if (window.BK) delete window.BK[key];
+  }
+}
+async function furnishHell() {
+  const wood = new T.MeshStandardMaterial({color:0x2c1308,roughness:0.86});
+  const velvet = new T.MeshStandardMaterial({color:0x270604,roughness:0.94});
+  const linen = new T.MeshStandardMaterial({color:0x9d7345,roughness:0.96});
+  // Load in sequence to bound the temporary memory used for image decoding.
+  for (const [key,name,h,x,z,yaw,lift=0] of HELL_FIGURES) {
+    try {
+      const mesh = await loadHellFigure(key);
+      const box = new T.Box3().setFromObject(mesh), size = box.getSize(new T.Vector3());
+      const scale = h / size.y;
+      if (key === 'notesman') {
+        mesh.geometry.rotateZ(0.43);
+        mesh.geometry.computeBoundingBox(); box.copy(mesh.geometry.boundingBox);
+      }
+      mesh.scale.setScalar(scale);
+      mesh.position.copy(box.getCenter(new T.Vector3())).multiplyScalar(-scale);
+      mesh.position.y = lift-box.min.y*scale;
+      const g = new T.Group();
+      g.position.set(HX+x,HY,HZ+z); g.rotation.y = T.MathUtils.degToRad(yaw);
+      g.add(mesh);
+      hellMotion.bind(key,mesh);
+      trackDetail(mesh, g, h, hellDetail);
+      const contact = HELL.shade.clone();
+      contact.position.set(0,0.016,0); contact.scale.set(size.x*scale*1.65+0.28,size.z*scale*1.65+0.28,1); g.add(contact);
+      function block(mat,w,height,d,px,py,pz) {
+        const part = new T.Mesh(new T.BoxGeometry(w,height,d),mat);
+        part.position.set(px,py,pz); g.add(part);
+      }
+      if (key === 'sleeper') {
+        block(wood,2.32,0.37,1.34,0.31,0.185,0);
+        block(velvet,2.26,0.19,1.29,0.31,0.43,0);
+        block(wood,0.12,1.03,1.39,-0.91,0.515,0);
+        const pillow = new T.Mesh(new T.SphereGeometry(1,20,12),linen);
+        pillow.position.set(-0.53,0.615,0); pillow.scale.set(0.43,0.18,0.63); g.add(pillow);
+        const quilt = new T.PlaneGeometry(1.42,1.82,32,26), v = quilt.attributes.position;
+        for (let i=0;i<v.count;i++) {
+          const x = v.getX(i), z = v.getY(i), edge = smooth(0.62,0.91,Math.abs(z));
+          const folds = 0.035*Math.sin(18*x+3*z)+0.019*Math.cos(13*z+7*x);
+          const height = 0.71-0.19*x+folds+0.08*Math.cos(z*4)-0.36*edge;
+          v.setXYZ(i,x+0.77+0.03*Math.sin(5*z),height,-z*(1-0.15*edge));
+        }
+        quilt.computeVertexNormals();
+        const blanket = new T.Mesh(quilt,velvet.clone());
+        g.add(blanket); hellMotion.bind('quilt',blanket);
+      }
+      if (key === 'nun') {
+        block(wood,0.72,0.09,0.35,0.12,0.51,-0.24);
+        for (const dx of [-0.13,0.37]) block(wood,0.1,0.47,0.29,dx,0.235,-0.24);
+      }
+      if (key === 'dice') {
+        block(wood,1.86,0.09,0.89,0,0.72,0.15);
+        for (const dx of [-0.78,0.78]) for (const dz of [-0.18,0.48]) block(wood,0.1,0.68,0.1,dx,0.34,dz);
+        block(velvet,1.12,0.015,0.93,0,0.77,0.15);
+        block(velvet,1.12,0.69,0.018,0,0.435,0.613);
+        for (const dx of [-0.46,-0.36,0.17,0.33]) {
+          const card = new T.Mesh(new T.BoxGeometry(0.093,0.006,0.147),linen);
+          card.position.set(dx,0.785,0.34+0.11*Math.sin(24*dx)); card.rotation.y = dx*5; g.add(card);
+          const pip = new T.Mesh(new T.BoxGeometry(0.032,0.008,0.032),velvet);
+          pip.rotation.y = 0.785; card.add(pip);
+        }
+      }
+      g.name = key; hellScene.add(g); named.push({g,name,r:Math.min(1.55,h*0.42)});
+    } catch (error) {
+      console.warn('Could not place ' + key,error);
+    }
+  }
+}
+function buildHell() {
+  // the door in the garden, half sunk in a rock near where you start
+  const dx = 7.5, dz = 6.5;
+  makeDoor(dx, height(dx, dz) - 0.05, dz, Math.atan2(-dx, 15 - dz), 'A small dark door  ·  E to look inside', () => goHell(true));
+  // the cavern
+  const wall = new T.Mesh(new T.SphereGeometry(26, 40, 20), new T.MeshStandardMaterial({color: '#2a140d', roughness: 1, side: T.BackSide}));
+  const wp = wall.geometry.attributes.position;
+  for (let i = 0; i < wp.count; i++) {                  // knobbly rock
+    const k = 1 + 0.12 * Math.sin(wp.getX(i) * 0.7) * Math.cos(wp.getZ(i) * 0.6) + 0.06 * Math.sin(wp.getY(i) * 1.3);
+    wp.setXYZ(i, wp.getX(i) * k, wp.getY(i) * k, wp.getZ(i) * k);
+  }
+  wall.geometry.computeVertexNormals();
+  wall.scale.set(1, 0.55, 1); wall.position.set(HX, HY, HZ); wall.receiveShadow = true; hellScene.add(wall);
+  const floor = new T.Mesh(new T.CircleGeometry(27, 48), new T.MeshStandardMaterial({color: '#1d110c', roughness: 1}));
+  floor.rotation.x = -Math.PI / 2; floor.position.set(HX, HY, HZ); floor.receiveShadow = true; hellScene.add(floor);
+  // the burning city far behind, a band of fire along the back wall
+  const fire = new T.ShaderMaterial({fog: false, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+    uniforms: {t: {value: 0}},
+    vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: 'uniform float t;varying vec2 v;float h(float n){return fract(sin(n)*43758.5);}' +
+      'float n1(float x){float i=floor(x),f=fract(x);return mix(h(i),h(i+1.),f*f*(3.-2.*f));}' +
+      'void main(){float x=v.x*14.;float top=.25+.55*n1(x+t*1.7)*n1(x*.5-t*.9+7.);' +
+      'float flick=.8+.2*sin(t*9.+x*3.);float f=smoothstep(top*flick,0.,v.y)*smoothstep(0.,.08,v.y)*smoothstep(0.,.06,v.x)*smoothstep(1.,.94,v.x);' +
+      'vec3 c=mix(vec3(.6,.06,0.),vec3(1.,.72,.25),f*f);gl_FragColor=vec4(c*f,1.);}'});
+  HELL.glows.push(fire.uniforms.t);
+  for (let i = 0; i < 12; i++) {
+    const a = Math.PI * (1.05 + i * 0.075), f = new T.Mesh(new T.PlaneGeometry(7, 6.5), fire);
+    f.position.set(HX + Math.cos(a) * 21.5, HY + 3.1, HZ + Math.sin(a) * 21.5); f.lookAt(HX, HY + 3.1, HZ); hellScene.add(f);
+  }
+  // black ruins against the fire, as in the burning city of the hell panel
+  const ruin = new T.MeshBasicMaterial({color: '#070302'});
+  for (let i = 0; i < 16; i++) {
+    const a = Math.PI * (1.08 + i * 0.054), r = 19.5 + (i % 3), w = 0.6 + (i * 7 % 5) * 0.35, hh = 1.5 + (i * 11 % 7) * 0.7;
+    const b = new T.Mesh(new T.BoxGeometry(w, hh, 0.6), ruin);
+    b.position.set(HX + Math.cos(a) * r, HY + hh / 2, HZ + Math.sin(a) * r); b.lookAt(HX, HY + hh / 2, HZ); hellScene.add(b);
+  }
+  const red = new T.PointLight('#ff4a18', 2.2, 45, 1.6); red.position.set(HX - 4, HY + 9, HZ - 14); hellScene.add(red);
+  const ember = new T.PointLight('#ff9a50', 1.1, 30, 1.6); ember.position.set(HX + 3, HY + 4, HZ + 6); hellScene.add(ember);
+  const key = new T.SpotLight('#ffb27a', 2.2, 40, 0.6, 0.6, 1.2); key.position.set(HX + 3, HY + 13, HZ + 7); key.target.position.set(HX, HY + 4, HZ - 5);
+  hellScene.add(key, key.target);
+  HELL.lights = [red, ember];
+  // the cesspit under the Prince's chair
+  const pit = new T.Mesh(new T.CircleGeometry(1.6, 80), pitWater());
+  pit.rotation.x = -Math.PI / 2; hellScene.add(pit); HELL.pit = pit;
+  // the way back
+  makeDoor(HX, HY, HZ + 14.5, Math.PI, 'The way back to Eden  ·  E', () => goHell(false));
+  // Separate the pecking head and replace the painted victim with the climbing soul.
+  const P = HELL.prince;
+  if (P) splitPrince(P, pit);
+  dressPit();
+  const shade = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    vertexShader: 'varying vec2 p;void main(){p=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: 'varying vec2 p;void main(){gl_FragColor=vec4(.04,.01,.005,.68*(1.-smoothstep(.0,1.,length(p))));}'
+  }));
+  shade.rotation.x = -Math.PI / 2;
+  HELL.shade = shade;
+  for (const q of HELL.pitPeople) if (q.cup || q.coins) {
+    const shadow = shade.clone();
+    shadow.position.copy(q.g.position).y = HY+0.018;
+    shadow.scale.set(1.4,1.1,1); hellScene.add(shadow);
+  }
+  if (P) {
+    shade.position.set(P.home.x, HY + 0.025, P.home.z); shade.scale.set(4, 4.8, 1); hellScene.add(shade);
+    P.ladder.shade = shade.clone(); P.ladder.foot.add(P.ladder.shade);
+  }
+  HELL.souls.forEach((q, i) => {
+    q.shade = shade.clone(); hellScene.add(q.shade);
+    q.slot = i - 1;
+    const [x, z] = queueSpot(Math.max(0, q.slot));
+    q.g.position.set(x, HY, z);
+    q.yaw = Math.atan2(HX + 1 - x, HZ - 6.5 - z) + SOUL_FACE;
+    q.g.rotation.set(0, q.yaw, 0);
+  });
+  if (HELL.souls[0]) HELL.souls[0].state = 'out';
+  HELL.ready = HELL.souls.length > 0;
+  if (Q.has('hell')) goHell(true, true);
+  for (let i = 0, n = +(Q.get('hellt') || 0) * 30; i < n; i++) hellThink(1 / 30, i / 30);   // ?hellt=seconds: skip ahead, for screenshots
+  HELL.frozen = Q.has('hellt');
+}
+// where things are on the Prince, as fractions of his height (x across, y up, z out of the painting)
+const PR = {cut: +(Q.get('pcut') || 0.772), pivot: [0, 0.77, -0.06], mouth: [0.004, 0.824, 0.041],
+  bubble: [0.08, 0.25, -0.12], orb: [0.055, 0.425, -0.085], orbR: 0.125, orbRy: 0.165};
+// the pale soul half out of the bottom of the blue orb: start from triangles with skin in the texture
+// and spread over the mesh to its shaded parts, stopping at the yellow wood and the blue orb
+const P_UNDER = {};
+function hangingSoul(o, rel, H) {
+  const out = new Set(), img = o.material.map && o.material.map.image;
+  if (!img) return out;
+  const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
+  const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0); const px = cx.getImageData(0, 0, cv.width, cv.height).data;
+  const g = o.geometry, pos = g.attributes.position, uv = g.attributes.uv, idx = g.index ? g.index.array : [...Array(pos.count).keys()];
+  const v = new T.Vector3(), cen = [], colr = [], cand = [], orbIn = [];
+  const wood = ([r, gg, b]) => b < 0.4 * r && r > 90;
+  for (let i = 0; i < idx.length; i += 3) {
+    let x = 0, y = 0, z = 0, u = 0, w = 0;
+    for (let k = 0; k < 3; k++) { const j = idx[i + k]; v.set(comp(pos, j, 0), comp(pos, j, 1), comp(pos, j, 2)).applyMatrix4(rel); x += v.x; y += v.y; z += v.z; u += comp(uv, j, 0); w += comp(uv, j, 1); }
+    x /= 3 * H; y /= 3 * H; z /= 3 * H; u /= 3; w /= 3;
+    const X = Math.min(cv.width - 1, Math.max(0, Math.floor(u * cv.width))), Y = Math.min(cv.height - 1, Math.max(0, Math.floor(w * cv.height))), q = (Y * cv.width + X) * 4;
+    const woodPixel = px[q] > px[q+2] * 1.55 && px[q+1] > px[q+2] * 1.16;
+    if (y > 0.425 && y < 0.561 && Math.abs(x) < 0.082 && z < 0.07 && woodPixel) { out.add(i); continue; }
+    const ex = (x - PR.orb[0]) / (PR.orbR * 1.18), ey = (y - PR.orb[1]) / (PR.orbRy * (y < PR.orb[1] ? 1.4 : 1.12)), ez = (z - PR.orb[2]) / (PR.orbR * 1.18);
+    const inOrb = ex * ex + ey * ey + ez * ez < 1 && z < 0.045;
+    const under = y > 0.08 && y < 0.56 && Math.abs(x - 0.055) < 0.21 && z > -0.32 && z < 0.045;
+    const c = cand[i / 3] = inOrb || under || (y < 0.34 && x > 0.05 && z > -0.1 && z < 0.045);
+    if (under) (P_UNDER.list ||= new Set()).add(i / 3);
+    if (!c) continue;
+    orbIn[i / 3] = inOrb;
+    colr[i / 3] = [px[q], px[q + 1], px[q + 2]];
+  }
+  const skin = ([r, gg, b]) => r > 110 && b > 0.45 * r && r - b > 20 && r >= gg;
+  const ok = ([r, gg, b]) => !(b < 0.4 * r && r > 90) && !(b > r + 5);
+  const byV = new Map(), key = j => Math.round(comp(pos, j, 0) * 1e4) + ',' + Math.round(comp(pos, j, 1) * 1e4) + ',' + Math.round(comp(pos, j, 2) * 1e4);
+  const keys = [];
+  for (let t = 0; t < idx.length / 3; t++) { if (!cand[t]) continue; keys[t] = [0, 1, 2].map(k => key(idx[t * 3 + k])); for (const kk of keys[t]) { if (!byV.has(kk)) byV.set(kk, []); byV.get(kk).push(t); } }
+  const stack = [];
+  const dark = ([r, gg, b]) => r + gg + b < 260 || b > r + 30;
+  const under = P_UNDER.list || new Set(); P_UNDER.list = null;
+  for (let t = 0; t < idx.length / 3; t++) if (cand[t] && (skin(colr[t]) || orbIn[t] && !wood(colr[t]) || under.has(t) && dark(colr[t]) && !wood(colr[t]))) { out.add(t * 3); stack.push(t); }
+  while (stack.length) {
+    const t = stack.pop();
+    for (const kk of keys[t]) for (const n of byV.get(kk)) if (!out.has(n * 3) && ok(colr[n])) { out.add(n * 3); stack.push(n); }
+  }
+  return out;
+}
+// Cross sections of a hooked bill. Flatten the inner surfaces so they meet
+// along a dark seam, with a rounded hinge tucked into the cheeks.
+function buildBeak(P) {
+  const hinge = new T.Group();
+  hinge.position.copy(P.mouthG.position).add(new T.Vector3(0, 0.075, -0.47));
+  P.pivot.add(hinge); hinge.scale.setScalar(P.h / 10);
+  P.jaw = new T.Group(); hinge.add(P.jaw);
+  function bill(parent, profile, side) {
+    const vertices = [], colors = [], indices = [], N = 24;
+    const horn = new T.Color('#97764a').convertSRGBToLinear(), tip = new T.Color('#513618').convertSRGBToLinear(), inside = new T.Color('#451310').convertSRGBToLinear();
+    profile.forEach(([z, width, lip, depth], row) => {
+      for (let j = 0; j < N; j++) {
+        const a = j * 2 * Math.PI / N, h = Math.sin(a);
+        vertices.push(width * Math.cos(a), side * (lip + depth * (h > 0 ? h : h * 0.14)), z);
+        const c = h < -0.01 ? inside : horn.clone().lerp(tip, smooth(0.28, 0.79, z)).multiplyScalar((0.48 + 0.4 * h) * (side > 0 ? 1 : 0.62));
+        colors.push(c.r, c.g, c.b);
+        if (row) {
+          const u = row * N + j, v = row * N + (j + 1) % N;
+          indices.push(u - N, v - N, u, u, v - N, v);
+        }
+      }
+    });
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.Float32BufferAttribute(vertices, 3));
+    geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+    geo.setIndex(side > 0 ? indices : indices.reverse()); geo.computeVertexNormals();
+    parent.add(new T.Mesh(geo, new T.MeshStandardMaterial({vertexColors: true, roughness: 0.53, side: T.DoubleSide})));
+  }
+  bill(hinge, [[-0.14,0.31,0,0.26],[0.08,0.35,0,0.365],[0.24,0.32,0.012,0.35],
+    [0.42,0.245,0.016,0.272],[0.58,0.16,0.01,0.18],[0.71,0.075,-0.035,0.102],[0.77,0.002,-0.115,0.004]], 1);
+  bill(P.jaw, [[-0.13,0.26,0.028,0.25],[0.08,0.31,0.032,0.31],[0.22,0.27,0.035,0.27],
+    [0.42,0.19,0.035,0.17],[0.59,0.1,0.032,0.085],[0.71,0.002,0.04,0.004]], -1);
+  const throat = new T.Mesh(new T.SphereGeometry(1, 22, 16), new T.MeshStandardMaterial({color: '#240a08', roughness: 0.75}));
+  throat.position.set(0, -0.09, 0.01); throat.scale.set(0.29, 0.25, 0.16); hinge.add(throat);
+  const cheek = new T.Mesh(new T.SphereGeometry(1, 28, 18), new T.MeshStandardMaterial({color: new T.Color('#553c23').convertSRGBToLinear(), roughness: 0.93}));
+  cheek.position.set(0.065, 0.045, -0.025); cheek.scale.set(0.345, 0.49, 0.26); hinge.add(cheek);
+}
+function splitPrince(P, pit) {
+  const H = P.h, inv = new T.Matrix4(), rel = new T.Matrix4(), a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3();
+  P.g.updateMatrixWorld(true); inv.copy(P.g.matrixWorld).invert();
+  P.pivot = new T.Group(); P.pivot.position.set(PR.pivot[0] * H, PR.pivot[1] * H, PR.pivot[2] * H); P.g.add(P.pivot);
+  P.neckBase = P.pivot.position.clone();
+  P.reach = new T.Vector3();
+  P.mouthG = new T.Group(); P.mouthG.position.set((PR.mouth[0] - PR.pivot[0]) * H, (PR.mouth[1] - PR.pivot[1]) * H, (PR.mouth[2] - PR.pivot[2]) * H);
+  P.pivot.add(P.mouthG); P.g.updateMatrixWorld(true);
+  const meshes = []; P.src.traverse(o => { if (o.isMesh) meshes.push(o); });
+  const mark = Q.has('hellmark');
+  for (const o of meshes) {
+    rel.multiplyMatrices(inv, o.matrixWorld);
+    const g = o.geometry, pos = g.attributes.position, idx = g.index ? g.index.array : [...Array(pos.count).keys()];
+    const lo = [];
+    const hang = hangingSoul(o, rel, H);
+    const P3 = (i, v) => v.set(comp(pos, i, 0), comp(pos, i, 1), comp(pos, i, 2)).applyMatrix4(rel);
+    for (let i = 0; i < idx.length; i += 3) {
+      P3(idx[i], a); P3(idx[i + 1], b); P3(idx[i + 2], c);
+      a.add(b).add(c).divideScalar(3);
+      // The shaded legs below the original orb share the wood's ochre tint.
+      const rearLeg = (a.x < -0.11 * H && a.z < -0.14 * H) || (a.x > 0.074 * H && a.z < -0.188 * H);
+      if (hang.has(i) && !rearLeg) continue;
+      if (a.y < 0.33 * H && a.x > 0.04 * H && a.z > -0.13 * H && a.z < -0.015 * H) continue;
+      const x = a.x / H, y = a.y / H, z = a.z / H;
+      // Two islands left by the original victim under the chin and above the bill.
+      if ((x > -0.004 && x < 0.012 && y > 0.751 && y < 0.764 && z > 0.007 && z < 0.021) ||
+          (x > 0.027 && x < 0.032 && y > 0.873 && y < 0.877 && z > 0.036 && z < 0.044)) continue;
+      // Remove the entire fused victim, including the neck inside the beak.
+      if (Math.abs(x) < 0.085 && y > 0.76 && y < 0.885 && (z > 0.055 ||
+          (Math.abs(x - 0.004) < 0.034 && ((y < 0.845 && z > 0.001) || (y < 0.875 && z > 0.026))))) continue;
+      lo.push(idx[i], idx[i + 1], idx[i + 2]);
+    }
+    g.setIndex(lo);
+    // Blend head motion into the neck without splitting the shoulder seam.
+    const weight = new Float32Array(pos.count);
+    for (let i = 0; i < pos.count; i++) {
+      P3(i, a);
+      weight[i] = smooth(PR.cut - 0.045, PR.cut + 0.035, a.y / H) *
+        (1 - smooth(0.032, 0.075, Math.abs(a.x) / H) * (1 - smooth(0.79, 0.84, a.y / H)));
+    }
+    g.setAttribute('neckWeight', new T.BufferAttribute(weight, 1));
+    const toMesh = rel.clone().invert();
+    const center = P.neckBase.clone().applyMatrix4(toMesh);
+    const toLocal = new T.Matrix3().setFromMatrix4(toMesh);
+    o.material = o.material.clone(); if (mark) o.material.color.set('#68f');
+    o.material.onBeforeCompile = shader => {
+      shader.uniforms.headPose = {value: P.pivot.matrix};
+      shader.uniforms.reach = {value: P.reach};
+      shader.uniforms.toLocal = {value: toLocal};
+      shader.uniforms.neck = {value: center};
+      shader.vertexShader = 'attribute float neckWeight; uniform mat4 headPose; uniform vec3 neck, reach; uniform mat3 toLocal;\n' + shader.vertexShader
+        .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n objectNormal=mix(objectNormal,mat3(headPose)*objectNormal,neckWeight);')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed=mix(position,neck+toLocal*reach+mat3(headPose)*(position-neck),neckWeight);');
+    };
+  }
+  buildBeak(P);
+  // Close the opening where the original seat was fused to the Prince.
+  const seat = new T.Mesh(new T.CylinderGeometry(1.48, 1.48, 0.32, 48), new T.MeshStandardMaterial({color: '#49250b', roughness: 0.85}));
+  seat.position.set(0, 5.8, -0.91); P.g.add(seat);
+  P.bubble = new T.Vector3(...PR.bubble).multiplyScalar(H);
+  // the blue orb under his seat, where the souls come out again; it glows while one passes through
+  P.orb = new T.Vector3(...PR.orb).multiplyScalar(H); P.orbR = PR.orbR * H;
+  P.orbOut = new T.Vector3(1, -0.1, 0.45).normalize();
+  P.orbR *= 1.32; P.orbRy = PR.orbRy * H * 1.3; P.orb.y -= 0.035 * H;
+  // Prussian blue glass, nearly opaque on the far wall. The near wall catches
+  // a narrow reflection and dark rivulets that lengthen after each impact.
+  const shell = new T.SphereGeometry(1, 52, 40);
+  const back = new T.Mesh(shell, new T.MeshBasicMaterial({color: '#122944', transparent: true, opacity: 0.88, side: T.BackSide, depthWrite: false}));
+  back.position.copy(P.orb); back.scale.set(P.orbR, P.orbRy, P.orbR); back.renderOrder = -1; P.g.add(back); P.back = back;
+  const liquid = P.liquid = {clock: {value: 0}, blood: {value: 0}, hit: {value: 0}, reaction: {value: 0}};
+  const pigment = `
+    uniform float clock, blood, hit, reaction;
+    varying vec3 p;
+    float hash(vec2 v){return fract(sin(dot(v,vec2(23.71,56.89)))*17645.39);}
+    float wash(vec2 v){
+      vec2 i=floor(v), f=fract(v); f=f*f*(3.-2.*f);
+      return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.)),f.x),f.y);
+    }
+    float mottle(vec2 v){return wash(v)*.55+wash(2.4*v)*.28+wash(5.6*v)*.17;}
+  `;
+  P.glass = new T.Mesh(shell, new T.ShaderMaterial({
+    uniforms: liquid, transparent: true, depthWrite: false,
+    vertexShader: `varying vec3 p,n,eye;
+      void main(){p=position;n=normalMatrix*normal;vec4 v=modelViewMatrix*vec4(p,1.);eye=-v.xyz;gl_Position=projectionMatrix*v;}`,
+    fragmentShader: pigment + `
+      varying vec3 n,eye;
+      void main(){
+        vec3 N=normalize(n);
+        float rim=pow(1.-max(0.,dot(N,normalize(eye))),2.);
+        float brush=mottle(p.xy*vec2(18.,9.)+p.z*7.);
+        float glint=pow(max(0.,dot(N,normalize(vec3(-.49,.63,.6)))),110.);
+        vec3 dye=mix(vec3(.055,.14,.21),vec3(.21,.35,.41),brush)+rim*vec3(.18,.23,.22)+glint*.4;
+        float a=atan(p.z,p.x)*15.+.05*sin(p.y*21.);
+        float seed=hash(vec2(floor(a),2.)), start=seed*.65-.13;
+        float trail=smoothstep(start-.09,start,p.y+blood*.88)*(1.-smoothstep(start,start+.06,p.y));
+        trail*=smoothstep(.45,.85,seed)*(1.-smoothstep(.03,.105,abs(fract(a)-.5)))*blood;
+        gl_FragColor=vec4(mix(dye,vec3(.28,.04,.028),trail),clamp(.32-.19*reaction+rim*.62+trail*.7+glint*.5,0.,1.));
+      }`
+  }));
+  P.glass.scale.copy(back.scale); P.glass.position.copy(P.orb); P.glass.renderOrder = 2; P.g.add(P.glass);
+  P.glassBase = P.glass.scale.clone();
+  // the muck: a slimy strand from the orb to the soul, and drips that splat on the floor
+  const muck = P.sludge = new T.MeshStandardMaterial({color: '#281605', roughness: 0.17});
+  P.gore = new T.MeshStandardMaterial({color: '#640e06', roughness: 0.23});
+  P.slick = new T.Mesh(DUNG_BALL, muck); P.slick.visible = false; hellScene.add(P.slick);
+  P.waste = makeDung();
+  P.strand = new T.Mesh(new T.CylinderGeometry(0.05, 0.09, 1, 10, 1, true), muck); P.strand.visible = false; hellScene.add(P.strand);
+  if (Q.has('noglass')) { P.glass.visible = false; back.visible = false; }
+  // Both the meniscus and the pool share the same displacement at the rim.
+  const LV = -0.42, th = Math.acos(LV);
+  liquid.entry = {value: new T.Vector2(ACID_ENTRY.x, ACID_ENTRY.z).multiplyScalar(1 / (P.orbR * 0.95))};
+  const acidMat = new T.ShaderMaterial({
+    uniforms: liquid, transparent: true, depthWrite: false,
+    vertexShader: `
+      uniform float clock,hit,reaction; uniform vec2 entry;
+      varying vec3 p; varying float crest;
+      void main(){
+        p=position;
+        float r=length(p.xz-entry);
+        float wave=sin(21.*r-13.*clock)*.018*reaction+sin(8.*p.z+clock*2.)*.006;
+        wave+=hit*.115*sin(r*18.+hit*6.)*exp(-r*1.9);
+        crest=wave*smoothstep(-.75,-.42,p.y);
+        p.y+=crest;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+      }`,
+    fragmentShader: pigment + `
+      uniform vec2 entry;
+      varying float crest;
+      void main(){
+        vec2 q=p.xz+vec2(.4,1.)*p.y;
+        float flow=mottle(q*4.+vec2(clock*.12,-clock*.21));
+        float curl=mottle(q*8.+flow*3.+clock*.09);
+        float falloff=length(p.xz-entry)+abs(p.y+.42)*.65;
+        float stain=smoothstep(.1,.55,blood*2.3-falloff+curl*.8-.4)*smoothstep(0.,.3,blood);
+        vec3 base=mix(vec3(.036,.087,.124),vec3(.23,.33,.31),flow);
+        vec3 rust=mix(vec3(.12,.025,.023),vec3(.52,.105,.047),curl*curl);
+        vec3 col=mix(base,rust,stain)*(.65+.35*smoothstep(-.93,-.44,p.y));
+        float froth=smoothstep(.66,.84,curl+crest*5.)*smoothstep(-.51,-.43,p.y);
+        col+=vec3(.57,.44,.28)*froth*(.46+.54*reaction);
+        gl_FragColor=vec4(col,.84-.23*reaction);
+      }`
+  });
+  const acid = new T.Group();
+  acid.add(new T.Mesh(new T.SphereGeometry(1, 64, 18, 0, Math.PI * 2, th, Math.PI - th), acidMat));
+  const surface = new T.RingGeometry(0, Math.sin(th), 64, 32);
+  surface.rotateX(-Math.PI / 2); surface.translate(0, LV, 0); acid.add(new T.Mesh(surface, acidMat));
+  acid.scale.set(P.orbR * 0.95, P.orbRy * 0.95, P.orbR * 0.95); acid.position.copy(P.orb);
+  acid.traverse(o => o.renderOrder = 1); P.g.add(acid); P.acid = acid;
+  P.acidLevel = LV * acid.scale.y;
+  const acidLight = new T.PointLight('#88a59e', 0.65, 5, 1.5); acidLight.position.copy(P.orb).y += P.acidLevel;
+  P.g.add(acidLight); P.acidLight = acidLight;
+  const foam = new T.MeshStandardMaterial({color: '#7e8066', roughness: 0.25}), blood = new T.MeshStandardMaterial({color: '#480e08', roughness: 0.23});
+  const steam = new T.MeshBasicMaterial({color: '#a08e73', transparent: true, opacity: 0.1, depthWrite: false});
+  P.bubbles = []; P.steam = [];
+  for (let i = 0; i < 36; i++) { const m = new T.Mesh(DUNG_BALL, foam); m.visible = false; hellScene.add(m); P.bubbles.push({m, foam, blood, life: 0}); }
+  for (let i = 0; i < 8; i++) { const m = new T.Mesh(DUNG_BALL, steam.clone()); m.visible = false; hellScene.add(m); P.steam.push({m, life: 0}); }
+  P.digest = 0;
+  const bead = new T.SphereGeometry(0.07, 8, 6);
+  P.drips = []; for (let i = 0; i < 46; i++) { const d = new T.Mesh(bead, muck); d.visible = false; hellScene.add(d); P.drips.push({m: d, v: new T.Vector3(), life: 0}); }
+  P.dripClock = 0;
+  const shine = new T.PointLight('#4f86ff', 0.8, 7, 1.6); shine.position.copy(P.orb).addScaledVector(P.orbOut, P.orbR * 1.5); P.g.add(shine);
+  P.orbGlow = new T.Mesh(new T.SphereGeometry(1.04, 28, 18), new T.MeshBasicMaterial({color: '#7fb4ff', transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, fog: false}));
+  P.orbGlow.scale.copy(P.glass.scale); P.orbGlow.position.copy(P.orb); P.orbGlow.renderOrder = 3; P.g.add(P.orbGlow);
+  P.orbLight = new T.PointLight('#6fa0ff', 0, 9, 1.5); P.orbLight.position.copy(P.orb).addScaledVector(P.orbOut, P.orbR * 1.6); P.g.add(P.orbLight);
+  P.state = 'drop'; P.t = 0; P.head = 0;
+  P.home = P.g.position.clone();
+  P.ladder = makeLadder(P);
+  P.crows = makeCrows();
+  makeSplashes(P);
+  P.g.updateMatrixWorld(true);
+  const pw = P.g.localToWorld(P.bubble.clone());
+  pit.position.set(pw.x, HY + 0.02, pw.z); pit.scale.setScalar(1.4);
+  if (mark) for (const v of [PR.mouth, PR.pivot, PR.bubble]) {
+    const m = new T.Mesh(new T.SphereGeometry(0.18), new T.MeshBasicMaterial({color: '#ff0', fog: false, depthTest: false}));
+    m.position.set(v[0] * H, v[1] * H, v[2] * H); m.renderOrder = 9; P.g.add(m);
+  }
+}
+function goHell(inside, now) {
+  const fade = $('#fade');
+  const swap = () => {
+    HELL.in = inside;
+    scene = inside ? hellScene : edenScene;
+    if (inside) {
+      HELL.tableaux ||= furnishHell();
+      me.x = HX - 11; me.z = HZ + 5.5; me.yaw = -0.74; me.pitch = 0.14;
+      if (Q.has('hz')) { me.x = HX + +Q.get('hx'); me.z = HZ + +Q.get('hz'); me.yaw = +Q.get('hyaw') * Math.PI / 180; me.pitch = +(Q.get('hp') || 0.1); }   // ?hx=&hz=&hyaw=: look from elsewhere
+    } else { me.x = 6.2; me.z = 8.6; me.yaw = Math.atan2(7.5 - 6.2, 6.5 - 8.6) + Math.PI; me.pitch = -0.04; }
+    hellDrone(inside); $('#title').textContent = inside ? 'Hell' : 'Eden';
+    if (inside) say('Hell', 'One by one, the souls raise the ladder to the Prince’s chair. At the top, his beak opens.', 4500);
+    fade.style.opacity = 0;
+  };
+  if (now) { swap(); return; }
+  audio(); fade.style.opacity = 1; setTimeout(swap, 650);
+}
+const HELL_UP = new T.Vector3(0, 1, 0), hv = new T.Vector3(), hv2 = new T.Vector3(), hv3 = new T.Vector3();
+const SOUL_FACE = (Q.has('soulface') ? +Q.get('soulface') : -90) * Math.PI / 180;   // the rigged soul faces +x   // turn that makes the soul model face where it walks
+function queueSpot(i) {                                  // the souls wait in a crooked line before the chair
+  return [HX + 6.2 + Math.sin(i * 1.7) * 0.28, HZ + 2.5 - i * 1.12];
+}
+const FLAT = Math.PI / 2, LEAN = -0.29, RUNGS = 22, STEPS = 20;
+function makeLadder(P) {
+  const foot = new T.Group(), rails = new T.Group(), length = P.h * 0.7, pitch = length / RUNGS;
+  foot.rotation.y = 0.19;
+  foot.position.copy(P.home).add(new T.Vector3(0.122 * P.h, 0.066, 0.062 * P.h))
+    .addScaledVector(new T.Vector3(Math.sin(foot.rotation.y), 0, Math.cos(foot.rotation.y)), -length * Math.sin(LEAN));
+  foot.add(rails); hellScene.add(foot); rails.rotation.x = FLAT;
+  const wood = new T.MeshStandardMaterial({color: '#814124', roughness: 0.85});
+  const tread = new T.MeshStandardMaterial({color: '#bf8046', roughness: 0.78});
+  const iron = new T.MeshStandardMaterial({color: '#483831', metalness: 0.45, roughness: 0.55});
+  function beam(geo, mat, x, y) {
+    const m = new T.Mesh(geo, mat);
+    m.position.set(x, y, 0); m.castShadow = m.receiveShadow = true; rails.add(m);
+    return m;
+  }
+  const post = new T.BoxGeometry(0.092, length, 0.105), band = new T.BoxGeometry(0.108, 0.135, 0.12);
+  for (const side of [-0.34, 0.34]) {
+    beam(post, wood, side, length / 2);
+    for (const y of [0.07, length / 2 + pitch / 2, length - 0.07]) beam(band, iron, side, y);
+  }
+  const rung = new T.CylinderGeometry(0.038, 0.038, 0.78, 8);
+  for (let i = 1; i < RUNGS; i++) beam(rung, tread, 0, i * pitch).rotation.z = FLAT;
+  foot.updateMatrixWorld(true);
+  return {foot, rails, length, pitch, yaw: foot.rotation.y + Math.PI + SOUL_FACE,
+    pickup: foot.localToWorld(new T.Vector3(0, -0.066, length + 0.16))};
+}
+function walkSoul(q, target, speed, dt) {
+  const g = q.g, dx = target.x - g.position.x, dz = target.z - g.position.z, dist = Math.hypot(dx, dz);
+  q.sp = damp(q.sp, dist > 0.04 ? Math.min(speed, 0.28 + dist) : 0, 5, dt);
+  if (dist > 0.001) {
+    const step = Math.min(1, q.sp * dt / dist);
+    g.position.x += dx * step; g.position.z += dz * step;
+  }
+  const look = dist > 0.08 ? target : HELL.prince.home;
+  const da = Math.atan2(look.x - g.position.x, look.z - g.position.z) + SOUL_FACE - q.yaw;
+  q.yaw += Math.atan2(Math.sin(da), Math.cos(da)) * Math.min(1, dt * 6);
+  g.rotation.set(0, q.yaw, 0);
+  g.scale.setScalar(damp(g.scale.x, 1, 3, dt));
+  return dist;
+}
+function ladderThink(q, L, dt) {
+  const g = q.g;
+  if (q.state === 'approach') {
+    if (walkSoul(q, L.pickup, 1.25, dt) < 0.04) {
+      q.state = 'raise'; q.t = 0; q.sp = 0; q.crouch = 0; q.grip = L.length - 0.16;
+      q.startYaw = q.yaw; hellSound('wood');
+    }
+  } else if (q.state === 'raise') {
+    // Lift the far end, then walk under it pushing the rails up, hand over hand.
+    const bend = smooth(0, 0.6, q.t), lift = smooth(0.6, 1.55, q.t);
+    const push = cl01((q.t - 1.55) / 4.4), settle = smooth(5.95, 6.5, q.t);
+    const reach = q.h * (1.09 - 0.27 * smooth(0.72, 1, push)), grip = L.length - 0.16;
+    const out = Math.sqrt(grip * grip - reach * reach) * (1 - push);
+    q.grip = Math.hypot(out, reach);
+    L.rails.rotation.x = FLAT - lift * Math.atan2(reach, out) + LEAN * settle;
+    q.crouch = bend * (1 - lift);
+    q.sp = push > 0 && push < 1 ? 1.4 : 0;
+    const z = T.MathUtils.lerp(grip, out, lift) + 0.32 - 0.1 * settle - 0.2 * lift * (1 - smooth(0.65, 1, push));
+    g.position.copy(L.foot.localToWorld(hv.set(0, -0.066 - q.crouch * q.h * 0.35, z)));
+    const da = L.yaw - q.startYaw;
+    q.yaw = q.startYaw + bend * Math.atan2(Math.sin(da), Math.cos(da));
+    g.rotation.set(0, q.yaw, 0);
+    if (q.t >= 6.5) { q.state = 'climb'; q.t = 0; q.step = 0; hellSound('wood'); }
+  } else if (q.state === 'climb') {
+    // A planted foot bears the weight until the other one reaches its rung.
+    const step = Math.min(STEPS, q.t / 0.42), n = Math.floor(step);
+    L.rails.updateWorldMatrix(true, false);
+    if (n > Math.floor(q.step)) hellSound('rung');
+    q.step = step; q.sp = 0;
+    const rise = (n + smooth(0, 1, step - n)) * L.pitch;
+    const swing = Math.sin(Math.PI * step);
+    const mount = smooth(0, 1, step);
+    g.position.copy(L.rails.localToWorld(hv.set(0.045 * swing, rise - 0.07 - 0.12 * mount, 0.21)));
+    g.position.y = Math.max(HY, g.position.y);
+    g.rotation.set(0, L.foot.rotation.y, 0);
+    g.rotateX(LEAN * mount); g.rotateY(Math.PI + SOUL_FACE);
+    if (step >= STEPS) { q.state = 'perch'; q.t = 0; }
+  }
+}
+
+// The ladder alone slips away from the stationary throne after the gulp.
+function releaseLadder(P, dt) {
+  const t = P.t, slip = cl01(t / 1.25);
+  const bounce = t <= 1.25 ? 0 : Math.abs(Math.sin(15*(t-1.25))) * Math.exp(-7*(t-1.25));
+  P.ladder.rails.rotation.x = LEAN + (FLAT - LEAN) * slip * slip - 0.09 * bounce;
+  if (t >= 1.25 && t - dt < 1.25) hellSound('wood');
+  if (t >= 1.85) { P.ladder.rails.rotation.x = FLAT; P.state = 'digest'; P.t = 0; }
+}
+// The little birds emerge in pairs, following the three snaps of the bill.
+const BITES = [0.48, 1.28, 2.22];
+function makeCrows() {
+  const ink = new T.MeshStandardMaterial({color:0x191827, roughness:0.56, side:T.DoubleSide});
+  const bill = new T.MeshStandardMaterial({color:0xb78953});
+  const sphere = new T.SphereGeometry(1, 10, 7), beak = new T.ConeGeometry(0.031, 0.108, 5);
+  const outline = new T.Shape();
+  outline.moveTo(0,0.06);
+  outline.quadraticCurveTo(0.22,0.17,0.43,0.025);
+  for (const [x,z] of [[0.29,0.025],[0.45,-0.05],[0.27,-0.024],[0.41,-0.12],
+    [0.23,-0.055],[0.31,-0.14],[0.17,-0.08],[0.19,-0.14],[0,-0.07]]) outline.lineTo(x,z);
+  const wing = new T.ShapeGeometry(outline).rotateX(Math.PI/2);
+  const p = wing.attributes.position;
+  for (let i=0; i<p.count; i++) p.setY(i, 0.046 * Math.sin(9*p.getX(i)));
+  wing.computeVertexNormals();
+  return BITES.flatMap(at => [0, 0.17].map((lag, j) => {
+    const g = new T.Group(), wings = [];
+    function oval(y,z,xr,yr,zr) {
+      const part = new T.Mesh(sphere, ink);
+      part.position.set(0,y,z); part.scale.set(xr,yr,zr); g.add(part);
+    }
+    oval(0,0,0.074,0.082,0.163); oval(0.064,0.13,0.061,0.067,0.071);
+    oval(-0.012,-0.18,0.064,0.016,0.135);
+    const tip = new T.Mesh(beak,bill);
+    tip.position.set(0,0.059,0.226); tip.rotation.x = 1.67; g.add(tip);
+    for (const side of [-1,1]) {
+      const m = new T.Mesh(wing,ink); m.scale.x = side; g.add(m); wings.push(m);
+    }
+    hellScene.add(g); g.visible = false;
+    return {g, wings, at:at+lag, start:new T.Vector3(), side:j ? 1 : -1};
+  }));
+}
+function flyCrows(P, dt) {
+  const soul = P.state === 'hold' && HELL.souls.find(q => q.state === 'held');
+  P.crows.forEach((c,i) => {
+    const {g,side} = c;
+    if (soul && P.t >= c.at && P.t - dt < c.at) {
+      // Capture the hips in world space so a later bite cannot pull the birds back.
+      const B = soul.bones;
+      B.L_Thigh.getWorldPosition(c.start).lerp(B.R_Thigh.getWorldPosition(hv),0.5);
+      c.start.addScaledVector(hv.set(-1,-0.32,0).applyQuaternion(soul.g.getWorldQuaternion(aqv)),0.11);
+      c.age = P.t - c.at; g.visible = true;
+    }
+    if (!g.visible) return;
+    const a = c.age, turn = a * (0.43 + i*0.052), flap = Math.sin(a*(31+i) + i);
+    c.age += dt;
+    if (a >= 3.1) { g.visible = false; return; }
+    g.position.copy(c.start);
+    g.position.x += -0.46 * (1-Math.exp(-5*a)) + side*3.1*a*Math.sin(turn);
+    g.position.y += (0.65 + 0.27*(i%3))*a + 0.32*Math.sin(3*a+i)*Math.min(1,3*a) + 0.04*flap;
+    g.position.y += 0.48*(1-Math.exp(-4*a)) * (side < 0 ? 1 : -0.56);
+    g.position.z += a*(2.9+0.24*i)*Math.cos(turn*0.73);
+    g.rotation.set(-0.28-0.16*Math.cos(a*3+i), side*turn*1.45-0.55*Math.exp(-5*a), -side*0.38, 'YXZ');
+    g.scale.setScalar((0.81+0.09*(i%3))*smooth(0,0.16,a)*(1-smooth(2.45,3.1,a)));
+    for (const w of c.wings) w.rotation.z = w.scale.x*(0.18+flap*0.96);
+  });
+}
+const GRAB = 0.84, LIFT_END = 1.82;
+const HELD_TURN = new T.Quaternion().setFromUnitVectors(HELL_UP, new T.Vector3(-0.08,0.18,-1).normalize());
+function pickUpSoul(P, k) {
+  const q = P.prey, g = q.g;
+  const lift = smooth(GRAB + 0.09, LIFT_END - 0.12, k);
+  if (q.state === 'perch') {
+    // Aim through the open bill at the climber's actual head, including the idle pose.
+    climbPose(q, P.ladder);
+    const target = q.bones.Head.getWorldPosition(hv);
+    target.y += 0.04 * q.h;
+    P.g.worldToLocal(target);
+    P.strike.copy(target).sub(P.neckBase).sub(hv2.copy(P.mouthG.position).applyQuaternion(P.pivot.quaternion));
+  }
+  P.reach.copy(P.strike).multiplyScalar(smooth(0.19,0.7,k) * (1-lift));
+  P.pivot.position.copy(P.neckBase).add(P.reach);
+  if (k < GRAB) return;
+  if (q.state === 'perch') {
+    // Preserve the planted pose when the bill closes. Swing about the contact point.
+    P.mouthG.updateWorldMatrix(true,false);
+    q.bitePoint = g.worldToLocal(P.mouthG.getWorldPosition(new T.Vector3()));
+    P.mouthG.attach(g);
+    q.turn = g.quaternion.clone();
+    q.state = 'held'; q.t = 0;
+    q.planted = {};
+    for (const n in q.rest) q.planted[n] = q.bones[n].quaternion.clone();
+    hellSound('shriek');
+  }
+  const swing = smooth(GRAB + 0.15,LIFT_END,k);
+  g.quaternion.slerpQuaternions(q.turn, HELD_TURN, swing);
+  g.position.copy(q.bitePoint).lerp(hv.set(0,q.h*0.84,0),swing).negate().applyQuaternion(g.quaternion);
+  if (k >= LIFT_END) {
+    P.state = 'hold'; P.t = 0; P.lastBite = 0; P.prey = null;
+    q.planted = null;
+  }
+}
+function hellThink(dt, t) {
+  for (const u of HELL.glows) u.value = t;
+  const P = HELL.prince;
+  if (!P || !HELL.ready || !P.pivot || HELL.frozen || (!HELL.in && !Q.has('hellt'))) return;
+  HELL.pitTime = (HELL.pitTime || 0) + dt;
+  if (HELL.lights) HELL.lights[0].intensity = 2.2 + Math.sin(t * 7) * 0.25 + Math.sin(t * 13) * 0.15;   // firelight
+  P.t += dt;
+  const S = P.state, k = P.t;
+  let head = 0, jaw = 0, kick = 0, draw = 0, mouthScale = 1, turn = 0;
+  if (S === 'hold') {
+    // Three uneven bites. Open slowly, snap shut, then pull the victim deeper.
+    jaw = 0.44; kick = 1;
+    for (const at of BITES) {
+      const phase = k - at;
+      const open = smooth(-0.39, -0.105, phase) - smooth(-0.105, 0, phase);
+      const snap = smooth(-0.085, 0.01, phase) - smooth(0.01, 0.24, phase);
+      jaw += 0.45 * open - 0.14 * snap;
+      head += -0.145 * open + 0.21 * snap;
+      draw += 0.135 * smooth(-0.02, 0.19, phase);
+      if (phase >= 0 && at > P.lastBite) {
+        P.lastBite = at; hellSound('bite');
+        sprayMuck(P, P.jaw.localToWorld(hv.set(0, -0.08, 0.63)), true);
+      }
+    }
+    if (k >= 2.65) { P.state = 'gulp'; P.t = 0; hellSound('gulp'); }
+  }
+  else if (S === 'gulp') {                              // head thrown back, the soul slides down his throat
+    const e = cl01(k / 0.9); head = -0.46 * Math.sin(e * Math.PI); kick = 1 - e;
+    jaw = 0.44 * (1 - smooth(0.3, 0.72, e)) + 0.22 * Math.sin(e * Math.PI);
+    draw = 0.405 + 0.45 * smooth(0, 0.78, e); mouthScale = 1 - 0.999 * smooth(0.14, 0.79, e);
+    if (k > 0.9) { P.state = 'release'; P.t = 0;
+      for (const q of HELL.souls) if (q.state === 'held') { q.state = 'inside'; hellScene.add(q.g); q.g.visible = false; } }
+  } else if (S === 'release') {
+    releaseLadder(P, dt);
+  } else if (S === 'digest') {
+    head = 0.07 * Math.sin(k * 24) * Math.sin(Math.PI * cl01(k / 0.85));
+    if (k >= 0.85) {
+      P.state = 'drop'; P.t = 0;
+      const q = HELL.souls.find(o => o.state === 'inside');
+      if (q) { q.state = 'out'; q.t = 0; q.g.visible = true; hellSound('plop'); }
+    }
+  } else if (S === 'drop') {
+    // Only one soul occupies the glass. The next one can raise the ladder meanwhile.
+    if (!HELL.souls.some(q => q.state === 'out')) { P.state = 'rest'; P.t = 0; }
+    if (!HELL.souls.some(q => /^(approach|raise|climb|perch)$/.test(q.state))) {
+      const first = HELL.souls.find(q => q.state === 'queue' && q.slot === 0);
+      if (first) {
+        first.state = 'approach'; first.t = 0;
+        for (const o of HELL.souls) if (o.state === 'queue') o.slot--;
+      }
+    }
+  } else if (S === 'rest') {
+    const up = HELL.souls.find(q => q.state === 'perch' && q.t > 0.45);
+    if (up) {
+      P.state = 'peck'; P.t = 0; P.prey = up; P.strike = new T.Vector3();
+    }
+  } else if (S === 'peck') {
+    const rise = smooth(GRAB+0.09,LIFT_END-0.12,k);
+    head = 0.64*smooth(0.16,0.7,k)*(1-rise) - 0.12*Math.sin(Math.PI*rise);
+    turn = 0.72*smooth(0,0.52,k)*(1-smooth(GRAB+0.2,LIFT_END,k));
+    jaw = 0.94*smooth(0.1,0.56,k) - 0.58*smooth(0.7,GRAB,k) + 0.08*rise;
+    draw = -0.065*smooth(0.2,0.7,k)*(1-rise);
+  }
+  P.head = S === 'peck' ? head : damp(P.head, head, S === 'hold' ? 24 : 10, dt);
+  P.pivot.rotation.set(P.head, turn, 0, 'YXZ');
+  P.jaw.rotation.x = jaw;
+  P.mouthG.position.z = (PR.mouth[2] - PR.pivot[2]) * P.h - draw;
+  P.mouthG.position.y = (PR.mouth[1] - PR.pivot[1]) * P.h - 0.18 * jaw + 0.16 * draw;
+  P.mouthG.scale.setScalar(mouthScale);
+  P.mouthG.rotation.y = kick * Math.sin(t * 11) * 0.09; P.mouthG.rotation.x = kick * Math.sin(t * 8.3) * 0.065;
+  if (S === 'peck') pickUpSoul(P,k);
+  P.g.updateMatrixWorld(true);
+  flyCrows(P, dt);
+  const L = P.ladder;
+  const groundLength = L.length * Math.sin(L.rails.rotation.x);
+  L.shade.position.set(0, -0.058, groundLength / 2);
+  L.shade.scale.set(1.35, Math.abs(groundLength) * 1.45 + 0.1, 1);
+  muckThink(P, dt, t);
+  const passing = HELL.souls.find(q => q.state === 'out'), glow = passing ? Math.sin(Math.min(1, passing.t / 2.2) * Math.PI) : 0;
+  P.orbGlow.material.opacity = damp(P.orbGlow.material.opacity, glow * (0.1 + 0.04 * Math.sin(t * 12)), 8, dt);
+  P.orbLight.intensity = P.orbGlow.material.opacity * 6;
+  for (const q of HELL.souls) {
+    q.t += dt; const g = q.g;
+    if (q.state === 'queue') {
+      const [x, z] = queueSpot(q.slot);
+      walkSoul(q, hv.set(x, HY, z), 0.95, dt);
+    } else if (/^(approach|raise|climb|perch)$/.test(q.state)) {
+      ladderThink(q, P.ladder, dt);
+    } else q.sp = 0;
+    q.shade.visible = /^(queue|approach|raise|climb)$/.test(q.state) && g.position.y < HY + 1;
+    if (q.shade.visible) {
+      q.shade.position.set(g.position.x, HY + 0.01, g.position.z);
+      q.shade.scale.setScalar(1.25 * g.scale.x * (1 - cl01(g.position.y - HY)));
+    }
+    if (q.walk) {
+      const w = cl01(q.sp / 0.45);
+      q.walk.setEffectiveWeight(Math.max(w, 0.001)); q.idle.setEffectiveWeight(Math.max(1 - w, 0.001));
+      q.walk.timeScale = Math.max(0.5, q.sp / 0.85);
+    }
+    if (q.state === 'out') {                   // dropped into the acid, eaten away, and pushed out as dung
+      const orb = P.g.localToWorld(hv3.copy(P.orb)), u = Math.min(1, q.t / OUT_T);
+      if (u < 0.58) {
+        digestSoul(q, P, orb);
+      } else {
+        g.visible = false;
+        if (!q.dung) { q.dung = P.waste; hellScene.add(q.dung); }
+        q.dungOn = true; const d = q.dung; d.visible = true;
+        const v = (u - 0.58) / 0.42, pushes = 5, wave = Math.sin(v * Math.PI * 2 * pushes), e = v - wave / (Math.PI * 2 * pushes);
+        const bot = orb.y - P.orbRy * 0.95;
+        d.position.set(orb.x + Math.sin(q.t * 7) * 0.04, bot + 0.65 - e * 1.55, orb.z);
+        d.rotation.set(0, q.t * 0.56, Math.sin(q.t * 4) * 0.1);
+        const width = 0.82 + 0.18 * e + 0.11 * wave;
+        d.scale.set(width, 1 - 0.09 * wave, width);
+        P.clench = Math.max(P.clench || 0, Math.max(0, wave));
+        if (wave > 0.95 && !q.squelched) { q.squelched = true; hellSound('squelch'); } else if (wave < 0) q.squelched = false;
+        P.dripRate = 1;
+      }
+      if (q.t > OUT_T) { q.state = 'fall'; q.vy = 0; q.landed = false; q.from = (q.dungOn ? q.dung : g).position.clone(); hellSound('plop'); }
+    } else if (q.state === 'fall') {                  // the dung drops and lands with a splat in the pit
+      const o = q.dungOn ? q.dung : g;
+      q.vy -= 9.8 * dt; q.from.y += q.vy * dt; o.position.copy(q.from);
+      o.rotation.x = FLAT * smooth(HY + 0.92, HY + 0.16, q.from.y);
+      o.rotation.y = 5.6 * (1 - o.rotation.x / FLAT);
+      if (q.from.y < HY + 0.2) {
+        landDung(P, o); q.dung = null;
+        q.state = 'queue'; q.dungOn = false;
+        q.slot = Math.max(-1, ...HELL.souls.filter(o2 => o2 !== q && o2.state === 'queue').map(o2 => o2.slot)) + 1;
+        const [x, z] = queueSpot(q.slot + 3);
+        g.visible = true; g.position.set(x, HY, z); g.rotation.set(0, 0, 0); g.scale.setScalar(0.01); q.yaw = 0; q.sp = 0;
+        q.burn.value = -100; q.spasm = 0; q.lastHit = 0;
+        hellSound('splash');
+      }
+    }
+  }
+}
+const AX_F = new T.Vector3(1, 0, 0), AX_L = new T.Vector3(0, 0, -1), aqv = new T.Quaternion(), af = new T.Vector3(), al = new T.Vector3();
+function agony(q, t) {
+  const B = q.bones; if (!B.Spine01) return;
+  for (const n in q.rest) B[n].quaternion.copy(q.rest[n]);
+  q.g.getWorldQuaternion(aqv);
+  af.copy(AX_F).applyQuaternion(aqv); al.copy(AX_L).applyQuaternion(aqv);
+  const hit = q.spasm || 0, k = t * 7 + q.ph + 0.9 * hit, w = Math.sin(k), w2 = Math.sin(k * 1.37 + 1);
+  const curl = q.state === 'out' ? smooth(4.2, 5.65, t) : 0;
+  bendBone(B.Spine01, al, -0.12 - 0.28 * hit + 0.52 * curl); bendBone(B.Spine02, al, -0.12 - 0.16 * hit + 0.38 * curl);
+  bendBone(B.Head, al, -0.25 - 0.5 * hit + 0.24 * w + 0.65 * curl); bendBone(B.Head, af, 0.28 * w2);
+  if (hit > 0.001) {
+    bendBone(B.Spine02, HELL_UP, hit * w * 0.54);
+    bendBone(B.L_Upperarm, af, 1.25 * hit); bendBone(B.R_Upperarm, af, -1.15 * hit);
+    bendBone(B.L_Thigh, al, 0.8 * hit); bendBone(B.R_Thigh, al, 1.1 * hit);
+    bendBone(B.L_Calf, al, -1.1 * hit); bendBone(B.R_Calf, al, -1.25 * hit);
+  }
+  if (B.L_Upperarm) { bendBone(B.L_Upperarm, af, -0.35 * w); bendBone(B.L_Upperarm, al, 0.3 * w2); }
+  if (B.R_Upperarm) { bendBone(B.R_Upperarm, af, 0.35 * w2); bendBone(B.R_Upperarm, al, -0.3 * w); }
+  if (B.L_Forearm) bendBone(B.L_Forearm, al, 0.4 * Math.sin(k * 1.9));
+  if (B.R_Forearm) bendBone(B.R_Forearm, al, 0.4 * Math.sin(k * 2.1 + 2));
+  if (B.L_Thigh) bendBone(B.L_Thigh, al, -0.5 - 0.35 * w);                             // knees pulled up and kicking
+  if (B.R_Thigh) bendBone(B.R_Thigh, al, -0.3 + 0.35 * w2);
+  if (B.L_Calf) bendBone(B.L_Calf, al, 0.9 + 0.3 * w2);
+  if (B.R_Calf) bendBone(B.R_Calf, al, 0.6 - 0.3 * w);
+  if (q.state === 'held') {
+    // Keep both arms flailing outside the bill as the shoulders are drawn in.
+    const mouth = q.g.parent;
+    if (mouth.scale.x > 0.1) for (const side of ['L_', 'R_']) {
+      const arm = B[side+'Upperarm'];
+      const shoulder = mouth.worldToLocal(arm.getWorldPosition(new T.Vector3()));
+      const lift = side === 'L_' ? w : -w2;
+      const hand = mouth.localToWorld(new T.Vector3(0.31*lift,shoulder.y*1.3-0.08,0.48+lift*0.09));
+      const pole = new T.Vector3(0,Math.sign(shoulder.y),-0.35).applyQuaternion(mouth.getWorldQuaternion(aqv));
+      reachLimb(arm,B[side+'Forearm'],B[side+'Hand'],hand,pole);
+    }
+    if (q.planted) for (const n in q.planted) {
+      B[n].quaternion.slerp(q.planted[n], 1-smooth(0.04,0.32,t));
+    }
+  }
+}
+const OUT_T = 10;                                       // seconds for a soul to be squeezed out of the orb
+// Stain the skinned surface from the feet up. The irregular edge follows the
+// body texture as the soul twists, with fresh red wounds above a darkened crust.
+function prepareBurn(q) {
+  q.burn = {value: -100};
+  q.g.traverse(o => {
+    if (!o.isMesh) return;
+    o.material = o.material.clone();
+    o.material.onBeforeCompile = shader => {
+      shader.uniforms.burnLevel = q.burn;
+      shader.vertexShader = 'varying float skinY; varying vec2 skinUV;\n' + shader.vertexShader.replace(
+        '#include <project_vertex>', '#include <project_vertex>\n skinY = (modelMatrix * vec4(transformed,1.)).y; skinUV = uv;');
+      shader.fragmentShader = 'uniform float burnLevel; varying float skinY; varying vec2 skinUV;\n' + shader.fragmentShader.replace(
+        '#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          vec2 p = skinUV * 240.;
+          float blotch = sin(p.x + 2.*sin(p.y)) * cos(p.y * 0.73) + 0.45*sin(p.y*4.1+p.x*3.);
+          float depth = burnLevel - skinY + 0.14*blotch;
+          float raw = smoothstep(-0.05,0.02,depth);
+          float crust = smoothstep(0.1,0.5,depth - 0.28*blotch);
+          vec3 wound = mix(vec3(0.43,0.023,0.009),vec3(0.039,0.002,0.003),crust);
+          wound *= .75 + .32 * sin(p.x * 4. + blotch * 2.);
+          wound += vec3(.23,.115,.05) * smoothstep(1.18,1.38,blotch);
+          diffuseColor.rgb = mix(diffuseColor.rgb, wound, raw);
+          totalEmissiveRadiance += raw * wound * 0.2;`);
+    };
+  });
+}
+const ACID_HITS = [0.88, 1.65, 2.7, 3.48, 4.62];
+const ACID_ENTRY = new T.Vector3(-0.87, 0, -0.51); // clear of the dangling shoes
+function digestSoul(q, P, orb) {
+  if (!q.burn) prepareBurn(q);
+  const g = q.g, t = q.t, lvl = orb.y + P.acidLevel;
+  const fall = cl01(t / ACID_HITS[0]), melt = smooth(3.3, 5.8, t);
+  let hit = 0;
+  for (const at of ACID_HITS) {
+    const age = t - at;
+    if (age < 0) break;
+    if (at > (q.lastHit || 0)) {
+      q.lastHit = at;
+      splash(P, at === ACID_HITS[0]);
+      hellSound(at === ACID_HITS[0] ? 'burn' : at > 4 ? 'squelch' : 'cry');
+    }
+    hit = Math.max(hit, Math.exp(-age * 4.5));
+  }
+  q.spasm = hit;
+  const thrash = (1 - melt) * (0.12 + 0.2 * hit);
+  const sink = 0.26 * smooth(0.88, 1.14, t) + 0.52 * melt;
+  const feet = lvl + (1 - fall * fall) * 1.36 - sink + hit * 0.21 * smooth(0.88, 0.98, t);
+  g.position.set(orb.x + ACID_ENTRY.x + Math.sin(t * 5) * thrash, feet, orb.z + ACID_ENTRY.z + Math.cos(t * 4) * thrash * 0.5);
+  const size = 0.88 * (0.24 + 0.76 * smooth(0, 0.55, t));
+  g.scale.set(size * (1 - 0.4 * melt), size * (1 - 0.74 * melt), size * (1 - 0.4 * melt));
+  g.rotation.set(Math.sin(t * 9) * thrash, SOUL_FACE - 0.25 + Math.sin(t * 3) * 0.52, Math.cos(t * 7) * thrash);
+  q.burn.value = t < ACID_HITS[0] ? -100 : lvl + 1.05 * smooth(0.9, 4.55, t) + hit * 0.18;
+}
+// One reusable batch of acid spray, clots and droplets. The faster drops
+// stick to the inside of the curved glass and run down to the liquid.
+function makeSplashes(P) {
+  const spray = new T.InstancedMesh(new T.IcosahedronGeometry(1, 1), new T.MeshStandardMaterial({roughness: 0.24}), 72);
+  spray.frustumCulled = false; P.g.add(spray); P.spray = spray;
+  P.drops = Array.from({length: spray.count}, (_, i) => ({
+    p: new T.Vector3(), v: new T.Vector3(), color: new T.Color(['#721609','#3c0804','#837548','#96290e'][i % 4]).convertSRGBToLinear()
+  }));
+  spray.setColorAt(0, P.drops[0].color); // r128 sizes the color buffer from the current instance count
+  spray.count = 0; P.dropIndex = 0; P.dropPose = new T.Object3D();
+  P.impact = 0;
+}
+function splash(P, first) {
+  P.impact = 1;
+  for (let i = 0; i < (first ? 40 : 26); i++) {
+    const d = P.drops[P.dropIndex++ % P.drops.length], a = Math.random() * Math.PI * 2;
+    const speed = 0.65 + Math.random() * 2.7;
+    d.p.copy(ACID_ENTRY).y = P.acidLevel;
+    d.v.set(Math.cos(a) * speed, 2.4 + Math.random() * 4, Math.sin(a) * speed);
+    d.size = 0.009 + Math.random() ** 3 * 0.059; d.stuck = false;
+  }
+}
+function updateSpray(P, dt) {
+  P.impact = Math.max(0, P.impact - 1.9 * dt);
+  const pose = P.dropPose, spray = P.spray;
+  let count = 0;
+  for (const d of P.drops) {
+    if (!d.size) continue;
+    const p = d.p;
+    d.v.y -= (d.stuck ? 1.6 : 10) * dt;
+    p.addScaledVector(d.v, dt);
+    if (p.y < P.acidLevel) { d.size = 0; continue; }
+    const radius = P.orbR * Math.sqrt(Math.max(0, 1 - (p.y / P.orbRy) ** 2)) - d.size;
+    const r = Math.hypot(p.x, p.z);
+    if (d.stuck || r >= radius) {
+      if (!d.stuck) { d.stuck = true; d.v.set(0, -0.22, 0); }
+      p.x *= radius / r; p.z *= radius / r;
+    }
+    pose.position.copy(P.orb).add(p);
+    pose.scale.set(d.size, d.size * (d.stuck ? 3.6 : 1.7), d.size * 0.75);
+    pose.quaternion.setFromUnitVectors(HELL_UP, hv.copy(d.v).normalize()); pose.updateMatrix();
+    spray.setMatrixAt(count, pose.matrix); spray.setColorAt(count++, d.color);
+  }
+  spray.count = count;
+  if (count) { spray.instanceMatrix.needsUpdate = true; spray.instanceColor.needsUpdate = true; }
+}
+const DUNG_BALL = new T.SphereGeometry(1, 12, 9);
+function makeDung() {
+  // One connected, twisting mass. Coarse folds break up the profile and
+  // finer pits catch wet highlights in the same places as the dark stains.
+  const g = new T.Group(), geo = new T.SphereGeometry(1, 42, 64);
+  const pos = geo.attributes.position, colors = [], dark = new T.Color('#231004').convertSRGBToLinear();
+  const bile = new T.Color('#665121').convertSRGBToLinear(), clot = new T.Color('#530d05').convertSRGBToLinear();
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i), y = pos.getY(i), a = Math.atan2(z, x);
+    const folds = Math.sin(y*15 + 1.6*Math.cos(3*a+y*7)) + 0.6*Math.sin(6*a + y*22);
+    const lumps = Math.sin(12*x + 17*y) * Math.cos(19*z - 5*y);
+    const r = (0.28 + 0.044*folds + 0.036*lumps + 0.008*Math.sin(51*y+13*a)) * (1 - 0.13*y);
+    pos.setXYZ(i, x*r + 0.082*Math.sin(y*4), y*0.66, z*r + 0.07*Math.cos(6*y));
+    const c = dark.clone().lerp(bile, cl01(0.24 + 0.2*folds + 0.26*lumps));
+    c.lerp(clot, smooth(0.58, 0.86, Math.cos(a*3 + y*5) + 0.2*lumps));
+    colors.push(c.r,c.g,c.b);
+  }
+  geo.setAttribute('color', new T.Float32BufferAttribute(colors,3)); geo.computeVertexNormals();
+  g.add(new T.Mesh(geo, new T.MeshStandardMaterial({vertexColors:true, roughness:0.28})));
+  const slime = new T.MeshStandardMaterial({color:'#38240c', roughness:0.14});
+  const meat = new T.MeshStandardMaterial({color:'#590f06', roughness:0.27});
+  for (let i=0; i<14; i++) {
+    const m = new T.Mesh(DUNG_BALL, i%3 ? slime : meat), a = 2.4*i, y = 0.5-i/13;
+    const r = 0.24*Math.sqrt(1-y*y*2.1);
+    m.position.set(r*Math.sin(a)+0.082*Math.sin(y*6), y, r*Math.cos(a)+0.07*Math.cos(9*y));
+    m.scale.set(0.055,0.086+0.055*Math.cos(i*7),0.067); m.rotation.z = Math.sin(i)*0.65; g.add(m);
+  }
+  return g;
+}
+function sprayMuck(P, origin, bite) {
+  // Use the same pool for blood at the beak and heavier droplets in the pit.
+  for (let i=0; i<(bite ? 9 : 23); i++) {
+    const d = P.drips.find(o => !o.m.visible); if (!d) break;
+    const a = i * 2.4, speed = (bite ? 1.45 : 2.7) * (0.3 + Math.random());
+    d.m.position.copy(origin);
+    d.v.set(Math.cos(a)*speed, Math.random()*(bite ? 1.7 : 2.8), Math.sin(a)*speed + (bite ? 1.4 : 0));
+    d.m.material = bite || i%4 === 0 ? P.gore : P.sludge;
+    d.m.visible = true; d.life = 0; d.landed = false; d.bite = bite;
+    d.size = (bite ? 0.18 : 0.4) + Math.random() * (bite ? 0.36 : 0.75);
+    d.m.scale.set(d.size,d.size*1.6,d.size);
+  }
+}
+function landDung(P, o) {
+  o.position.y = HY + 0.15; o.rotation.set(FLAT,0,0);
+  o.scale.set(1.48,1.08,0.59);
+  P.slick.position.copy(o.position).y = HY + 0.035;
+  P.slick.scale.setScalar(0.001); P.slick.visible = true;
+  HELL.piles.push({m:o, t:0});
+  sprayMuck(P, o.position, false);
+}
+const cl01 = x => Math.max(0, Math.min(1, x));
+function acidThink(P, dt, t) {
+  const orb = P.g.localToWorld(hv3.copy(P.orb)).clone(), lvl = orb.y + P.acidLevel;
+  updateSpray(P, dt);
+  const victim = HELL.souls.find(q => q.state === 'out' && q.t >= ACID_HITS[0] && q.t < OUT_T * 0.58);
+  P.digest = damp(P.digest, victim ? 1 : 0, 3, dt);
+  const D = P.digest;
+  P.liquid.clock.value = t; P.liquid.hit.value = P.impact; P.liquid.reaction.value = D;
+  const stain = victim ? 0.24 + 0.76 * smooth(0.9, 4.1, victim.t) : 0;
+  const blood = P.liquid.blood.value = damp(P.liquid.blood.value, stain, victim ? 4 : 0.68, dt);
+  P.acidLight.color.setRGB(0.33 + 0.52 * blood, 0.44 - 0.39 * blood, 0.4 - 0.38 * blood);
+  P.acidLight.intensity = 0.44 + 0.62 * D + P.impact * 0.82;
+  for (const b of P.bubbles) {                             // bubbles rise and pop; red ones while a soul is in it
+    if (!b.m.visible) {
+      if (Math.random() < dt * (1 + 9 * D)) {
+        const a = Math.random() * 6.28, r = Math.random() * P.orbR * 0.75;
+        b.m.position.set(orb.x + Math.cos(a) * r, lvl - Math.random() * P.orbRy * 0.45, orb.z + Math.sin(a) * r);
+        b.m.material = D > 0.3 && Math.random() < 0.65 ? b.blood : b.foam; b.m.scale.setScalar(0.012 + Math.random() * (0.025 + 0.04 * D)); b.m.visible = true; b.life = 0;
+      }
+      continue;
+    }
+    b.life += dt; b.m.position.y += dt * (0.4 + 0.6 * D); b.m.position.x += Math.sin(t * 5 + b.life * 7) * dt * 0.1;
+    if (b.m.position.y > lvl) { b.m.scale.multiplyScalar(1 + dt * 6); if (b.m.position.y > lvl + 0.08) b.m.visible = false; }
+  }
+  for (const s of P.steam) {                               // steam off the acid while it works
+    if (!s.m.visible) { if (D > 0.3 && Math.random() < 2 * dt) { s.m.visible = true; s.life = 0; s.m.position.set(orb.x + (Math.random() - 0.5) * P.orbR, lvl + 0.1, orb.z + (Math.random() - 0.5) * P.orbR); } continue; }
+    s.life += dt; s.m.position.y += dt * 0.9; s.m.scale.setScalar(0.08 + s.life * 0.18); s.m.material.opacity = 0.08 * Math.max(0, 1 - s.life / 1.6);
+    if (s.life > 1.6 || s.m.position.y > orb.y + P.orbRy * 0.8) s.m.visible = false;
+  }
+  if (D > 0.3) { P.sizzle = (P.sizzle || 0) - dt; if (P.sizzle <= 0) { P.sizzle = 0.3 + Math.random() * 0.2; hellSound('sizzle'); } }
+  // dung lying in the pit sinks slowly away
+  for (const pl of HELL.piles) {
+    pl.t += dt;
+    const spread = (0.3 + 0.7 * smooth(0, 0.6, pl.t)) * (1 - smooth(4, 8, pl.t));
+    P.slick.scale.set(0.87*spread, 0.042, 1.05*spread);
+    pl.m.scale.z = 0.68 - 0.22 * Math.sin(pl.t*21) * Math.exp(-pl.t*6);
+    if (pl.t > 3) pl.m.position.y -= dt * 0.12;
+    if (pl.t > 8) { hellScene.remove(pl.m); P.slick.visible = false; pl.gone = true; }
+  }
+  HELL.piles = HELL.piles.filter(pl => !pl.gone);
+}
+function muckThink(P, dt, t) {
+  if (!P.glass) return;
+  acidThink(P, dt, t);
+  P.clench = damp(P.clench || 0, 0, 3, dt);                 // the orb squeezes as it pushes
+  const c = P.clench * 0.09;
+  P.glass.scale.set(P.glassBase.x * (1 + c * 0.6), P.glassBase.y * (1 - c), P.glassBase.z * (1 + c * 0.6)); P.back.scale.copy(P.glass.scale);
+  P.acid.scale.copy(P.glass.scale).multiplyScalar(0.95);
+  // strand: from the bottom of the orb to the head of the soul coming out
+  const q = HELL.souls.find(o => (o.state === 'out' && o.t > OUT_T * 0.6) || (o.state === 'fall' && o.dungOn && !o.landed && o.from.y > HY + 0.5));
+  const bot = P.g.localToWorld(hv2.copy(P.orb)).clone(); bot.y -= P.orbRy * 0.97;
+  if (q) {
+    const ob = q.dungOn && q.dung ? q.dung : q.g, head = ob.position.clone(); head.y += q.dungOn ? 0.55 : q.h * q.g.scale.y * 0.95;
+    const len = Math.max(0.05, bot.y - head.y);
+    P.strand.visible = head.y < bot.y && len < 0.7;
+    P.strand.position.set((bot.x + head.x) / 2, (bot.y + head.y) / 2, (bot.z + head.z) / 2);
+    P.strand.scale.set(1 / (1 + 5*len), len, 1 / (1 + 5*len));
+  } else P.strand.visible = false;
+  // drips fall from the orb while a soul is coming out, and splat
+  P.dripClock -= dt;
+  if (P.dripRate > 0 && P.dripClock <= 0) {
+    P.dripClock = 0.18 + Math.random() * 0.25;
+    const d = P.drips.find(o => !o.m.visible);
+    if (d) {
+      d.m.visible = true; d.m.material = Math.random() < 0.32 ? P.gore : P.sludge;
+      d.m.position.copy(bot).add(hv3.set((Math.random() - 0.5) * 0.5, 0, (Math.random() - 0.5) * 0.5));
+      d.v.set((Math.random() - 0.5) * 0.4, -0.5, (Math.random() - 0.5) * 0.4);
+      d.life = 0; d.m.scale.set(0.62, 1.95, 0.62); d.landed = d.bite = false; d.size = 0.8;
+    }
+  }
+  P.dripRate = 0;
+  for (const d of P.drips) {
+    if (!d.m.visible) continue;
+    d.life += dt;
+    if (!d.landed) {
+      d.v.y -= 9.8 * dt; d.m.position.addScaledVector(d.v, dt);
+      if (d.bite && d.life > 0.45) { d.m.visible = false; continue; }
+      if (d.m.position.y <= HY + 0.04) {
+        d.landed = true; d.m.position.y = HY + 0.04;
+        d.m.scale.set(2.1*d.size, 0.16, 1.65*d.size); d.life = 0;
+        if (Math.random() < 0.15) hellSound('drip');
+      }
+    } else if (d.life > 4) d.m.visible = false;
+    else if (d.life > 3) d.m.scale.multiplyScalar(Math.exp(-dt*4));
+  }
+}
+// Two-link inverse kinematics keeps the stationary hand and foot on their rungs
+// even though the seven rigs have different heights. Pole points toward the elbow/knee.
+function reachLimb(root, joint, end, target, pole) {
+  if (!root || !joint || !end) return;
+  const a = root.getWorldPosition(new T.Vector3()), b = joint.getWorldPosition(new T.Vector3());
+  const c = end.getWorldPosition(new T.Vector3()), axis = target.clone().sub(a);
+  const upper = a.distanceTo(b), lower = b.distanceTo(c);
+  const d = T.MathUtils.clamp(axis.length(), Math.abs(upper - lower) + 0.001, upper + lower - 0.001);
+  axis.normalize();
+  const along = (upper * upper - lower * lower + d * d) / (2 * d);
+  const offset = pole.addScaledVector(axis, -pole.dot(axis)).setLength(Math.sqrt(Math.max(0, upper * upper - along * along)));
+  const elbow = a.clone().addScaledVector(axis, along).add(offset);
+  function aim(bone, child, goal) {
+    const parent = bone.parent;
+    const origin = bone.position;
+    const current = parent.worldToLocal(child.getWorldPosition(new T.Vector3())).sub(origin).normalize();
+    const desired = parent.worldToLocal(goal.clone()).sub(origin).normalize();
+    bone.quaternion.premultiply(new T.Quaternion().setFromUnitVectors(current, desired));
+  }
+  aim(root, joint, elbow);
+  aim(joint, end, a.addScaledVector(axis, d));
+}
+function pitWater() {
+  const swimmers = HELL.pitPeople.filter(q => q.state === 'drowning' || q.state === 'beneath');
+  return new T.ShaderMaterial({
+    uniforms: {
+      clock: {value:0}, impact: {value:10},
+      first: {value:swimmers[0]?.g.position || new T.Vector3()},
+      second: {value:swimmers[1]?.g.position || new T.Vector3()}
+    },
+    vertexShader: `
+      varying vec2 point;
+      void main() {
+        vec4 world = modelMatrix*vec4(position,1.);
+        point = world.xz;
+        gl_Position = projectionMatrix*viewMatrix*world;
+      }`,
+    fragmentShader: `
+      uniform float clock, impact;
+      uniform vec3 first, second;
+      varying vec2 point;
+      float rings(vec2 v, float t) {
+        float r = length(v);
+        return pow(.5+.5*cos(33.*r-6.*t),9.)*(1.-smoothstep(.08,.79,r));
+      }
+      void main() {
+        vec2 p = point - first.xz;
+        vec2 drift = .014*sin(23.*p.yx+clock)+.028*sin(9.*p-.7*clock);
+        float wake = rings(p+drift,clock)+rings(point-second.xz+drift,clock+.4);
+        float wave = length(p+drift)-impact*1.5;
+        float splash = exp(-48.*wave*wave)*(1.-smoothstep(.4,1.4,impact));
+        vec3 mud = vec3(.085,.045,.031)+.023*sin(16.*length(p+drift)+clock);
+        gl_FragColor = vec4(mud+vec3(.29,.17,.072)*(.67*wake+splash),1.);
+      }`
+  });
+}
+// The hooded pair came from a cropped detail. Continue the cut mantle down
+// to the ground, with a gathered hem and a sleeve supporting the other shoulder.
+function dressHood(g) {
+  // The hand on the brow and the two faces are a single scan. Give the man
+  // and the hand one shared movement, with a separate nod for the helper.
+  g.updateWorldMatrix(true,true);
+  const inv = g.matrixWorld.clone().invert(), nodAt = new T.Vector3(-0.17,0.97,-0.07);
+  const forward = new T.Vector3(0.055,-0.125,0), lean = new T.Euler(0.08,-0.14,-0.46);
+  const brow = new T.Vector3(0.25,0.31,-0.08), fit = new T.Vector3(-0.022,0.09,-0.083);
+  const mouth = new T.Vector3(0.36,0.063,-0.11).sub(brow).multiplyScalar(0.73).add(brow).add(fit);
+  const meshes = [];
+  g.children[0].traverse(o => {
+    if (!o.isMesh) return;
+    const geo = o.geometry, p = geo.attributes.position;
+    const local = inv.clone().multiply(o.matrixWorld);
+    const delta = new T.Matrix3().setFromMatrix4(local.clone().invert());
+    const heave = new Float32Array(p.count*3), nod = new Float32Array(p.count*3), rest = new Float32Array(p.count*3);
+    const v = new T.Vector3(), change = new T.Vector3();
+    for (let i=0;i<p.count;i++) {
+      v.set(comp(p,i,0),comp(p,i,1),comp(p,i,2)).applyMatrix4(local);
+      const grip = (1-smooth(0.59,0.97,v.y))*smooth(-0.29,0.02,v.x);
+      // Fit the scanned head and the fingers around it to the kneeling man's neck.
+      change.copy(v).sub(brow).multiplyScalar(-0.27).add(fit).multiplyScalar(grip);
+      const seam = smooth(0.46,0.76,v.y)*(1-smooth(0.8,0.98,v.y))*smooth(0.125,0.22,-v.z)*smooth(-0.29,-0.12,v.x);
+      change.y -= 0.26*seam;
+      change.z -= 0.09*seam;
+      change.applyMatrix3(delta).toArray(rest,i*3);
+      change.copy(forward).multiplyScalar(grip).applyMatrix3(delta).toArray(heave,i*3);
+      const hood = smooth(0.86,1.2,v.y);
+      change.copy(v).sub(nodAt).applyEuler(lean).add(nodAt).sub(v);
+      change.multiplyScalar(hood).applyMatrix3(delta).toArray(nod,i*3);
+    }
+    geo.morphTargetsRelative = true;
+    geo.morphAttributes.position = [heave,nod,rest].map(a => new T.BufferAttribute(a,3));
+    o.updateMorphTargets(); o.material.morphTargets = true;
+    o.morphTargetInfluences[2] = 1;
+    meshes.push(o);
+  });
+  const cloth = new T.MeshStandardMaterial({color:0x090606,roughness:0.97,side:T.DoubleSide});
+  const robe = new T.CylinderGeometry(1,1,1,56,18,true);
+  const p = robe.attributes.position;
+  for (let i=0;i<p.count;i++) {
+    const f = p.getY(i)+0.5, a = Math.atan2(p.getX(i),p.getZ(i));
+    const gather = 1 + 0.11*Math.sin(11*a+3*f) + 0.045*Math.sin(19*a-f);
+    const r = (0.44-0.27*f+0.08*smooth(0.58,0.85,f))*gather*(1-smooth(0.88,1,f));
+    p.setXYZ(i,-0.48+0.15*f+r*Math.sin(a),-0.27+1.64*f,r*Math.cos(a));
+  }
+  robe.computeVertexNormals(); g.add(new T.Mesh(robe,cloth));
+  const skin = new T.MeshStandardMaterial({color:new T.Color('#97795a').convertSRGBToLinear(),roughness:0.83});
+  const oval = new T.SphereGeometry(1,16,12);
+  const sleeve = new T.Mesh(oval,cloth), forearm = new T.Mesh(oval,skin), palm = new T.Group();
+  g.add(sleeve,forearm,palm);
+  const hand = new T.Mesh(oval,skin);
+  hand.scale.set(0.064,0.034,0.08); palm.add(hand);
+  for (let i=0; i<5; i++) {
+    const finger = new T.Mesh(oval,skin), thumb = i === 4;
+    finger.scale.set(0.014,0.016,thumb ? 0.049 : 0.063-0.007*Math.abs(i-1));
+    finger.position.set(thumb ? -0.068 : (i-1.5)*0.028,-0.018,thumb ? 0.042 : 0.097);
+    finger.rotation.set(0.38,thumb ? -0.55 : (i-1.5)*0.08,0); palm.add(finger);
+  }
+  HELL.helper = {meshes,forward,mouth,sleeve,forearm,palm};
+  const bile = new T.MeshStandardMaterial({color:0x57511b,roughness:0.21});
+  const lump = new T.SphereGeometry(1,8,6);
+  HELL.bile = Array.from({length:13}, () => {
+    const drop = new T.Mesh(lump,bile); g.add(drop); return drop;
+  });
+}
+function dressPit() {
+  if (HELL.vomiter) dressHood(HELL.vomiter);
+  const earth = new T.MeshStandardMaterial({color:0x140a06,roughness:0.89});
+  const rim = new T.Mesh(new T.TorusGeometry(2.23,0.097,9,112),earth);
+  const p = rim.geometry.attributes.position;
+  for (let i=0;i<p.count;i++) {
+    const a = Math.atan2(p.getY(i),p.getX(i));
+    p.setZ(i,p.getZ(i)*(0.92+0.31*Math.cos(11*a)+0.22*Math.sin(19*a)));
+  }
+  rim.geometry.computeVertexNormals();
+  rim.rotation.x = Math.PI/2; rim.position.copy(HELL.pit.position); rim.scale.z = 0.58; hellScene.add(rim);
+  const gold = new T.MeshStandardMaterial({color:0xffca51,emissive:0x663400,metalness:0.48,roughness:0.32});
+  const brass = new T.MeshStandardMaterial({color:0x9e6028,metalness:0.35,roughness:0.48,side:T.DoubleSide});
+  const coin = new T.CylinderGeometry(0.068,0.068,0.017,18);
+  const stamp = new T.CylinderGeometry(0.048,0.048,0.019,8);
+  for (const q of HELL.pitPeople) {
+    if (q.state === 'retching') {
+      if (!HELL.vomiter) { q.g.visible = false; continue; }
+      // Fit the kneeling body beneath the painted head.
+      HELL.vomiter.add(q.g);
+      q.g.rotation.y = -1.23;
+      q.bones.Head.scale.setScalar(0.01);
+    }
+    if (q.state === 'miser') {
+      q.coins = Array.from({length:3}, () => {
+        const disc = new T.Mesh(coin,gold);
+        disc.add(new T.Mesh(stamp,brass)); disc.visible = false; q.g.add(disc); return disc;
+      });
+    }
+    if (q.state === 'drinker') {
+      const profile = [[0,0],[0.072,0],[0.022,0.024],[0.02,0.09],[0.09,0.14],[0.125,0.236],
+        [0.113,0.236],[0.08,0.15],[0,0.11]].map(([x,y])=>new T.Vector2(x,y));
+      q.cup = new T.Mesh(new T.LatheGeometry(profile,24),brass);
+      q.cup.scale.setScalar(0.84);
+      const lip = new T.Mesh(new T.TorusGeometry(0.123,0.009,6,24),gold);
+      lip.rotation.x = Math.PI/2; lip.position.y = 0.235; q.cup.add(lip); q.g.add(q.cup);
+    }
+  }
+}
+// Each row is one effort. The extra coins follow the first at uneven intervals.
+const COIN_TIMES = [[0.82,1.04],[3.1],[6.57,6.73,7.01],[9.84]];
+function spillCoins(q,t) {
+  const clock = t % 12;
+  const batch = COIN_TIMES.find(row => clock >= row[0]-0.7 && clock < row[row.length-1]+0.83);
+  const start = batch ? batch[0] : 0, end = batch ? batch[batch.length-1] : 0;
+  const strain = batch ? smooth(start-0.7,start,clock)*(1-smooth(end+0.05,end+0.83,clock)) : 0;
+  q.g.position.y = HY - 0.083 - 0.098*strain + 0.009*Math.sin(3.4*t);
+  q.coins.forEach((disc,i) => {
+    const age = batch && i < batch.length ? clock-batch[i] : -1;
+    disc.visible = age >= 0 && age < 0.61;
+    if (!disc.visible) return;
+    const spin = 7*batch[i]+i;
+    const flight = Math.min(age,0.36), bounce = Math.max(0,age-0.36);
+    const height = 0.69 - 4.9*flight*flight + bounce*(0.8-5.6*bounce);
+    disc.position.set(-0.115-(1.06+0.21*Math.cos(spin))*age, HY+height-q.g.position.y, 0.26*age*Math.sin(spin));
+    disc.rotation.set(spin+age*14,age*9,i+age*(10+3*Math.cos(spin)));
+    disc.scale.setScalar(0.73*smooth(0,0.064,age)*(1-smooth(0.5,0.61,age)));
+  });
+  return strain;
+}
+function supportPose(t) {
+  const {meshes,forward,mouth,sleeve,forearm,palm} = HELL.helper;
+  // Two heaves and a longer recovery. She leans in just before each one.
+  function effort(time) {
+    const phase = time % 5.8;
+    return smooth(0.31,0.69,phase)-smooth(1.12,1.96,phase)
+      + 0.78*(smooth(2.06,2.38,phase)-smooth(2.64,3.81,phase));
+  }
+  const heave = effort(t), lean = 0.58+0.41*effort(t+0.19)+0.05*Math.sin(2*t);
+  for (const o of meshes) {
+    o.morphTargetInfluences[0] = heave;
+    o.morphTargetInfluences[1] = lean;
+  }
+  // Brace his shoulder with her free hand, then stroke his back on recovery.
+  const rub = (1-heave)*Math.sin(t*3.25);
+  const shoulder = new T.Vector3(-0.19,1.01,-0.19);
+  const elbow = new T.Vector3(0.019,0.963-0.062*lean,-0.51);
+  const wrist = new T.Vector3(0.25,0.728-0.066*heave,-0.568+0.04*rub);
+  function span(mesh, a, b, radius) {
+    mesh.position.lerpVectors(a,b,0.5);
+    mesh.scale.set(radius,a.distanceTo(b)/2+radius*0.65,radius);
+    mesh.quaternion.setFromUnitVectors(HELL_UP,hv.subVectors(b,a).normalize());
+  }
+  span(sleeve,shoulder,elbow,0.099);
+  span(forearm,elbow,wrist,0.062);
+  palm.position.copy(wrist); palm.position.x += 0.05; palm.position.z += 0.025;
+  palm.rotation.set(0.52+0.11*heave,1.15,-0.18);
+  HELL.bile.forEach((drop,i) => {
+    const age = ((t*2.8+i/13)%1)/2.8;
+    const pressure = effort(t-age-0.09), pulse = smooth(0.44,0.76,pressure);
+    drop.visible = pulse > 0;
+    drop.position.copy(mouth).add(hv.set(0.6*age,-4.9*age*age,0.07*Math.sin(i*8)*age));
+    drop.position.addScaledVector(forward,effort(t-age));
+    drop.scale.setScalar((0.032+0.01*Math.sin(4*i))*pulse); drop.scale.y *= 1.85;
+  });
+  return heave;
+}
+function retchPose(q,heave) {
+  const {g,bones:B} = q;
+  for (const n in q.rest) B[n].quaternion.copy(q.rest[n]);
+  g.position.set(0.115+0.03*heave,-0.75-0.017*heave,-0.63);
+  g.updateWorldMatrix(true,false);
+  g.getWorldQuaternion(aqv);
+  al.copy(AX_L).applyQuaternion(aqv);
+  bendBone(B.Spine01,al,1.25+0.08*heave);
+  bendBone(B.Spine02,al,0.62+0.14*heave);
+  for (const [side,s] of [['L_',-1],['R_',1]]) {
+    const point = (x,z) => HELL.vomiter.localToWorld(new T.Vector3(x,-0.155,z));
+    const pole = (x,y,z) => new T.Vector3(x,y,z).applyQuaternion(aqv);
+    reachLimb(B[side+'Thigh'],B[side+'Calf'],B[side+'Foot'],point(-0.05-0.16*s,-1.04),pole(1,-0.5,0.2*s));
+    const hand = s < 0 ? new T.Vector3(0.44,0.14-0.1*heave,-0.24) : new T.Vector3(0.16,0.23,-0.34);
+    reachLimb(B[side+'Upperarm'],B[side+'Forearm'],B[side+'Hand'],HELL.vomiter.localToWorld(hand),pole(-0.6,0,s));
+  }
+}
+function pitPose(t) {
+  const heave = HELL.helper ? supportPose(t) : 0;
+  const falling = HELL.souls.find(q => q.state === 'fall');
+  const since = HELL.piles.length ? HELL.piles[0].t : 10;
+  HELL.pit.material.uniforms.clock.value = t;
+  HELL.pit.material.uniforms.impact.value = since;
+  const duck = falling ? 1-smooth(0.34,1.14,falling.from.y-HY) : 1-smooth(0.7,2.7,since);
+  for (const q of HELL.pitPeople) {
+    const {g,bones:B,state} = q;
+    if (state === 'retching') {
+      if (g.visible) retchPose(q,heave);
+      continue;
+    }
+    if (state === 'beneath' || state === 'drowning') {
+      const under = state === 'beneath';
+      q.spasm = Math.exp(-since*2);
+      g.position.y = HY - q.h*(under ? 0.68 : 0.8) + 0.078*Math.sin(3.4*t+q.ph) - duck*(under ? 0.54 : 0.12);
+      agony(q,t*0.57);
+      continue;
+    }
+    const miser = state === 'miser', phase = t % 4.6;
+    const sip = smooth(0.35,1.7,phase)-smooth(2.95,4.25,phase);
+    const strain = miser ? spillCoins(q,t) : 0;
+    for (const n in q.rest) B[n].quaternion.copy(q.rest[n]);
+    if (!miser) g.position.y = HY - 0.445;
+    g.updateWorldMatrix(true,false);
+    al.copy(AX_L).applyQuaternion(g.quaternion);
+    bendBone(B.Spine01,al,miser ? 0.62+0.3*strain : 0.41-0.56*sip);
+    bendBone(B.Spine02,al,miser ? 0.3+0.15*strain+0.04*Math.sin(t*3.4) : 0.12-0.14*sip);
+    bendBone(B.Head,al,miser ? -0.14+0.28*strain+0.07*Math.sin(2.4*t) : 0.23-0.67*sip);
+    if (!miser) {
+      const lip = g.worldToLocal(B.Head.getWorldPosition(new T.Vector3()));
+      lip.add(hv.set(0.091,-0.003,0).applyAxisAngle(AX_L,0.76-1.37*sip));
+      q.cup.rotation.z = 1.24*sip;
+      q.cup.position.set(0.46,0.94,0).lerp(lip.sub(hv.set(-0.102,0.197,0).applyQuaternion(q.cup.quaternion)),sip);
+    }
+    for (const [side,s] of [['L_',-1],['R_',1]]) {
+      const foot = new T.Vector3(miser ? 0.11 : -0.27, HY+(miser ? 0.093 : 0.063)-g.position.y,s*0.16);
+      const hand = miser ? new T.Vector3(0.29+0.061*strain,0.59-0.045*strain,s*0.18) :
+        new T.Vector3(-0.045,0.129,s*0.087).applyQuaternion(q.cup.quaternion).add(q.cup.position);
+      const pole = (x,y,z) => new T.Vector3(x,y,s*z).applyQuaternion(g.quaternion);
+      reachLimb(B[side+'Thigh'],B[side+'Calf'],B[side+'Foot'],g.localToWorld(foot),pole(1,0,0.24));
+      reachLimb(B[side+'Upperarm'],B[side+'Forearm'],B[side+'Hand'],g.localToWorld(hand),pole(0,-1,0.7));
+    }
+  }
+}
+function climbPose(q, L) {
+  const B = q.bones; if (!B.Spine01) return;
+  L.rails.updateWorldMatrix(true, false);
+  const raising = q.state === 'raise', bend = raising ? q.crouch : 0;
+  for (const n in q.rest) {
+    if (raising && /Thigh|Calf|Foot/.test(n) && !bend) continue;
+    B[n].quaternion.copy(q.rest[n]);
+  }
+  q.g.getWorldQuaternion(aqv); al.copy(AX_L).applyQuaternion(aqv);
+  bendBone(B.Spine01, al, raising ? 0.78 * bend : 0.1);
+  bendBone(B.Head, al, raising ? -0.18 : -0.36);
+  const step = q.step || 0, n = Math.floor(step), f = smooth(0.08, 0.94, step - n);
+  for (const [side, sign] of [['L_', -1], ['R_', 1]]) {
+    const point = (x, y, z) => L.rails.localToWorld(new T.Vector3(x, y, z));
+    const pole = (x, y, z) => new T.Vector3(x, y, z).applyQuaternion(L.foot.quaternion);
+    let hand, foot;
+    if (raising) {
+      hand = point(sign * 0.31, q.grip, 0);
+      if (bend) foot = q.g.position.clone().add(pole(sign * 0.12, HY + 0.1 - q.g.position.y, 0));
+    } else {
+      const leftMoves = n % 2 === 0;
+      function rung(moving) {
+        return moving ? Math.max(0, n - 1) + (n ? 2 : 1) * f : n;
+      }
+      const swing = Math.sin(Math.PI * f);
+      const legMoves = leftMoves === (sign < 0);
+      foot = point(sign * 0.13, rung(legMoves) * L.pitch + 0.09, 0.12 + (legMoves ? 0.14 * swing : 0));
+      const grip = Math.min((rung(!legMoves) + 4) * L.pitch, L.length - 0.07);
+      hand = point(sign * (0.22 + 0.12*smooth(17,19,step)), grip, 0.04 + (!legMoves && step < 19 ? 0.09*swing : 0));
+    }
+    if (foot) reachLimb(B[side+'Thigh'], B[side+'Calf'], B[side+'Foot'], foot, pole(sign * 0.6, 0, -1));
+    reachLimb(B[side+'Upperarm'], B[side+'Forearm'], B[side+'Hand'], hand, pole(sign, -1, 0.6));
+  }
+}
+function hellDrone(on) {                                 // a low, uneasy hum while you are in hell
+  if (!AC) return;
+  if (HELL.drone) { const d = HELL.drone; d.g.gain.setTargetAtTime(0.0001, AC.currentTime, 0.4); setTimeout(() => d.o.forEach(o => o.stop()), 2000); HELL.drone = null; }
+  if (!on) return;
+  const g = out(0.0001), lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 220; lp.connect(g);
+  const o = [55, 55.7, 82.4].map(f => { const x = AC.createOscillator(); x.type = 'sawtooth'; x.frequency.value = f; x.connect(lp); x.start(); return x; });
+  g.gain.setTargetAtTime(0.12, AC.currentTime, 1.2);
+  HELL.drone = {g, o};
+}
+function hellSound(kind) {
+  if (!AC || !HELL.in) return; const t = AC.currentTime;
+  if (kind === 'bite') {
+    const d = out(0.64);
+    hiss(t, 0.08, 1650 + 320 * Math.random(), 1.2, 0.62, d);
+    hiss(t, 0.21, 195, 1.8, 0.95, d);
+    hiss(t + 0.045, 0.26, 470, 2, 0.55, d);
+  }
+  if (kind === 'shriek') { const d = out(0.25); voice(t, 0.6, [900, [1400, 0.3], [1100, 1]], [30, 60], 0.5, d); }
+  if (kind === 'burn' || kind === 'cry') {
+    const first = kind === 'burn', d = out(first ? 0.34 : 0.23), f = 360 + Math.random() * 120;
+    voice(t, first ? 0.74 : 0.45, [f, [f * 1.85, 0.2], [f * 1.6, 0.55], [f * 0.6, 1]], [19, 42], 0.54, d);
+    hiss(t, 0.32, 1800, 0.7, 0.62, d);
+    hiss(t, 0.48, 330, 1.3, 0.68, d);
+  }
+  if (kind === 'rung' || kind === 'wood') {
+    const d = out(kind === 'wood' ? 0.45 : 0.15);
+    hiss(t, 0.16, 310 + Math.random() * 80, 1.7, 0.85, d);
+    hiss(t + 0.035, 0.1, 920, 1, 0.32, d);
+  }
+  if (kind === 'gulp') {
+    const d = out(0.8), o = AC.createOscillator(), g = AC.createGain();
+    o.frequency.setValueAtTime(190, t); o.frequency.exponentialRampToValueAtTime(55, t + 0.35);
+    g.gain.setValueAtTime(0.9, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45); o.connect(g); g.connect(d); o.start(t); o.stop(t + 0.5);
+    hiss(t, 0.3, 300, 1.5, 0.4, d);
+  }
+  if (kind === 'plop') { const d = out(0.6); hiss(t, 0.5, 160, 1, 0.7, d); hiss(t + 0.1, 0.4, 90, 1, 0.5, d); }
+  if (kind === 'squelch') {                            // a wet, heaving squelch
+    const d = out(0.7), o = AC.createOscillator(), g = AC.createGain();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(70, t); o.frequency.linearRampToValueAtTime(110, t + 0.25); o.frequency.exponentialRampToValueAtTime(40, t + 0.6);
+    const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 300;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.08); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.65);
+    o.connect(lp); lp.connect(g); g.connect(d); o.start(t); o.stop(t + 0.7);
+    hiss(t, 0.5, 220, 1.2, 0.6, d); hiss(t + 0.15, 0.4, 420, 2, 0.35, d);
+  }
+  if (kind === 'sizzle') { const d = out(0.22); hiss(t, 0.45, 2500 + Math.random() * 2500, 0.7, 0.5, d); hiss(t + 0.05, 0.2, 700, 2, 0.3, d); }
+  if (kind === 'drip') { const d = out(0.35); hiss(t, 0.12, 900, 3, 0.4, d); }
+  if (kind === 'splash') { const d = out(0.5); hiss(t, 0.5, 600, 0.7, 0.5, d); hiss(t + 0.05, 0.7, 250, 0.8, 0.4, d); }
+}
+/* ---------- the deer below the mountains: they graze and walk calmly, and bolt when you come near ---------- */
+const DEER = [];
+function deerThink(dt) {
+  for (const d of DEER) {
+    const dx = d.x - me.x, dz = d.z - me.z, dist = Math.hypot(dx, dz);
+    d.clock -= dt;
+    if (dist < 16 && d.state !== 'flee') { d.state = 'flee'; d.clock = 0; }          // startled
+    if (d.state === 'flee' && dist > 34) { d.state = 'walk'; d.clock = 4; d.target = null; }   // safe again
+    if (d.state !== 'flee' && d.clock <= 0) {
+      d.state = d.state === 'walk' ? 'graze' : 'walk';
+      d.clock = d.state === 'walk' ? 5 + Math.random() * 6 : 4 + Math.random() * 6;
+      d.target = null;
+    }
+    let speed = 0, face = null;
+    if (d.state === 'walk') {
+      if (!d.target || Math.hypot(d.target[0] - d.x, d.target[1] - d.z) < 1.5) {
+        const a = Math.random() * 6.28, r = Math.random() * d.roam;
+        d.target = [d.home[0] + Math.cos(a) * r, d.home[1] + Math.sin(a) * r];
+      }
+      speed = 1.1; face = d.target;
+    } else if (d.state === 'flee') {
+      const k = 30 / Math.max(dist, 0.1);
+      face = [d.x + dx * k, d.z + dz * k];                                           // straight away from you
+      speed = 6.5;
+    }
+    if (face) {
+      let a = Math.atan2(face[0] - d.x, face[1] - d.z) - d.yaw; a = Math.atan2(Math.sin(a), Math.cos(a));
+      d.yaw += Math.max(-1, Math.min(1, a * 2)) * (d.state === 'flee' ? 4 : 1.5) * dt;
+    }
+    d.speed = damp(d.speed, speed, d.state === 'flee' ? 4 : 2, dt);
+    const nx = d.x + Math.sin(d.yaw) * d.speed * dt, nz = d.z + Math.cos(d.yaw) * d.speed * dt;
+    if (onLand(nx, nz, 0.5) && Math.abs(nx) < 140 && nz > -150 && nz < 40) { d.x = nx; d.z = nz; } else d.yaw += 2 * dt;   // turn along banks and edges
+    d.g.position.set(d.x, damp(d.g.position.y, height(d.x, d.z), 8, dt), d.z);
+    d.g.rotation.y = d.yaw + Math.PI;                    // this deer model faces backwards: turn it round
+    d.w = damp(d.w, d.speed > 0.15 ? 1 : 0, 3, dt);
+    d.act.setEffectiveWeight(Math.max(d.w, 0.001));
+    d.act.timeScale = Math.max(0.6, d.speed / 1.1) * (d.speed > 3 ? 0.42 : 1);   // longer, faster strides when bolting
+  }
+}
+function makeUnicorn(g, src, walk, o) {
+  const bone = n => { let b = null; src.traverse(x => { if (x.isBone && x.name.endsWith(n)) b = x; }); return b; };
+  const neck = [bone('Head_0'), bone('Head_1'), bone('Head_2')];
+  if (neck.some(b => !b)) return;                     // a different skeleton: leave it walking normally
+  U = {g, walk, neck, rest: neck.map(b => b.quaternion.clone()), home: o.home, roam: o.roam, x: g.position.x, z: g.position.z, yaw: g.rotation.y,
+       state: 'walk', clock: 8, t: 0, target: null, w: 1, lift: 0, look: 0, happy: 0, petAgain: 20, petted: false};
+  if (Q.has('ride')) { U.pets = 2; me.x = U.x; me.z = U.z; toggleRide(); }   // test: start on its back
+}
+const axisX = new T.Vector3(), axisY = new T.Vector3(), pq = new T.Quaternion(), rq = new T.Quaternion();
+function bendBone(b, axisWorld, angle) {                // rotate a bone about an axis given in world space
+  b.parent.updateWorldMatrix(true, false);
+  b.parent.getWorldQuaternion(pq).invert();
+  rq.setFromAxisAngle(axisWorld.clone().applyQuaternion(pq).normalize(), angle);
+  b.quaternion.premultiply(rq);
+  b.updateMatrixWorld(true);
+}
+const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
+// what the unicorn feels like doing next: walk, graze, run, stand proud, and only now and then come for petting
+const MOODS = [['walk', 30], ['graze', 30], ['proud', 18], ['run', 12], ['pet', 10]];
+const MOOD_TIME = {walk: [8, 14], graze: [8, 15], proud: [4, 7], run: [5, 8], pet: [10, 14]};
+function nextMood() {
+  const near = Math.hypot(me.x - U.x, me.z - U.z) < 16, cool = U.t > U.petAgain;
+  const list = MOODS.filter(([m]) => m !== U.state && (m !== 'pet' || (near && cool)));
+  let r = Math.random() * list.reduce((s, [, w]) => s + w, 0);
+  for (const [m, w] of list) if ((r -= w) <= 0) return m;
+  return 'walk';
+}
+function pickTarget(far) {
+  for (let i = 0; i < 12; i++) {
+    const a = U.yaw + (Math.random() - 0.5) * 2.4, r = far ? 8 + Math.random() * 8 : 3 + Math.random() * 5;   // mostly ahead: no sudden U-turns
+    let x = U.x + Math.sin(a) * r, z = U.z + Math.cos(a) * r;
+    const fromHome = Math.hypot(x - U.home[0], z - U.home[1]);
+    if (fromHome > U.roam * (far ? 1.6 : 1)) { x = U.home[0] + (x - U.home[0]) * 0.5; z = U.home[1] + (z - U.home[1]) * 0.5; }
+    if (onLand(x, z, 1.5)) return [x, z];
+  }
+  return U.home.slice();
+}
+const WALK_SPEED = 1.0;                                  // metres a second the walk clip covers at normal speed
+function unicornThink(dt) {
+  if (!U) return;
+  U.t += dt; U.clock -= dt; U.happy = Math.max(0, U.happy - dt);
+  const test = Q.get('uni');
+  if (test) { U.state = test; U.clock = 99; }            // ?uni=proud|graze|walk|run|pet to watch one behaviour
+  const toMe = Math.hypot(me.x - U.x, me.z - U.z);
+  if (U.state === 'pet' && !test && (toMe > 18 || (U.petted && U.happy <= 0))) U.clock = 0;   // lost interest, or got its pat
+  if (U.clock <= 0) {
+    if (U.state === 'pet') U.petAgain = U.t + 40 + Math.random() * 40;   // a while before it asks again
+    U.state = nextMood(); U.petted = false; U.target = null;
+    const [a, b] = MOOD_TIME[U.state]; U.clock = a + Math.random() * (b - a);
+  }
+  let speed = 0, lift = 0, look = 0, face = null;
+  const s = U.state;
+  if (U.riding) {
+    const go = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 0.4 : 0);
+    const steer = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
+    const gallop = keys.ShiftLeft || keys.ShiftRight;
+    speed = go * (gallop ? 11 : 5);                      // carried: quicker than walking (4) or running (9) yourself
+    U.turn = damp(U.turn || 0, steer * (gallop ? 1.0 : 1.4), 4, dt);
+    U.yaw += U.turn * dt;
+    U.speed = damp(U.speed || 0, speed, gallop ? 1.6 : 2.5, dt);
+    let nx = U.x + Math.sin(U.yaw) * U.speed * dt, nz = U.z + Math.cos(U.yaw) * U.speed * dt;
+    if (onLand(nx, nz, 0.5) && nx > -60 && nx < 118 && nz > -95 && nz < 40) { U.x = nx; U.z = nz; } else U.speed *= 0.5;   // won't wade into the ponds
+    U.g.position.set(U.x, damp(U.g.position.y, height(U.x, U.z), 8, dt), U.z);
+    U.g.rotation.y = U.yaw;
+    U.w = damp(U.w, Math.abs(U.speed) > 0.12 ? 1 : 0, 3, dt);
+    U.walk.setEffectiveWeight(Math.max(U.w, 0.001));
+    U.walk.timeScale = Math.min(3.6, Math.max(0.5, 1 + (Math.abs(U.speed) - WALK_SPEED) * 0.42)) * Math.sign(U.speed || 1);   // longer strides, not frantic legs
+    U.lift = damp(U.lift, gallop && go > 0 ? -0.2 : 0.05, 2.5, dt); U.look = damp(U.look, -U.turn * 0.25, 3, dt);
+    return;
+  }
+  if (s === 'walk' || s === 'run') {
+    if (!U.target || Math.hypot(U.target[0] - U.x, U.target[1] - U.z) < 2) U.target = pickTarget(s === 'run');
+    const left = Math.hypot(U.target[0] - U.x, U.target[1] - U.z);
+    speed = (s === 'run' ? 3.6 : WALK_SPEED) * Math.min(1, 0.4 + left / 4);
+    face = U.target;
+    lift = s === 'run' ? -0.15 : 0.12 + Math.sin(U.t * 2.4) * 0.04;   // relaxed head when walking, up when running
+  } else if (s === 'proud') {
+    lift = -0.45; look = Math.sin(U.t * 0.7) * 0.5;      // head held high, looking round
+  } else if (s === 'graze') {
+    lift = 2.3 + Math.sin(U.t * 5) * 0.06;               // head down in the grass, nibbling
+    look = Math.sin(U.t * 0.4) * 0.25;
+    if (U.clock % 5 < 1.2) lift = 0.3;                   // looks up now and then while chewing
+  } else {                                               // asking to be petted
+    face = [me.x, me.z];
+    if (toMe > 2.8) speed = WALK_SPEED * Math.min(1.3, 0.4 + (toMe - 2.8) / 3);
+    lift = 0.2 + Math.sin(U.t * 2.6) * 0.12;             // nose stretched out, bobbing for a hand
+    look = Math.sin(U.t * 1.3) * 0.15;
+    if (U.happy > 0) { lift = -0.35 + Math.sin(U.t * 12) * 0.25; look = 0; }   // a happy toss of the head
+  }
+  // smooth steering: turn speed eases in and out instead of snapping
+  let turn = 0;
+  if (face) {
+    let d = Math.atan2(face[0] - U.x, face[1] - U.z) - U.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+    turn = Math.max(-1, Math.min(1, d * 1.5)) * (s === 'run' ? 1.1 : 0.8);
+    if (Math.abs(d) > 1.4) speed = Math.max(speed * 0.45, 0.35);   // slow, curving turn rather than a spin on the spot
+  }
+  U.turn = damp(U.turn || 0, turn, 3, dt);
+  U.yaw += U.turn * dt;
+  U.speed = damp(U.speed || 0, speed, s === 'run' ? 1.5 : 2, dt);
+  U.x += Math.sin(U.yaw) * U.speed * dt; U.z += Math.cos(U.yaw) * U.speed * dt;
+  if (U.riding) { U.x = Math.max(-60, Math.min(118, U.x)); U.z = Math.max(-95, Math.min(40, U.z)); }   // on its back you can go beyond the garden, to the far trees
+  U.g.position.set(U.x, damp(U.g.position.y, height(U.x, U.z), 8, dt), U.z);
+  U.g.rotation.y = U.yaw;
+  U.w = damp(U.w, U.speed > 0.12 ? 1 : 0, 3, dt);
+  U.walk.setEffectiveWeight(Math.max(U.w, 0.001));      // never 0: at 0 the mixer stops writing and the legs freeze mid-stride
+  U.walk.timeScale = Math.max(0.5, U.speed / WALK_SPEED);   // legs keep pace with the ground: no sliding
+  U.lift = damp(U.lift, lift, 2.5, dt); U.look = damp(U.look, look, 2.5, dt);
+  if (test) { U.lift = lift; U.look = look; U.w = speed > 0.05 ? 1 : 0; U.walk.setEffectiveWeight(Math.max(U.w, 0.001)); }   // test: no easing
+}
+function unicornPose() {                                 // after the mixer: bend the neck
+  if (!U) return;
+  U.g.updateMatrixWorld(true);
+  axisX.set(1, 0, 0).applyQuaternion(U.g.quaternion);    // the unicorn's side-to-side axis: pitch
+  axisY.set(0, 1, 0);                                    // up: turn the head
+  const share = [0.45, 0.35, 0.2];
+  U.neck.forEach((b, i) => b.quaternion.copy(U.rest[i]));   // the walk clip does not move the neck: start from rest each frame
+  U.neck.forEach((b, i) => bendBone(b, axisX, U.lift * share[i]));
+  bendBone(U.neck[1], axisY, U.look * 0.5);
+  bendBone(U.neck[2], axisY, U.look * 0.5);
+}
+/* ---------- horse sounds, made in the browser (no sound files): whinny, nicker, snort, hooves ---------- */
+let AC = null, noiseBuf = null;
+function audio() {                                       // browsers only allow sound after a key or click
+  if (!AC) {
+    AC = new (window.AudioContext || window.webkitAudioContext)();
+    noiseBuf = AC.createBuffer(1, AC.sampleRate, AC.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  if (AC.state === 'suspended') AC.resume();
+  return AC;
+}
+addEventListener('keydown', audio, {once: true}); addEventListener('pointerdown', audio, {once: true});
+function near() { return U ? Math.max(0, 1 - Math.hypot(me.x - U.x, me.z - U.z) / 30) : 0; }   // quieter when far
+function out(vol) { const g = AC.createGain(); g.gain.value = vol; g.connect(AC.destination); return g; }
+function hiss(t, dur, f, q, vol, dest) {
+  const n = AC.createBufferSource(); n.buffer = noiseBuf;
+  const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
+  const g = AC.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  n.connect(bp); bp.connect(g); g.connect(dest); n.start(t, Math.random() * 0.5); n.stop(t + dur + 0.05);
+}
+function voice(t, dur, pitch, vib, vol, dest) {          // a buzzing larynx through two mouth formants
+  const o = AC.createOscillator(); o.type = 'sawtooth';
+  o.frequency.setValueAtTime(pitch[0], t);
+  pitch.slice(1).forEach(([f, at]) => o.frequency.linearRampToValueAtTime(f, t + at * dur));
+  const lfo = AC.createOscillator(), ld = AC.createGain(); lfo.frequency.value = vib[0]; ld.gain.value = vib[1];
+  lfo.connect(ld); ld.connect(o.frequency);
+  const g = AC.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.06);
+  g.gain.setValueAtTime(vol, t + dur * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  for (const [f, q, k] of [[900, 4, 1], [2300, 6, 0.5]]) {
+    const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
+    const gk = AC.createGain(); gk.gain.value = k; o.connect(bp); bp.connect(gk); gk.connect(g);
+  }
+  g.connect(dest); o.start(t); lfo.start(t); o.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05);
+}
+const SOUND = {
+  whinny(v = 1) {                                        // rising squeal, then a shaking fall
+    if (!AC || !(v *= near())) return; const t = AC.currentTime, d = out(0.5 * v);
+    voice(t, 1.5, [520, [980, 0.18], [900, 0.4], [620, 0.75], [380, 1]], [16, 70], 0.6, d);
+    hiss(t, 1.5, 1800, 1.5, 0.12, d);
+  },
+  nicker(v = 1) {                                        // the soft, low "huh-huh-huh" of a happy horse
+    if (!AC || !(v *= near())) return; const t = AC.currentTime, d = out(0.7 * v);
+    voice(t, 0.7, [140, [125, 0.5], [110, 1]], [11, 25], 0.5, d);
+    hiss(t, 0.6, 400, 2, 0.15, d);
+  },
+  snort(v = 1) {                                         // a blow through the nose
+    if (!AC || !(v *= near())) return; const t = AC.currentTime, d = out(0.6 * v);
+    hiss(t, 0.28, 700, 1.2, 0.6, d); hiss(t + 0.2, 0.35, 500, 1.2, 0.45, d);
+  },
+  hoof(v = 1) {                                          // one hoof on turf
+    if (!AC || !(v *= near())) return; const t = AC.currentTime, d = out(0.35 * v);
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.frequency.setValueAtTime(110 + Math.random() * 30, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.09);
+    g.gain.setValueAtTime(0.9, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+    o.connect(g); g.connect(d); o.start(t); o.stop(t + 0.15);
+    hiss(t, 0.06, 2500, 0.8, 0.2, d);
+  },
+};
+function unicornSounds(dt) {                             // hooves in time with the legs, and the odd snort or whinny
+  if (!U || !AC) return;
+  const sp = Math.abs(U.speed || 0);
+  if (sp > 0.15 && U.w > 0.5) {
+    const gallop = sp > (U.riding ? 7 : 3);              // ridden, its walk is brisker: gallop beats only when it really gallops
+    U.step = (U.step || 0) + dt * (gallop ? 4 * sp / 3.6 : 4 * U.walk.timeScale / 2.57);   // four beats a stride
+    if (U.step >= 1) { U.step -= 1; SOUND.hoof(gallop ? 1.2 : 0.8); if (gallop && Math.random() < 0.5) setTimeout(() => SOUND.hoof(0.9), 70); }
+  }
+  U.voiceIn = (U.voiceIn ?? 6) - dt;
+  if (U.voiceIn <= 0) {
+    U.voiceIn = 7 + Math.random() * 12;
+    const r = Math.random();
+    if (U.riding) (sp > 3 && r < 0.35 ? SOUND.whinny : SOUND.snort)(0.9);
+    else if (U.state === 'graze') { if (r < 0.6) SOUND.snort(0.6); }
+    else if (U.state === 'pet') (r < 0.5 ? SOUND.nicker : SOUND.snort)();
+    else if (r < 0.25) SOUND.whinny(0.7); else if (r < 0.6) SOUND.snort(0.6);
+  }
+  if (U.riding && sp > 7.5 && !U.galloped) { U.galloped = true; SOUND.whinny(); }   // a cry as it breaks into a gallop
+  if (sp < 5) U.galloped = false;
+}
+
+function toggleRide() {
+  if (!U) return;
+  if (U.riding) {                                        // climb down beside it
+    U.riding = false; U.state = 'graze'; U.clock = 6; U.petAgain = U.t + 30;
+    SOUND.snort();
+    me.x = U.x + Math.cos(U.yaw) * 1.4; me.z = U.z - Math.sin(U.yaw) * 1.4;
+    say('The unicorn', 'The unicorn shakes its mane and wanders off to graze.', 3500);
+    return;
+  }
+  if ((U.pets || 0) < 2 || Math.hypot(me.x - U.x, me.z - U.z) > 5) return;   // it has to trust you first
+  U.riding = true; U.state = 'ridden'; U.target = null;
+  audio(); SOUND.whinny();
+  me.yaw = U.yaw + Math.PI; me.pitch = -0.1;
+  say('The unicorn', 'You climb onto the unicorn. W to go, A and D to turn, Shift to gallop, R to climb down.', 5000);
+}
+function say(who, text, ms) {
+  if (Q.has('nosay')) return;
+  $('#say').innerHTML = '<b>' + who + '</b>' + text; $('#say').hidden = false;
+  clearTimeout(sayTimer); sayTimer = setTimeout(() => $('#say').hidden = true, ms);
+}
+const UNICORN_LINES = ['The unicorn presses its warm nose into your hand.', 'The unicorn sighs and leans against you.', 'The unicorn nudges you for more.'];
+
+let nearest = null, sayTimer = 0;
+/* ---------- press F to pay respects: kneel before the Creator ---------- */
+const RESPECT = {t: -1, count: 0, light: null};
+const RESPECT_LINES = ['Rise. In this garden no one needs to kneel.', 'I see you. Go in peace, and mind the serpent.',
+  'Your respect is received. Now go and enjoy the morning.', 'Kneeling again? Then I bless you again.'];
+function payRespects() {
+  const god = people.find(q => q.name === 'God');
+  if (!god || HELL.in || RESPECT.t >= 0) return;
+  if (Math.hypot(god.g.position.x - me.x, god.g.position.z - me.z) > 6) return;
+  RESPECT.t = 0; RESPECT.count++;
+  if (!RESPECT.light) { RESPECT.light = new T.PointLight('#ffd98a', 0, 6); edenScene.add(RESPECT.light); }
+  RESPECT.light.position.copy(god.g.position).y += 2.3;
+  setTimeout(() => say('God', RESPECT_LINES[Math.min(RESPECT.count - 1, RESPECT_LINES.length - 1)] +
+    '<br><small>Respects paid: ' + RESPECT.count + '</small>', 5000), 900);
+  const u = god.g.userData;                              // he raises his hand in blessing
+  if (u && u.greet) { const a = u.mix.clipAction(u.greet); a.reset().setLoop(T.LoopOnce, 1); u.idle.crossFadeTo(a, 0.3, false); a.play();
+    const back = e => { if (e.action === a) { u.mix.removeEventListener('finished', back); u.idle.reset().play(); a.crossFadeTo(u.idle, 0.4, false); } };
+    u.mix.addEventListener('finished', back); }
+  if (audio()) {                                         // a soft major chord, like a distant organ
+    const t = AC.currentTime, d = out(0.0001);
+    d.gain.exponentialRampToValueAtTime(0.18, t + 0.6); d.gain.setValueAtTime(0.18, t + 2.2); d.gain.exponentialRampToValueAtTime(0.0001, t + 4);
+    for (const f of [261.6, 329.6, 392, 523.3]) { const o = AC.createOscillator(); o.type = 'triangle'; o.frequency.value = f; o.connect(d); o.start(t); o.stop(t + 4.1); }
+  }
+}
+function respectKneel(dt) {                              // 0 standing … 1 knelt with head bowed
+  if (RESPECT.t < 0) return 0;
+  RESPECT.t += dt;
+  const T1 = RESPECT.t, k = T1 < 0.8 ? T1 / 0.8 : T1 < 3 ? 1 : Math.max(0, 1 - (T1 - 3) / 0.8);
+  if (RESPECT.light) RESPECT.light.intensity = 2.5 * k;
+  if (T1 > 3.8) RESPECT.t = -1;
+  return k * k * (3 - 2 * k);
+}
+function greet() {
+  if (!nearest) return;
+  if (nearest.door) { nearest.door(); return; }
+  if (nearest.use) { nearest.use(); return; }
+  if (U && nearest.g === U.g) {                          // petting the unicorn
+    U.happy = 1.6; U.petted = true; U.pets = (U.pets || 0) + 1;
+    audio(); if (U.pets === 2) SOUND.whinny(); else (Math.random() < 0.7 ? SOUND.nicker : SOUND.snort)();
+    $('#say').innerHTML = '<b>The unicorn</b>' + (U.pets === 2 ? 'The unicorn kneels a little and looks back at you. Press R to climb on.'
+      : UNICORN_LINES[Math.floor(Math.random() * UNICORN_LINES.length)]);
+    $('#say').hidden = false;
+    clearTimeout(sayTimer); sayTimer = setTimeout(() => $('#say').hidden = true, 4000);
+    return;
+  }
+  const p = people.find(q => q.g === nearest.g);
+  if (!p) return;
+  const lines = LINES[p.name], u = p.g.userData;
+  $('#say').innerHTML = '<b>' + p.name + '</b>' + lines[Math.floor(Math.random() * lines.length)];
+  $('#say').hidden = false;
+  clearTimeout(sayTimer); sayTimer = setTimeout(() => $('#say').hidden = true, 5000);
+  if (u && u.greet) {
+    const a = u.mix.clipAction(u.greet);
+    a.reset().setLoop(T.LoopOnce, 1); a.clampWhenFinished = false;
+    u.idle.crossFadeTo(a, 0.3, false); a.play();
+    const back = e => { if (e.action === a) { u.mix.removeEventListener('finished', back); u.idle.reset().play(); a.crossFadeTo(u.idle, 0.4, false); } };
+    u.mix.addEventListener('finished', back);
+  }
+}
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+
+const clock = new T.Clock(), v = new T.Vector3();
+renderer.setAnimationLoop(() => {
+  if (!worldReady) return;
+  const dt = Math.min(clock.getDelta(), 0.05);
+  // walking
+  const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
+  const s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+  if (U && U.riding) { /* the unicorn takes the keys */ } else {
+  if (keys.ArrowLeft) me.yaw += 1.8 * dt;
+  if (keys.ArrowRight) me.yaw -= 1.8 * dt;
+  const speed = (keys.ShiftLeft || keys.ShiftRight ? 9 : 4) * dt * (window.GAME ? GAME.speedK : 1) * (window.WATER ? WATER.speedK : 1);   // gluttony weighs you down; water slows you
+  me.x += (-Math.sin(me.yaw) * f + Math.cos(me.yaw) * s) * speed;
+  me.z += (-Math.cos(me.yaw) * f - Math.sin(me.yaw) * s) * speed;
+  if (HELL.in) {                                       // the cavern walls
+    const dx = me.x - HX, dz = me.z - HZ, r = Math.hypot(dx, dz);
+    if (r > 15) { me.x = HX + dx / r * 15; me.z = HZ + dz / r * 15; }
+  } else { me.x = me.x > 61 ? Math.max(61, Math.min(118, me.x)) : Math.max(-60, Math.min(60, me.x));   // on foot the ridge is a wall both ways; set down beyond it, you can walk the forest
+    me.z = Math.max(-95, Math.min(40, me.z)); }
+  }
+  const riding = U && U.riding;
+  if (riding) {                                          // sit on its back, a little behind the neck
+    me.x = U.x - Math.sin(U.yaw) * 0.2; me.z = U.z - Math.cos(U.yaw) * 0.2;
+    let d = U.yaw + Math.PI - me.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+    if (!drag) me.yaw += d * Math.min(1, dt * 2.5);      // look where it is heading, unless you drag to look round
+  }
+  const ground = riding ? U.g.position.y + 1.95 + Math.sin(U.t * 7) * 0.03 * Math.min(1, Math.abs(U.speed)) - 1.65
+    : HELL.in ? HY : Math.max(height(me.x, me.z), WATER_Y);
+  const kneel = respectKneel(dt);
+  camera.position.set(me.x, ground + 1.65 - kneel * 0.75, me.z);
+  camera.rotation.set(me.pitch - kneel * 0.45, me.yaw, 0, 'YXZ');
+  if (HELL.in) {
+    for (const m of hellMixers) m.update(dt);
+  } else {
+    // the animals that walk go round their meadows
+    for (const w of walkers) {
+      w.t += dt * w.s / w.r;
+      const x = w.c[0] + Math.cos(w.t) * w.r, z = w.c[1] + Math.sin(w.t) * w.r;
+      w.g.position.set(x, height(x, z), z);
+      w.g.rotation.y = Math.atan2(-Math.sin(w.t), Math.cos(w.t)) + (w.turn || 0);   // face along the path (models face +z; turn: those that face the other way)
+    }
+    unicornThink(dt);
+    deerThink(dt);
+    for (const m of mixers) m.update(dt);
+    unicornPose();
+    unicornSounds(dt);
+    SWARM(clock.elapsedTime);
+    sun.position.set(me.x - 40, 70, me.z + 30); sun.target.position.set(me.x, 0, me.z - 10);
+  }
+  hellThink(dt, clock.elapsedTime);
+  if (HELL.ready && HELL.in) {
+    pitPose(HELL.pitTime || 0);
+    hellMotion.pose(HELL.pitTime || 0);
+  }
+  if (HELL.ready && HELL.in) for (const q of HELL.souls) if (q.g.visible) {
+    if (/held|out|fall/.test(q.state)) agony(q, q.t);
+    else if (/raise|climb|perch/.test(q.state)) climbPose(q, HELL.prince.ladder);
+  }
+  if (window.GAME && GAME.tick) GAME.tick(dt, clock.elapsedTime);   // the sin of gluttony: fruit, thorns, the hunt (game.js)
+  if (window.LIFE && LIFE.tick) LIFE.tick(dt, clock.elapsedTime);   // the serpent, the reading bird (life.js)
+  if (window.WATER && WATER.tick) WATER.tick(dt, clock.elapsedTime);   // swimming, the drowned grotto, the owl (water.js)
+  if (window.FOUNTAINS && FOUNTAINS.tick) FOUNTAINS.tick(dt, clock.elapsedTime);   // jets, pink fountains, the waterfall (fountains.js)
+  if (window.EARTHGATE && EARTHGATE.tick) EARTHGATE.tick(dt, clock.elapsedTime);   // the path and gate to Earth (earthgate.js)
+  if (window.SOCOTRA && SOCOTRA.tick) SOCOTRA.tick(dt);   // the far Socotra forest (socotra.js)
+  if (window.WADI_SCENE && WADI_SCENE.tick) WADI_SCENE.tick(dt);   // the wadi in the back hills (wadi.js)
+  if (window.MOBILE && MOBILE.tick) MOBILE.tick(dt);   // touch controls (mobile.js)
+  // who is near
+  nearest = null; let best = 1e9;
+  for (const n of named) {
+    const d = Math.hypot(n.g.position.x - me.x, n.g.position.z - me.z) - n.r;
+    if (d < 4 && d < best) { best = d; nearest = n; }
+  }
+  const nb = $('#near');
+  if (nearest) {
+    const talk = people.some(p => p.g === nearest.g);
+    nb.textContent = nearest.name + (talk ? '  ·  E to greet' + (nearest.name === 'God' ? '  ·  F to pay respects' : '') : U && nearest.g === U.g ? (U.riding ? '  ·  R to climb down' : '  ·  E to pet' + ((U.pets || 0) >= 2 ? '  ·  R to ride' : '')) : '');
+    nb.hidden = false;
+  } else nb.hidden = true;
+  updateDetail();
+  renderer.render(scene, camera);
+});
+</script>
+<script src="game.js"></script>
+<script src="life.js"></script>
+<script src="water.js"></script>
+<script src="fountains.js"></script>
+<script src="earthgate.js"></script>
+<script src="socotra.js"></script>
+<script src="wadi.js"></script>
+<script src="mobile.js"></script>
+</body>
+</html>
