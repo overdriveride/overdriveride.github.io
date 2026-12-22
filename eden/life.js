@@ -216,7 +216,7 @@ function lionThink(dt) {
     voice(tt, 1.1, [92, [78, 0.5], [64, 1]], [7, 18], 0.7, d); hiss(tt, 0.9, 260, 1.2, 0.3, d);
   }
 }
-const walkers2 = [], breathers = [], TURN = {piglet: Math.PI / 2};   // models whose head is not toward +z
+const walkers2 = [], breathers = [], TURN = {piglet: Math.PI / 2, swan: Math.PI / 2};   // models whose head is not toward +z
 function pickSpot(w) {
   for (let i = 0; i < 12; i++) {
     const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * w.roam, x = w.home[0] + Math.cos(a) * r, z = w.home[1] + Math.sin(a) * r;

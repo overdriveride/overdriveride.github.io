@@ -11,8 +11,9 @@
 (() => {
 const PF = window.PERF = {};
 const CELL = 26;
+PF.slow = false;
 let stage = 0, t0 = 0, snap = null, groups = [], frame = 0;
-const maxR = window.MOBILE && MOBILE.on ? Math.min(devicePixelRatio, 1.25) : Math.min(devicePixelRatio, 1.75);
+let maxR = Math.min(devicePixelRatio, 1.75), phoneSeen = false;
 let ratio = Q.has('shot') ? Math.min(devicePixelRatio, 2) : maxR, acc = 0, n = 0, last = performance.now(), good = 0;
 if (!Q.has('shot')) renderer.setPixelRatio(ratio);
 
@@ -128,10 +129,15 @@ function resync(g) {                                       // a module moved, hi
 PF.tick = (dt) => {
   if (Q.has("noperf")) return;
   frame++;
+  if (!phoneSeen && window.MOBILE && MOBILE.on) {            // mobile.js loads after this file
+    phoneSeen = true; maxR = Math.min(devicePixelRatio, 1.25);
+    if (!Q.has("shot") && ratio > maxR) { ratio = maxR; renderer.setPixelRatio(ratio); }
+  }
   // adaptive resolution
   const now = performance.now(); acc += now - last; last = now; n++;
   if (acc > 2000 && !Q.has('shot')) {
     const ms = acc / n; acc = 0; n = 0;
+    PF.slow = ms > 30;                                     // texlod.js then keeps fewer full skins
     if (ms > 24 && ratio > 0.7) { ratio = Math.max(0.7, ratio - (ms > 40 ? 0.25 : 0.12)); renderer.setPixelRatio(ratio); good = 0; }
     else if (ms < 14 && ratio < maxR) { if (++good >= 3) { ratio = Math.min(maxR, ratio + 0.1); renderer.setPixelRatio(ratio); good = 0; } }
     else good = 0;

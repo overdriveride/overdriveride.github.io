@@ -712,7 +712,7 @@ async function fetchModel(k) {
   delete GLB[k];
   for (let i = 0; i < data.length; i++) bytes[i] = data.charCodeAt(i);
   const model = await new Promise(resolve => loader.parse(bytes.buffer, '',
-    ({scene, animations}) => resolve({scene, animations}), () => resolve(null)));
+    ({scene, animations, parser}) => resolve({scene, animations, parser}), () => resolve(null)));
   if (!model || !window.createImageBitmap) return model;
 
   // Preserve the large paintings and the Prince's texture (also used to locate his beak).
@@ -720,6 +720,10 @@ async function fetchModel(k) {
     CAST.some(d => d.k === k && d.h >= 3) || k === 'orchardtree' ? 1024 : 512;
   const maps = new Set();
   model.scene.traverse(o => { if (o.material?.map) maps.add(o.material.map); });
+  // The full painted skin stays encoded; texlod.js shows it on the models you are close to.
+  const parser = model.parser; delete model.parser;
+  const skin = maps.size === 1 && parser?.json.images?.length === 1 ? parser.json.images[0] : null;
+  const full = skin && skin.bufferView !== undefined ? new Blob([await parser.getDependency('bufferView', skin.bufferView)], {type: skin.mimeType}) : null;
   for (const map of maps) {
     const img = map.image, ratio = limit / Math.max(img.width, img.height);
     if (ratio >= 1) continue;
@@ -727,6 +731,8 @@ async function fetchModel(k) {
       map.image = await createImageBitmap(img, {resizeWidth: Math.round(img.width * ratio),
         resizeHeight: Math.round(img.height * ratio), resizeQuality: 'high'});
       map.needsUpdate = true;
+      if (maps.size === 1 && img.close) img.close();
+      if (full && window.TEXLOD) TEXLOD.add(k, map, full, map.image);
     } catch { /* Keep the original on browsers without bitmap resizing. */ }
   }
   return model;
@@ -2916,7 +2922,7 @@ renderer.setAnimationLoop(() => {
   if (window.GAME && GAME.tick) GAME.tick(dt, clock.elapsedTime);   // the sin of gluttony: fruit, thorns, the hunt (game.js)
   if (window.LIFE && LIFE.tick) LIFE.tick(dt, clock.elapsedTime);   // the serpent, the reading bird (life.js)
   if (window.WATER && WATER.tick) WATER.tick(dt, clock.elapsedTime);   // swimming, the drowned grotto, the owl (water.js)
-  if (window.FOUNTAINS && FOUNTAINS.tick) FOUNTAINS.tick(dt, clock.elapsedTime); if (window.SOUNDSCAPE) SOUNDSCAPE.tick(dt, clock.elapsedTime); if (window.LAKES) LAKES.tick(dt, clock.elapsedTime); if (window.MUSHROOMS) MUSHROOMS.tick(); if (window.FRENCHGARDEN) FRENCHGARDEN.tick(dt); if (window.DAYNIGHT) DAYNIGHT.tick(dt, clock.elapsedTime); if (window.MOUNTAINS) MOUNTAINS.tick(dt, clock.elapsedTime); if (window.NIGHTGLOW) NIGHTGLOW.tick(dt, clock.elapsedTime); if (window.FALL) FALL.tick(dt, clock.elapsedTime); if (window.FEVER) FEVER.tick(dt, clock.elapsedTime); if (window.DUSK) DUSK.tick(dt, clock.elapsedTime); if (window.PERF) PERF.tick(dt); if (window.ARAUCARIA) ARAUCARIA.tick(dt, clock.elapsedTime); if (window.SANCTUARY) SANCTUARY.tick(dt, clock.elapsedTime); if (window.HEAVEN) HEAVEN.tick(dt, clock.elapsedTime);   // jets, pink fountains, the waterfall (fountains.js)
+  if (window.FOUNTAINS && FOUNTAINS.tick) FOUNTAINS.tick(dt, clock.elapsedTime); if (window.SOUNDSCAPE) SOUNDSCAPE.tick(dt, clock.elapsedTime); if (window.LAKES) LAKES.tick(dt, clock.elapsedTime); if (window.MUSHROOMS) MUSHROOMS.tick(); if (window.FRENCHGARDEN) FRENCHGARDEN.tick(dt); if (window.DAYNIGHT) DAYNIGHT.tick(dt, clock.elapsedTime); if (window.MOUNTAINS) MOUNTAINS.tick(dt, clock.elapsedTime); if (window.NIGHTGLOW) NIGHTGLOW.tick(dt, clock.elapsedTime); if (window.FALL) FALL.tick(dt, clock.elapsedTime); if (window.FEVER) FEVER.tick(dt, clock.elapsedTime); if (window.DUSK) DUSK.tick(dt, clock.elapsedTime); if (window.PERF) PERF.tick(dt); if (window.TEXLOD) TEXLOD.tick(dt); if (window.ARAUCARIA) ARAUCARIA.tick(dt, clock.elapsedTime); if (window.SANCTUARY) SANCTUARY.tick(dt, clock.elapsedTime); if (window.HEAVEN) HEAVEN.tick(dt, clock.elapsedTime);   // jets, pink fountains, the waterfall (fountains.js)
   if (window.EARTHGATE && EARTHGATE.tick) EARTHGATE.tick(dt, clock.elapsedTime);   // the path and gate to Earth (earthgate.js)
   if (window.SOCOTRA && SOCOTRA.tick) SOCOTRA.tick(dt);   // the far Socotra forest (socotra.js)
   if (window.WADI_SCENE && WADI_SCENE.tick) WADI_SCENE.tick(dt);   // the wadi in the back hills (wadi.js)
@@ -2954,6 +2960,7 @@ renderer.setAnimationLoop(() => {
 <script src="fever.js"></script>
 <script src="dusk.js"></script>
 <script src="perf.js"></script>
+<script src="texlod.js"></script>
 <script src="araucaria.js"></script>
 <script src="sanctuary.js"></script>
 <script src="heaven.js"></script>
