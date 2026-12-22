@@ -80,7 +80,7 @@ DN.tick = (dt, t) => {
   // the screen: grading, and at the fever a slow breath at the edges
   const breath = psy > 0 ? 0.35 + 0.65 * (Math.sin(t * 1.4) * 0.5 + 0.5) : 0;
   veil.style.opacity = (psy * 0.85 * breath + sinDark * 0.25).toFixed(3);
-  const f = psy > 0.02 ? `saturate(${(1 + psy * 0.9).toFixed(2)}) hue-rotate(${(Math.sin(t * 0.17) * 40 * psy).toFixed(1)}deg) contrast(${(1 + psy * 0.15).toFixed(2)})` : '';
+  const f = psy > 0.02 ? `${window.OMEN && OMEN.fringe ? 'url(#omen-fringe) ' : ''}saturate(${(1 + psy * 0.9).toFixed(2)}) hue-rotate(${(Math.sin(t * 0.17) * 40 * psy).toFixed(1)}deg) contrast(${(1 + psy * 0.15).toFixed(2)})` : '';
   if (f !== lastFilter) { renderer.domElement.style.filter = lastFilter = f; }
 };
 DN.set = v => { tod = ((v % 1) + 1) % 1; };

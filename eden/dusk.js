@@ -17,7 +17,8 @@ function setup() {
   for (const n of named) if (NAMES[n.name] != null) {
     const h = NAMES[n.name], c = {n, g: n.g, y0: n.g.position.y, h, e: 0, in: true, hover: n.name === 'The moth-winged serpent'};
     n.r = Math.max(2, h * 0.6); const line = LINES[n.name]; n.use = () => say(n.name, line, 5500);
-    c.mats = []; n.g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.emissive = new T.Color(n.name === 'The double tree' ? '#7affc8' : '#ffb05a'); o.material.emissiveIntensity = 0; c.mats.push(o.material); } });
+    c.mats = []; n.g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.emissive = new T.Color(n.name === 'The double tree' ? '#7affc8' : '#ffb05a'); o.material.emissiveIntensity = 0; if (n.name === 'A cat with many eyes') { o.material.emissive.set('#ffffff'); o.material.emissiveMap = o.material.map; }   // black fur stays black, only its painted eyes shine
+    c.mats.push(o.material); } });
     list.push(c);
   }
 }
