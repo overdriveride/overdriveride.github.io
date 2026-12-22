@@ -220,7 +220,7 @@ const walkers2 = [], breathers = [], TURN = {piglet: Math.PI / 2};   // models w
 function pickSpot(w) {
   for (let i = 0; i < 12; i++) {
     const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * w.roam, x = w.home[0] + Math.cos(a) * r, z = w.home[1] + Math.sin(a) * r;
-    if (w.swim ? !onLand(x, z, 0.85) && Math.hypot(x, z + 24) > 4.5 : onLand(x, z)) return [x, z];
+    if (w.swim ? !onLand(x, z, 0.85) && Math.hypot(x, z + 24) > 4.5 : onLand(x, z) && !(window.FOUNTAINS && FOUNTAINS.inRiver && FOUNTAINS.inRiver(x, z))) return [x, z];
   }
   return w.home.slice();
 }
@@ -440,11 +440,11 @@ L.tick = (dt, t) => {
     const se = named.find(n => n.name === 'The serpent'), rb = named.find(n => n.name === 'The reading bird');
     if (!se || !rb || !named.some(n => n.name === 'A unicorn drinking')) return;
     L.ready = true; S = makeSerpent(se); rb.use = readBird; rb.name = 'The reading bird  ·  E to look at its book';
-    setupHerds(); setupDeer(); setupShy(); setupIdlers(); setupLion(); setupSeal(); setupWings();
+    setupHerds(); setupDeer(); setupShy(); setupIdlers(); setupLion(); setupSeal(); setupWings(); setupLizard();
     if (Q.has('lifedebug')) console.info('LIFE drinkers ' + drinkers.length + ' deer ' + deerNecks.length + '/' + DEER.length + ' walkers ' + walkers2.length +
       ' unicorns ' + named.filter(n => n.name === 'A unicorn drinking').map(n => { let c = 0; n.g.traverse(x => { if (x.isBone) c++; }); return c + 'bones ' + !!n.g.userData.mix; }).join(','));
   }
-  if (!HELL.in) { herdThink(dt, t); wanderThink(dt, t); deerHeads(dt, t); shyThink(dt); idleThink(dt); lionThink(dt); sealThink(dt); wingThink(dt); }
+  if (!HELL.in) { herdThink(dt, t); wanderThink(dt, t); deerHeads(dt, t); shyThink(dt); idleThink(dt); lionThink(dt); sealThink(dt); wingThink(dt); lizardThink(dt); }
   if (S && !HELL.in) serpentThink(dt);
   if (hum.t >= 0) {                                     // the tune calms the Prince
     hum.t += dt; if (window.GAME) GAME.dread = Math.max(0, GAME.dread - dt * 0.25);
@@ -475,17 +475,18 @@ function wingThink(dt) {
     W.g.updateMatrixWorld(true);
     const fwd = W.head.getWorldPosition(wv[0]).sub(W.tail.getWorldPosition(wv[1])); fwd.y = 0; fwd.normalize();
     const flying = W.w && W.w.fly, F = flying && W.w.fly;
-    let amp = 0, freq = 0, spread = 0;
+    let amp = 0, freq = 0, spread = -1;                   // the model was rigged with its wings raised: -1 folds them down along the body
     if (flying) {
       const t = F.t, up = t < 2 ? 1 : t > 11.5 ? 0.9 : 0.55;     // hard beats to climb and to land, an easier stroke in between
-      amp = up; freq = t < 2 ? 4.2 : 2.6; spread = 0.5;
+      amp = up * 0.8; freq = t < 2 ? 4.2 : 2.6; spread = -0.35;   // beating about level
     } else {
       W.next -= dt;
       if (W.next <= 0 && !W.disp) { W.disp = 0.001; W.next = 15 + Math.random() * 20; }
       if (W.disp) { W.disp += dt; const k = Math.min(1, W.disp / 0.6) * Math.min(1, Math.max(0, (3.2 - W.disp) / 0.6));
-        spread = 0.9 * k; amp = 0.12 * k; freq = 9; if (W.disp > 3.2) W.disp = 0; }   // the display: wings held open, shivering
+        spread = -1 + 1.3 * k; amp = 0.12 * k; freq = 9; if (W.disp > 3.2) W.disp = 0; }   // the display: wings held open, shivering
     }
-    if (Q.has('wingtest')) { spread = 0.9; amp = 0; }      // test: wings held open
+    if (Q.has('wingtest')) { spread = 0.3; amp = 0; }      // test: wings held open
+    if (Q.has('wingfold')) { spread = +Q.get('wingfold'); amp = 0; }   // test: wings held at this angle
     W.ph += dt * freq * 6.283;
     const beat = Math.sin(W.ph);
     for (const q of W.sides) {
@@ -498,4 +499,57 @@ function wingThink(dt) {
   }
 }
 
+/* ---------- the walking lizard: no skeleton, so its arms swing in the shader, from the shoulders. Walking, they swing
+   against each other like a man's; stopped, they sway, and now and then the raised hand waves. ---------- */
+const lizards = [];
+function setupLizard() {
+  for (const g of (window.KIND || {}).lizardbiped || []) {
+    const L = {g, u: [], ph: Math.random() * 9, wave: 0, next: 4 + Math.random() * 6, w: walkers2.find(w => w.g === g)};
+    g.traverse(m => {
+      if (!m.isMesh) return;
+      const p = m.geometry.attributes.position; let y0 = 1e9, y1 = -1e9;
+      for (let i = 0; i < p.count; i++) { const y = comp(p, i, 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      const hh = y1 - y0;
+      // the chest: the middle of a band at shoulder height, taken twice to shed the arms
+      const band = [], mid = (lo, hi) => { let x = 0, z = 0, n = 0; for (let i = 0; i < p.count; i++) { const yn = (comp(p, i, 1) - y0) / hh; if (yn > lo && yn < hi) band.push(i); } return band; };
+      mid(0.5, 0.6);
+      let cx = 0, cz = 0; for (const i of band) { cx += comp(p, i, 0); cz += comp(p, i, 2); } cx /= band.length; cz /= band.length;
+      let nx = 0, nz = 0, n = 0; for (const i of band) { const x = comp(p, i, 0), z = comp(p, i, 2); if (Math.hypot(x - cx, z - cz) < hh * 0.1) { nx += x; nz += z; n++; } }
+      if (n) { cx = nx / n; cz = nz / n; }
+      const u = {uA: {value: new T.Vector2()}, uB: {value: new T.Vector2()}, uC: {value: new T.Vector2(cx, cz)}, uShY: {value: y0 + hh * 0.6},
+        uW0: {value: hh * 0.085}, uW1: {value: hh * 0.14}, uSh: {value: hh * 0.1}, uYh: {value: y0 + hh * 0.5}, uH: {value: hh}};
+      L.u.push(u);
+      m.material = m.material.clone();
+      m.material.onBeforeCompile = sh => {
+        Object.assign(sh.uniforms, u);
+        sh.vertexShader = 'uniform vec2 uA,uB,uC;uniform float uShY,uW0,uW1,uSh,uYh,uH;\nvec3 rotA(vec3 v,vec3 k,float a){float c=cos(a),s=sin(a);return v*c+cross(k,v)*s+k*dot(k,v)*(1.-c);}\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+          float side = transformed.x - uC.x;
+          float w = smoothstep(uW0, uW1, abs(side)) * smoothstep(uYh - uH * 0.04, uYh + uH * 0.04, transformed.y) * smoothstep(uC.y - uH * 0.3, uC.y - uH * 0.12, transformed.z);   // the arms (not the tail behind)
+          vec3 piv = vec3(uC.x + sign(side) * uSh, uShY, uC.y);
+          vec3 d = transformed - piv;
+          bool r = side > 0.;
+          d = rotA(d, vec3(1., 0., 0.), (r ? uA.x : uA.y) * w);           // swings forward and back
+          d = rotA(d, vec3(0., 0., 1.), (r ? uB.x : uB.y) * w);           // lifts and lowers
+          transformed = piv + d;`);
+      };
+      m.material.needsUpdate = true;
+    });
+    if (L.u.length) lizards.push(L);
+  }
+}
+function lizardThink(dt) {
+  for (const L of lizards) {
+    const k = L.w ? Math.min(1, L.w.v / L.w.speed) : 0, ph = L.w ? L.w.ph * 6 : (L.ph += dt * 3);
+    L.ph += dt;
+    const swing = Math.sin(ph) * 0.55 * k + Math.sin(L.ph * 1.3) * 0.08 * (1 - k);   // with each stride; a slow sway when it stands
+    L.next -= dt; if (k < 0.2 && L.next <= 0 && !L.wave) { L.wave = 0.001; L.next = 6 + Math.random() * 8; }
+    let wave = 0;
+    if (L.wave) { L.wave += dt; const e = Math.min(1, L.wave / 0.4) * Math.min(1, Math.max(0, (2.6 - L.wave) / 0.4)); wave = e * (0.35 + Math.sin(L.wave * 11) * 0.3); if (L.wave > 2.6) L.wave = 0; }
+    if (Q.has('lizardtest')) { const v = +Q.get('lizardtest'); for (const u of L.u) { u.uA.value.set(v, -v); u.uB.value.set(-0.5, 0); } continue; }   // test: arms held
+    for (const u of L.u) {
+      u.uA.value.set(swing, -swing);
+      u.uB.value.set(-0.25 * k - wave, -0.15 * k + Math.sin(L.ph * 0.9) * 0.05);   // the raised arm comes down a little as it walks; the wave
+    }
+  }
+}
 })();

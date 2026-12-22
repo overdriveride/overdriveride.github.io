@@ -97,6 +97,7 @@ const WORDS = [
   [/\bEsc to /, 'Back to '],
   [/E to greet/, 'tap to greet'], [/F to pay respects/, 'Pay respects'], [/hold E to/, 'hold Use to'], [/\bE to /, 'Use to '],
   [/\bPress E\b/, 'Press Use'], [/\bE again\b/, 'Use again']];
+MB.words = v => { for (const [a, b] of WORDS) v = v.replace(a, b); return v; };   // lang.js rewords before it translates
 const fix = el => { for (const t of el.querySelectorAll ? [el, ...el.querySelectorAll('*')] : [el]) for (const c of t.childNodes) if (c.nodeType === 3) {
   let v = c.nodeValue, w = v; for (const [a, b] of WORDS) w = w.replace(a, b); if (w !== v) c.nodeValue = w; } };
 for (const id of ['near', 'say']) { const el = document.getElementById(id); if (el) { fix(el); new MutationObserver(() => fix(el)).observe(el, {childList: true, characterData: true, subtree: true}); } }
