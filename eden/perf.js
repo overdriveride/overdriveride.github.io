@@ -19,7 +19,7 @@ if (!Q.has('shot')) renderer.setPixelRatio(ratio);
 
 const POOL = [], virt = [], wp = new T.Vector3();
 function lightsSetup() {
-  for (let i = 0; i < 4; i++) { const l = new T.PointLight('#fff', 0, 1, 2); edenScene.add(l); POOL.push(l); }
+  for (let i = 0, k = QUALITY.low ? 1 : QUALITY.touch ? 2 : 4; i < k; i++) { const l = new T.PointLight('#fff', 0, 1, 2); edenScene.add(l); POOL.push(l); }
   scanLights();
   edenScene.traverse(o => {                                  // animated figures: bounds from the bind pose, made generous
     if (!o.isSkinnedMesh || o.frustumCulled) return;
@@ -92,8 +92,9 @@ function split(im) {
   const cells = new Map(), map = new Array(im.count);
   let minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
   for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, mtx); pos.setFromMatrixPosition(mtx); minX = Math.min(minX, pos.x); maxX = Math.max(maxX, pos.x); minZ = Math.min(minZ, pos.z); maxZ = Math.max(maxZ, pos.z); }
-  if (maxX - minX < CELL * 1.5 && maxZ - minZ < CELL * 1.5) return null;          // small already: leave it
-  for (let i = 0; i < im.count; i++) {
+  const tri = (geo.index ? geo.index.count : geo.attributes.position.count) / 3; if (maxX - minX < CELL * 1.5 && maxZ - minZ < CELL * 1.5 && !((QUALITY.touch || QUALITY.low) && im.count * tri > 5000)) return null;          // small already: leave it
+  let hop = 7919; while (im.count % hop === 0) hop += 2;                              // taken in a scattered order, so that drawing only the first half of a cell thins it evenly
+  for (let j = 0; j < im.count; j++) { const i = j * hop % im.count;
     im.getMatrixAt(i, mtx); pos.setFromMatrixPosition(mtx);
     const key = Math.floor(pos.x / CELL) + ',' + Math.floor(pos.z / CELL);
     let c = cells.get(key); if (!c) cells.set(key, c = []); map[i] = [c, c.length]; c.push(i);
@@ -111,11 +112,11 @@ function split(im) {
     const c = new T.InstancedMesh(g, im.material, idx.length);
     idx.forEach((i, j) => { im.getMatrixAt(i, mtx); c.setMatrixAt(j, mtx); if (im.instanceColor) { im.getColorAt(i, col); c.setColorAt(j, col); } });
     c.castShadow = im.castShadow; c.receiveShadow = im.receiveShadow; c.renderOrder = im.renderOrder; c.frustumCulled = true;
-    c.userData.chunk = true; c.userData.center = sph.center; im.add(c); chunks.push(c); idx.mesh = c;
+    c.userData.chunk = true; c.userData.full = idx.length; c.userData.center = sph.center; im.add(c); chunks.push(c); idx.mesh = c;
   }
   const size = gr * maxS;                                   // how far a thing this size is still worth drawing
   const far = size < 0.6 ? 95 : size < 1.5 ? 170 : 1e9;
-  const grp = {im, chunks, map, far, mv: im.instanceMatrix.version, cv: im.instanceColor ? im.instanceColor.version : 0, count: im.count};
+  const grp = {im, chunks, map, far, thin: im.count > 150 && (size < 0.6 || im.userData.thin), mv: im.instanceMatrix.version, cv: im.instanceColor ? im.instanceColor.version : 0, count: im.count};
   im.count = 0;                                             // the batch itself draws nothing now; its cells do (they are its children, so they follow its visibility)
   return grp;
 }
@@ -126,6 +127,7 @@ function resync(g) {                                       // a module moved, hi
   g.mv = im.instanceMatrix.version; g.cv = im.instanceColor ? im.instanceColor.version : 0;
 }
 
+PF.fresh = () => { acc = 0; n = 0; good = 0; };
 PF.tick = (dt) => {
   if (Q.has("noperf")) return;
   frame++;
@@ -136,9 +138,10 @@ PF.tick = (dt) => {
   // adaptive resolution
   const now = performance.now(); acc += now - last; last = now; n++;
   if (acc > 2000 && !Q.has('shot')) {
-    const ms = acc / n; acc = 0; n = 0;
+    const ms = acc / n, was = n; acc = 0; n = 0;
     PF.slow = ms > 30;                                     // texlod.js then keeps fewer full skins
-    if (ms > 24 && ratio > 0.7) { ratio = Math.max(0.7, ratio - (ms > 40 ? 0.25 : 0.12)); renderer.setPixelRatio(ratio); good = 0; }
+    const least = QUALITY.low ? 0.55 : 0.7; if (QUALITY.watch) QUALITY.watch(ms, was, ratio <= least + 0.01);
+    if (ms > 24 && ratio > least) { ratio = Math.max(least, ratio - (ms > 40 ? 0.25 : 0.12)); renderer.setPixelRatio(ratio); good = 0; }
     else if (ms < 14 && ratio < maxR) { if (++good >= 3) { ratio = Math.min(maxR, ratio + 0.1); renderer.setPixelRatio(ratio); good = 0; } }
     else good = 0;
   }
@@ -153,10 +156,10 @@ PF.tick = (dt) => {
   // splitting the batches
   if (stage === 0) { stage = 1; t0 = now; lightsSetup(); }
   if (stage >= 1) { if (frame % 120 === 0) scanLights(); if (!HELL.in) lightsTick(); }
-  if (stage === 1 && now - t0 > 6000) {                     // note what has not moved since the last look …
+  if (stage === 1 && now - t0 > (QUALITY.touch || QUALITY.low ? 2000 : 6000)) {                     // note what has not moved since the last look …
     PF.cand = candidates().map(im => [im, im.instanceMatrix.version, im.instanceColor ? im.instanceColor.version : 0, im.count]); stage = 2; t0 = now;
   }
-  if (stage === 2 && now - t0 > 3000) {                     // … and split what is still
+  if (stage === 2 && now - t0 > (QUALITY.touch || QUALITY.low ? 1500 : 3000)) {                     // … and split what is still
     for (const [im, mv, cv, cnt] of PF.cand) {
       if (im.count !== cnt || im.instanceMatrix.version !== mv || (im.instanceColor ? im.instanceColor.version : 0) !== cv) continue;
       const g = split(im); if (g) groups.push(g);
@@ -168,7 +171,7 @@ PF.tick = (dt) => {
     for (const g of groups) {
       if (g.im.count !== 0) g.im.count = 0;                // never draw the batch and its cells both
       if (g.im.instanceMatrix.version !== g.mv || (g.im.instanceColor ? g.im.instanceColor.version : 0) !== g.cv) resync(g);
-      if (g.far < 1e9 && frame % 10 === 0) for (const c of g.chunks) c.visible = Math.hypot(c.userData.center.x - cx, c.userData.center.z - cz) < g.far + c.geometry.boundingSphere.radius;
+      if (g.far < 1e9 && frame % 10 === 0) for (const c of g.chunks) { const d = Math.hypot(c.userData.center.x - cx, c.userData.center.z - cz) - c.geometry.boundingSphere.radius; c.visible = d < g.far * (g.im.userData.thin ? 1 : QUALITY.far); if (g.thin) c.count = Math.ceil(c.userData.full * (d < 12 ? (QUALITY.low && !g.im.userData.thin ? 0.7 : 1) : QUALITY.thin * (d > 45 && QUALITY.thin < 1 ? 0.7 : 1))); }
     }
   }
 };

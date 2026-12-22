@@ -309,12 +309,12 @@ SO.tick = dt => { SO.walk(dt); sea.uniforms.t.value += dt; seaLight(); if (gulls
     if (rnd() < 0.3) bottleTree(x, z, 0.4 + rnd() * 0.2); else dragonTree(x, z, 0.32 + rnd() * 0.2);
   }
   const mesh = new T.Mesh(trees.build(), new T.MeshStandardMaterial({vertexColors: true, map: barkTexture(), roughness: 0.9, side: T.DoubleSide}));
-  mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; edenScene.add(mesh);
+  mesh.castShadow = mesh.receiveShadow = true; edenScene.add(mesh);
   // every rosette of every tree: one instanced mesh
-  const inst = new T.InstancedMesh(rosetteGeo(11, 0.8), new T.MeshStandardMaterial({vertexColors: true, roughness: 0.8, side: T.DoubleSide}), rosettes.length);
+  const inst = new T.InstancedMesh(rosetteGeo(QUALITY.low ? 5 : QUALITY.touch ? 7 : 11, 0.8), new T.MeshStandardMaterial({vertexColors: true, roughness: 0.8, side: T.DoubleSide}), rosettes.length);
   const m = new T.Matrix4(), q = new T.Quaternion();
   rosettes.forEach((r, i) => { q.setFromUnitVectors(up, r.n); q.multiply(new T.Quaternion().setFromAxisAngle(up, i * 1.7)); m.compose(r.p, q, new T.Vector3(r.s, r.s, r.s)); inst.setMatrixAt(i, m); inst.setColorAt(i, r.c); });
-  inst.castShadow = true; inst.frustumCulled = false; edenScene.add(inst);
+  inst.castShadow = true; inst.frustumCulled = false; inst.userData.thin = true; edenScene.add(inst);
   groundCover();
   if (blossoms.length) {                                   // five-petalled pink trumpets
     // each blossom is a little Fountain of Life: a flesh-pink bulb, a crown of flared petals, a spire

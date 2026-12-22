@@ -65,10 +65,17 @@ if (new URLSearchParams(location.search).has('hell')) {
 <script>
 const T = THREE, $ = s => document.querySelector(s);
 const canvas = $('#view');
-const renderer = new T.WebGLRenderer({canvas, antialias: true});
+// how much this device can carry (quality.js): a touch screen gets less far-off detail, a slow or old one the light picture
+const QUALITY = window.QUALITY = (() => {
+  const q = new URLSearchParams(location.search), pin = q.get('gfx'), touch = q.has('touch') || matchMedia('(pointer: coarse)').matches || ('ontouchstart' in window && navigator.maxTouchPoints > 0);
+  let kept = null; try { kept = localStorage.getItem('eden-gfx'); } catch {}
+  const G = {touch, pinned: !!pin, chosen: kept === 'full', set(low) { G.low = low; Object.assign(G, low ? {detail: 3.4, small: 0.011, far: 0.42, thin: 0.45, fog: 0.68} : touch ? {detail: 2, small: 0.006, far: 0.6, thin: 0.7, fog: 0.85} : {detail: 1, small: 0, far: 1, thin: 1, fog: 1}); }};
+  G.set(pin ? pin === 'light' : kept ? kept === 'light' : touch && (navigator.deviceMemory || 8) <= 3); return G;
+})();
+const renderer = new T.WebGLRenderer({canvas, antialias: !QUALITY.low, powerPreference: 'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.outputEncoding = T.sRGBEncoding;
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = !QUALITY.touch && !QUALITY.low;
 renderer.shadowMap.type = T.PCFSoftShadowMap;
 const edenScene = new T.Scene(), hellScene = new T.Scene();
 let scene = edenScene;
@@ -865,10 +872,10 @@ function detailLevels(geo, foliage = false) {
   let indices = geo.index.array;
   // Only the orchard can merge UV seams between its many tiny leaf fragments.
   const flags = foliage ? ['Permissive'] : [];
-  for (const fraction of foliage ? [0.4, 0.12] : [0.25, 0.06]) {
+  for (const fraction of foliage ? (QUALITY.low ? [0.25, 0.035] : QUALITY.touch ? [0.25, 0.05] : [0.4, 0.12]) : [0.25, 0.06]) {
     const target = Math.floor(geo.index.count * fraction / 3) * 3;
     [indices] = simplifier.simplifyWithAttributes(indices, xyz, 3, texcoords, 2, [0.1, 0.1],
-      null, target, levels.length === 1 ? 0.009 : 0.025, flags);
+      null, target, (levels.length === 1 ? 0.009 : 0.025) * (foliage && (QUALITY.low || QUALITY.touch) ? 4 : 1), flags);
     const reduced = new T.BufferGeometry();
     for (const [key, attr] of Object.entries(geo.attributes)) reduced.setAttribute(key, attr);
     reduced.setIndex(new T.BufferAttribute(indices, 1));
@@ -904,7 +911,7 @@ function trackDetail(mesh, root, h, list) {
 }
 // Use separate approach and retreat distances so a small step doesn't flicker between levels.
 function chooseLevel(item, distance) {
-  const d = distance / item.h;
+  const d = distance / item.h * QUALITY.detail;
   if (d < (item.level === 0 ? 3.0 : 2.6)) return 0;
   return d < (item.level === 2 ? 6.8 : 7.5) ? 1 : 2;
 }
@@ -3015,7 +3022,7 @@ renderer.setAnimationLoop(() => {
   if (window.GAME && GAME.tick) GAME.tick(dt, clock.elapsedTime);   // the sin of gluttony: fruit, thorns, the hunt (game.js)
   if (window.LIFE && LIFE.tick) LIFE.tick(dt, clock.elapsedTime);   // the serpent, the reading bird (life.js)
   if (window.WATER && WATER.tick) WATER.tick(dt, clock.elapsedTime);   // swimming, the drowned grotto, the owl (water.js)
-  if (window.FOUNTAINS && FOUNTAINS.tick) FOUNTAINS.tick(dt, clock.elapsedTime); if (window.SOUNDSCAPE) SOUNDSCAPE.tick(dt, clock.elapsedTime); if (window.LAKES) LAKES.tick(dt, clock.elapsedTime); if (window.MUSHROOMS) MUSHROOMS.tick(); if (window.FRENCHGARDEN) FRENCHGARDEN.tick(dt); if (window.DAYNIGHT) DAYNIGHT.tick(dt, clock.elapsedTime); if (window.MOUNTAINS) MOUNTAINS.tick(dt, clock.elapsedTime); if (window.NIGHTGLOW) NIGHTGLOW.tick(dt, clock.elapsedTime); if (window.FALL) FALL.tick(dt, clock.elapsedTime); if (window.FEVER) FEVER.tick(dt, clock.elapsedTime); if (window.DUSK) DUSK.tick(dt, clock.elapsedTime); if (window.PERF) PERF.tick(dt); if (window.TEXLOD) TEXLOD.tick(dt); if (window.GAIT) GAIT.tick(dt); if (window.HAND) HAND.tick(dt, clock.elapsedTime); if (window.BEASTS) BEASTS.tick(dt); if (window.OMEN) OMEN.tick(dt, clock.elapsedTime); if (window.STRANGE) STRANGE.tick(dt, clock.elapsedTime); if (window.BAY) BAY.tick(dt, clock.elapsedTime); if (window.MOUNTS) MOUNTS.tick(); if (window.PASTURE) PASTURE.tick(dt); if (window.LUCID) LUCID.tick(dt); if (window.ARGAN) ARGAN.tick(dt); if (window.BEACH) BEACH.tick(dt, clock.elapsedTime); if (window.CLOCK) CLOCK.tick(dt); if (window.CAVE) CAVE.tick(dt, clock.elapsedTime); if (window.SUPPLE) SUPPLE.tick(dt); if (window.CONSTELLATIONS) CONSTELLATIONS.tick(dt, clock.elapsedTime); if (window.ARAUCARIA) ARAUCARIA.tick(dt, clock.elapsedTime); if (window.SANCTUARY) SANCTUARY.tick(dt, clock.elapsedTime); if (window.HEAVEN) HEAVEN.tick(dt, clock.elapsedTime);   // jets, pink fountains, the waterfall (fountains.js)
+  if (window.FOUNTAINS && FOUNTAINS.tick) FOUNTAINS.tick(dt, clock.elapsedTime); if (window.SOUNDSCAPE) SOUNDSCAPE.tick(dt, clock.elapsedTime); if (window.LAKES) LAKES.tick(dt, clock.elapsedTime); if (window.MUSHROOMS) MUSHROOMS.tick(); if (window.FRENCHGARDEN) FRENCHGARDEN.tick(dt); if (window.DAYNIGHT) DAYNIGHT.tick(dt, clock.elapsedTime); if (window.MOUNTAINS) MOUNTAINS.tick(dt, clock.elapsedTime); if (window.NIGHTGLOW) NIGHTGLOW.tick(dt, clock.elapsedTime); if (window.FALL) FALL.tick(dt, clock.elapsedTime); if (window.FEVER) FEVER.tick(dt, clock.elapsedTime); if (window.DUSK) DUSK.tick(dt, clock.elapsedTime); if (window.PERF) PERF.tick(dt); if (window.TEXLOD) TEXLOD.tick(dt); if (window.GAIT) GAIT.tick(dt); if (window.HAND) HAND.tick(dt, clock.elapsedTime); if (window.BEASTS) BEASTS.tick(dt); if (window.OMEN) OMEN.tick(dt, clock.elapsedTime); if (window.STRANGE) STRANGE.tick(dt, clock.elapsedTime); if (window.BAY) BAY.tick(dt, clock.elapsedTime); if (window.MOUNTS) MOUNTS.tick(); if (window.PASTURE) PASTURE.tick(dt); if (window.LUCID) LUCID.tick(dt); if (window.ARGAN) ARGAN.tick(dt); if (window.BEACH) BEACH.tick(dt, clock.elapsedTime); if (window.CLOCK) CLOCK.tick(dt); if (window.CAVE) CAVE.tick(dt, clock.elapsedTime); if (window.SUPPLE) SUPPLE.tick(dt); if (QUALITY.tick) QUALITY.tick(dt); if (window.CONSTELLATIONS) CONSTELLATIONS.tick(dt, clock.elapsedTime); if (window.ARAUCARIA) ARAUCARIA.tick(dt, clock.elapsedTime); if (window.SANCTUARY) SANCTUARY.tick(dt, clock.elapsedTime); if (window.HEAVEN) HEAVEN.tick(dt, clock.elapsedTime);   // jets, pink fountains, the waterfall (fountains.js)
   if (window.EARTHGATE && EARTHGATE.tick) EARTHGATE.tick(dt, clock.elapsedTime);   // the path and gate to Earth (earthgate.js)
   if (window.SOCOTRA && SOCOTRA.tick) SOCOTRA.tick(dt);   // the far Socotra forest (socotra.js)
   if (window.WADI_SCENE && WADI_SCENE.tick) WADI_SCENE.tick(dt);   // the wadi in the back hills (wadi.js)
@@ -3072,6 +3079,7 @@ renderer.setAnimationLoop(() => {
 <script src="clock.js"></script>
 <script src="cave.js"></script>
 <script src="supple.js"></script>
+<script src="quality.js"></script>
 <script src="araucaria.js"></script>
 <script src="sanctuary.js"></script>
 <script src="heaven.js"></script>

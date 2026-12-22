@@ -12,8 +12,6 @@ document.documentElement.classList.add('touch');
 /* ---- a lighter renderer: fewer pixels, no shadows, a shorter view ---- */
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
 renderer.shadowMap.enabled = false;
-const fixShadows = () => edenScene.traverse(o => { if (o.isMesh && o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); });
-setTimeout(fixShadows, 100); setTimeout(fixShadows, 4000); setTimeout(fixShadows, 12000);   // models arrive over time
 // (the view distance stays: the sky dome sits far out)
 if (edenScene.fog) { edenScene.fog.near = 45; edenScene.fog.far = 190; }
 

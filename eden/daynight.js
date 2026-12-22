@@ -63,7 +63,7 @@ DN.tick = (dt, t) => {
   set(mix(cur, P.night, Math.max(nightK, smooth01(0.55, 1, sinDark) * 0.5)));
   if (psy > 0) { const hue = (Math.sin(t * 0.21) * 0.5 + 0.5); set(mix(cur, P.fever, psy * (0.75 + 0.25 * Math.sin(t * 0.9)))); cur[1].offsetHSL(hue * 0.08 * psy, 0, 0); }
   if (sky) { sky.uniforms.lo.value.copy(cur[0]); sky.uniforms.hi.value.copy(cur[1]); }   // (lo is the same colour object as the fog's)
-  fog.color.copy(cur[0]); fog.near = 60 - 35 * DN.dark; fog.far = 230 - 110 * DN.dark;
+  fog.color.copy(cur[0]); fog.near = (60 - 35 * DN.dark) * QUALITY.fog; fog.far = (230 - 110 * DN.dark) * QUALITY.fog;
   hemi.color.copy(cur[2]); hemi.groundColor.copy(cur[3]); hemi.intensity = cur[4];
   sun.color.copy(cur[5]); sun.intensity = cur[6];
   // the sun crosses from east (right) to west; at night the moon takes its place and casts the shadows
