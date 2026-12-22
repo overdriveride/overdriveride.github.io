@@ -1,4 +1,5 @@
-/* ---------- beasts that move by themselves: the lion and his deer, who play together, and the lizard who walks on four legs and stands on two.
+/* ---------- beasts that move by themselves: the lion and his deer, who play together, the lizard who walks on four legs and stands on two,
+   the elephant and her calf, the bear and her cub, and the boar.
    No clips. Every foot is planted on the ground and stays there while the body passes over it, then swings to where the body will need it
    next, so the same animal can stroll, gallop, turn, leap, lie down, bow, roll on its back or rear up, and go from one to the other.
    Part one is the body (make, pose). Part two is what they do all day (the pride, the lizard). ---------- */
@@ -97,7 +98,7 @@ function make(g, o) {
   const mi = mixers.findIndex(m => { let hit = false; m.getRoot().traverse(x => { if (x === sk) hit = true; }); return hit; });
   if (mi >= 0) { mixers[mi].stopAllAction(); mixers.splice(mi, 1); }
   const yaw = g.rotation.y, at = g.position.clone(); g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); g.updateMatrixWorld(true);
-  if (o.repair) { const S = openSkin(sk); const t0 = performance.now(), n = o.repair(S), k = blend(S); (BS.fixed ||= []).push([n, k, Math.round(performance.now() - t0) + 'ms']); closeSkin(S); g.updateMatrixWorld(true); }
+  if (o.repair) { const S = openSkin(sk); const t0 = performance.now(), n = o.repair(S), G = sk.geometry.userData; let k = 0; if (G.skinned) { S.idx = G.skinned[0]; S.wt = G.skinned[1]; } else { k = blend(S); G.skinned = [S.idx, S.wt]; } (BS.fixed ||= []).push([n, k, Math.round(performance.now() - t0) + 'ms']); closeSkin(S); g.updateMatrixWorld(true); }
   const bones = sk.skeleton.bones, B = n => bones.find(b => b.name === n), W = b => b.getWorldPosition(V());
   const it = {g, o, sk, bones, x: at.x, z: at.z, yaw, v: 0, want: 0, wv: 0, beat: Math.random(), ph: Math.random() * 9, y: 0, vy: 0, tx: null, tz: null, face: null,
     p: {lie: 0, bow: 0, rear: 0, roll: 0, head: 0, look: 0, loose: 0, wag: 0}, to: {lie: 0, bow: 0, rear: 0, roll: 0, head: 0, look: 0}, gal: 0, lean: 0, slope: 0};
@@ -207,6 +208,7 @@ BS.pose = (it, dt) => {
     turnWorld(bn, q1.setFromAxisAngle(up, Math.sin(it.ph * (1.3 + it.gal * 5 + p.wag * 7) - i * 0.55) * (o.tailSway || 0.09) * (1 + p.wag) + (o.waddle ? -Math.sin(b - i * 0.5) * o.waddle * 1.2 * (w + r) : 0)));
     turnWorld(bn, q1.setFromAxisAngle(side, (r * (o.tailUp || 0) - p.rear * (o.tailRear || 0)) * (i < 3 ? 1 : 0.2))); });
   if (bp && it.tail.length) turnWorld(it.tail[0], q1.setFromAxisAngle(side, -(bp - p.rear * o.rear) * 1.05));
+  if (o.extra) o.extra(it, dt, side, up);
   /* the legs */
   const free = clamp(Math.abs(p.roll) / 1.1, 0, 1);
   for (const l of it.legs) {
@@ -236,7 +238,7 @@ function move(it, dt) {
   } else { want = 0; if (it.face !== null) turn = wrap(it.face - it.yaw); if (Math.abs(turn) < 0.06) turn = 0; }
   if (it.p.lie > 0.25 || it.p.bow > 0.35 || Math.abs(it.p.roll) > 0.2) { want = 0; turn = 0; }
   if (it.y > 0) want = it.v;                                // nothing to push against in the air
-  it.v = damp(it.v, want, want > it.v ? o.push : 3.2, dt); if (it.v < 0.02) it.v = 0;
+  it.v = damp(it.v, want, want > it.v ? o.push : 3.2, dt); if (it.v < 0.02 && want < 0.05) it.v = 0;
   const rate = clamp(turn * 3, -1, 1) * mix(o.turn, o.turnRun, smooth(1, o.run, it.v)) * mix(0.6, 1, clamp(it.v * 1.5, 0, 1)) * (it.y > 0 ? 0.3 : 1); it.wv = damp(it.wv, rate, 7, dt);
   it.yaw = wrap(it.yaw + it.wv * dt); it.x += Math.sin(it.yaw) * it.v * dt; it.z += Math.cos(it.yaw) * it.v * dt;
 }
@@ -322,6 +324,90 @@ function lizard(dt) {
     if (t > LZ.len) next('walk', rnd(8, 14)); }
 }
 
+/* ---------- the elephant and her calf, the bear and her cub, the boar with his piglets ---------- */
+const HERD = BS.herd = []; let piglets = [];
+const scaled = (o, k) => { const q = Object.assign({}, o); for (const n of ['stride', 'lift', 'liftRun', 'belly', 'lieFront', 'lieHind', 'bowFront', 'mid', 'girth']) q[n] = o[n] * k; for (const n of ['strideV', 'trot', 'run', 'push']) q[n] = o[n] * Math.sqrt(k); q.turn = o.turn / Math.sqrt(k); q.k = k; return q; };
+function trumpet(it, hi = 1) { const d = dest(it, 0.6, 60); if (!d) return; const t = AC.currentTime; voice(t, 1.3, [330 * hi, [560 * hi, 0.25], [610 * hi, 0.6], [380 * hi, 1]], [34, 60], 0.7, d); hiss(t, 1.2, 1500 * hi, 1.2, 0.3, d); }
+function growl(it, hi = 1) { const d = dest(it, 0.55, 28); if (!d) return; const t = AC.currentTime; voice(t, 1.1, [95 * hi, [120 * hi, 0.3], [70 * hi, 1]], [24, 22], 0.8, d); hiss(t, 1, 300 * hi, 0.8, 0.3, d); }
+function grunt(it) { const d = dest(it, 0.5, 20); if (!d) return; const t = AC.currentTime; for (let i = 0; i < 3; i++) voice(t + i * 0.22, 0.14, [105, [80, 1]], [40, 30], 0.7, d); }
+// the trunk: eight joints hanging down. T.a lifts it forward, T.c curls the tip in towards the mouth, T.r lets the tip down to the grass
+const spray = {p: null, P: [], on: 0};
+function trunkPose(it, dt, side, up) {
+  const T0 = it.trunk ||= {b: [20, 21, 22, 23, 24, 25, 26, 27].map(i => it.bones.find(b => b.name === 'bone_' + i)), e: ['tripoHead_2', 'bone_17'].map(n => it.bones.find(b => b.name === n)), a: 0, c: 0, r: 0, ta: 0, tc: 0, tr: 0, ear: 0};
+  for (const k of ['a', 'c', 'r']) T0[k] = damp(T0[k], T0['t' + k], 2.6, dt); const ph = it.ph, w = Math.min(1, it.v);
+  T0.b.forEach((b, i) => { const q = i / 7, sw = Math.sin(ph * 0.9 - i * 0.45) * 0.035 + Math.sin(it.beat * TAU - i * 0.4) * 0.03 * w;
+    turnWorld(b, q1.setFromAxisAngle(side, -T0.a * (i < 1 ? 0.75 : i < 5 ? 0.5 : 0.2) + T0.c * (0.1 + q * 0.42) - T0.r * (i > 4 ? 0.62 : -0.03) + Math.sin(ph * 0.7 - i * 0.6) * 0.03)); turnWorld(b, q1.setFromAxisAngle(t1.set(0, 0, 1).applyQuaternion(qB), sw)); });
+  T0.ear = damp(T0.ear, (ph % 9) < 2.4 ? 1 : 0.15, 3, dt); const f = (0.5 + 0.5 * Math.sin(ph * 5.2)) * 0.34 * T0.ear; turnWorld(T0.e[0], q1.setFromAxisAngle(up, -f)); turnWorld(T0.e[1], q1.setFromAxisAngle(up, f));
+}
+function sprayTick(dt) {                                    // a shower from the lifted trunk, with a rainbow in it
+  if (!spray.p) { const n = 150, g = new T.BufferGeometry(), c = new Float32Array(n * 3), q = new T.Color(); for (let i = 0; i < n; i++) q.setHSL(i / n, 0.55, 0.8).toArray(c, i * 3); g.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 3).fill(-99), 3)); g.setAttribute('color', new T.BufferAttribute(c, 3));
+    const cv = document.createElement('canvas'); cv.width = cv.height = 32; const x = cv.getContext('2d'), rg = x.createRadialGradient(16, 16, 0, 16, 16, 16); rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(0.5, 'rgba(255,255,255,.7)'); rg.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = rg; x.fillRect(0, 0, 32, 32);
+    spray.p = new T.Points(g, new T.PointsMaterial({map: new T.CanvasTexture(cv), size: 0.12, vertexColors: true, transparent: true, opacity: 0.8, depthWrite: false})); spray.p.frustumCulled = false; spray.p.visible = false; edenScene.add(spray.p); spray.P = Array.from({length: n}, () => ({l: 0, v: V()})); }
+  if (spray.on <= 0 && !spray.p.visible) return; spray.on -= dt; let live = 0; const a = spray.p.geometry.attributes.position, tip = spray.on > 0 && spray.it ? spray.it.trunk.b[7].getWorldPosition(V()) : null;
+  spray.P.forEach((p, i) => { if (p.l <= 0 && tip && Math.random() < dt * 3) { p.l = 1.8; const y = spray.it.yaw + rnd(-0.35, 0.35), q = rnd(1.5, 3.4); p.x = tip.x; p.y = tip.y; p.z = tip.z; p.v.set(Math.sin(y) * q, rnd(3, 5), Math.cos(y) * q); }
+    if (p.l > 0) { p.l -= dt; p.v.y -= 9 * dt; p.x += p.v.x * dt; p.y += p.v.y * dt; p.z += p.v.z * dt; if (p.y < height(p.x, p.z)) p.l = 0; live++; } a.setXYZ(i, p.x || 0, p.l > 0 ? p.y : -99, p.z || 0); }); a.needsUpdate = true; spray.p.visible = live > 0 || spray.on > 0;
+}
+// [what, how likely, seconds]. A young one keeps to its mother and is never still for long
+const DAYS = {elephant: [['roam', 5, 14], ['eat', 5, 13], ['look', 2, 6], ['trumpet', 1, 5.5]], calf: [['roam', 5, 6], ['eat', 2, 8], ['romp', 3, 6], ['trumpet', 1, 4.5]],
+  bear: [['roam', 5, 12], ['eat', 4, 9], ['stand', 2, 8], ['lie', 2, 16], ['scratch', 2, 8]], cub: [['roam', 4, 5], ['romp', 4, 6], ['stand', 3, 5], ['scratch', 3, 7], ['eat', 1, 5]],
+  boar: [['roam', 5, 10], ['eat', 6, 12], ['romp', 1, 6], ['scratch', 1, 7], ['lie', 1, 14]]};
+function choose(h, act) {
+  const it = h.it; plain(it); stop(it); if (it.trunk) it.trunk.ta = it.trunk.tc = it.trunk.tr = 0; h.t = 0; h.n = 0; h.wait = 0;
+  if (!act) { const L = DAYS[h.kind].filter(d => d[0] !== h.act || d[0] === 'roam'); let k = Math.random() * L.reduce((q, d) => q + d[1], 0); act = (L.find(d => (k -= d[1]) <= 0) || L[0])[0]; }
+  h.act = act; h.len = (DAYS[h.kind].find(d => d[0] === act) || [0, 0, 6])[2] * rnd(0.8, 1.25);
+}
+function walkOff(h, v, r) { const c = h.ma ? [h.ma.it.x, h.ma.it.z] : h.home; for (let i = 0; i < 16; i++) { const a = Math.random() * TAU, q = h.ma ? h.near + Math.random() * r : Math.sqrt(Math.random()) * r, x = c[0] + Math.cos(a) * q, z = c[1] + Math.sin(a) * q; if (onLand(x, z, 1.05) && !(FOUNTAINS.inRiver && FOUNTAINS.inRiver(x, z)) && !h.av.some(p => Math.hypot(p[0] - x, p[1] - z) < p[2] + 0.7)) return go(h.it, x, z, v); } }
+function herdOne(h, dt) {
+  const it = h.it, o = it.o, t = h.t += dt, big = h.kind === 'elephant' || h.kind === 'calf', d = mine(it), still = it.tx === null && it.v < 0.1; it.p.wag = 0;
+  it.avoid = h.av; h.live.length = h.av.length; for (const q of HERD) if (q !== h) h.live.push([q.it.x, q.it.z, q.it.o.girth * 0.7 + o.girth * 0.6]); h.live.push([me.x, me.z, o.girth * 0.8]); it.avoid = h.live;
+  const lag = h.ma && h.act !== 'come' && Math.hypot(h.ma.it.x - it.x, h.ma.it.z - it.z) > h.near + 5; if (lag && it.p.lie < 0.1 && it.p.rear < 0.1) choose(h, 'come');
+  if (it.tx !== null) { h.stuck = (h.stuck || 0) + dt; if (h.stuck > 16) { stop(it); h.stuck = 0; } } else h.stuck = 0;
+  switch (h.act) {
+    case 'roam': if (still && (h.wait -= dt) <= 0) { h.wait = rnd(0.8, 3); walkOff(h, h.v * rnd(0.8, 1.15), h.r); } it.to.look = it.tx === null ? Math.sin(t * 0.8) * 0.4 : 0; it.to.head = h.ma ? 0 : 0.12; break;
+    case 'come': { const m = h.ma.it, q = Math.hypot(m.x - it.x, m.z - it.z); it.tx = m.x; it.tz = m.z; it.face = null; it.chase = true; it.want = h.v * (q > h.near + 3 ? 2 : 1.2); if (q < h.near + 1 || t > 25) choose(h, 'roam'); break; }
+    case 'eat': if (big) { const T0 = it.trunk; it.to.head = 0.15; if (T0) { const k = t % 5; T0.tr = k < 2.4 ? 1 : 0; T0.tc = k > 2.6 && k < 4.6 ? 1.35 : 0; T0.ta = k > 2.6 && k < 4.6 ? -0.12 : 0; } }
+      else { it.to.head = t < h.len - 1 ? 1 + Math.sin(it.ph * (h.kind === 'boar' ? 9 : 4)) * 0.05 : 0; it.to.bow = t < h.len - 1 ? 0.33 : 0; it.to.look = Math.sin(t * 0.9) * 0.22; if (still && t > 3 && Math.random() < dt * 0.35) walkOff(h, h.v * 0.5, h.ma ? 1 : 2); if (h.kind === 'boar' && t > h.n * 4 + 1) { h.n++; grunt(it); } } break;
+    case 'look': if (d < 16) { lookAt(it, me.x, me.z, 0.6); if (d < 9) it.face = toward(it, me.x, me.z); } else it.to.look = Math.sin(t * 0.7) * 0.5; if (it.trunk) it.trunk.ta = 0.35 + Math.sin(t * 1.3) * 0.12; break;
+    case 'trumpet': if (it.trunk) { it.trunk.ta = t > 0.5 && t < h.len - 1.2 ? 1 : 0; } it.to.head = t < h.len - 1.2 ? -0.5 : 0; if (t > 1.3 && !h.n) { h.n = 1; trumpet(it, h.kind === 'calf' ? 1.6 : 1); if (h.wet) { spray.on = 2.2; spray.it = it; } } if (h.wet && d < 14) it.face = toward(it, me.x, me.z); break;
+    case 'stand': it.to.rear = t > 0.4 && t < h.len - 1.2 ? 1 : 0; if (d < 14) { lookAt(it, me.x, me.z, 0.7); if (t < 1.6) it.face = toward(it, me.x, me.z); } else it.to.look = Math.sin(t * 1.1) * 0.5; if (it.p.rear > 0.8 && !h.n) { h.n = 1; growl(it, h.ma ? 2 : 1); } break;
+    case 'lie': it.to.lie = t < h.len - 2 ? 1 : 0; it.to.head = 0.25; if (d < 9) lookAt(it, me.x, me.z, 0.7); else it.to.look = Math.sin(t * 0.3) * 0.4; break;
+    case 'scratch': it.to.lie = t > 0.3 && t < h.len - 1.5 ? 1 : 0; it.to.roll = t > 1.6 && t < h.len - 2.6 ? 2.75 + Math.sin(t * 5) * 0.3 : 0; if (t > 2 && !h.n) { h.n = 1; h.kind === 'boar' ? grunt(it) : growl(it, h.ma ? 2.2 : 1.2); } break;       // on its back in the grass, wriggling
+    case 'romp': if (still || h.stuck > 2.5) { h.stuck = 0; walkOff(h, h.v * 2.7, h.ma ? 2.5 : h.r); } it.p.wag = 1; if (!big && it.v > 1.6 && Math.random() < dt * 0.5) leap(it, 1.5); if (it.trunk) it.trunk.ta = 0.5; break;
+  }
+  if (t > h.len && h.act !== 'come' && it.p.lie < 0.2) choose(h);
+}
+const ELE = {root: 'tripoRoot', spine: ['tripoSpine_1', 'tripoSpine_3'], neck: ['tripoHead_0', 'tripoHead_1'], tail: ['bone_1', 'bone_2', 'tripoTail_0', 'tripoTail_1', 'tripoTail_2'],
+  legs: [[[0, 1, 2, 3].map(i => 'tripo1_Left_Limb_' + i), 1, false], [['tripoSpine_6', 'tripo0_Left_Limb_0', 'tripo0_Left_Limb_1', 'tripo0_Left_Limb_2'], 1, true], [[0, 1, 2, 3].map(i => 'tripo1_Right_Limb_' + i), -1, false], [[0, 1, 2, 3].map(i => 'tripo0_Right_Limb_' + i), -1, true]],
+  repair: S => { let y = 0; for (let i = 0; i < S.n; i++) if (Math.abs(S.pos[i * 3]) < 0.2 && S.pos[i * 3 + 2] > -0.3 && S.pos[i * 3 + 2] < 0.2) y = Math.max(y, S.pos[i * 3 + 1]); BS.seat = Math.max(BS.seat || 0, y); return 0; }, extra: trunkPose,
+  stride: 1.25, strideV: 0.5, duty: 0.7, dutyRun: 0.6, trot: 4, run: 7, lift: 0.17, liftRun: 0.2, push: 1.1, turn: 0.6, turnRun: 0.6, girth: 1.7, walkOff: [0, -0.25, 0.5, 0.25], trotOff: [0, -0.25, 0.5, 0.25], gallop: [0, -0.25, 0.5, 0.25], rock: 0, flex: 0, bow: 0, bowFront: 0,
+  belly: 0.9, lieFront: 0.4, lieHind: 0.4, rear: 0.3, mid: 1.9, dip: 0.02, neckDown: 0.3, stretch: 0, tuck: 0.3, tailSway: 0.12, toe: 0.5};
+const BEAR = {root: 'tripoRoot', spine: ['tripo0_Left_Limb_1', 'tripo0_Left_Limb_2'], neck: ['bone_6', 'tripoHead_0', 'tripoHead_1'], straight: [['tripoHead_1', -0.38]],
+  legs: [[['bone_32', 'bone_33', 'bone_34', 'bone_35'], 1, false], [[4, 5, 6, 7, 8].map(i => 'tripo0_Left_Limb_' + i), 1, true], [['bone_37', 'bone_38', 'bone_39', 'bone_40'], -1, false], [['bone_26', 'bone_27', 'bone_28', 'bone_29', 'bone_30'], -1, true]],
+  repair: () => 0, stride: 0.62, strideV: 0.34, duty: 0.66, dutyRun: 0.4, trot: 1.6, run: 3.4, lift: 0.09, liftRun: 0.16, push: 2, turn: 1.3, turnRun: 1.8, girth: 0.8, walkOff: [0, -0.25, 0.5, 0.25], trotOff: [0, 0.5, 0.5, 0], gallop: [0, 0.5, 0.9, 0.4], rock: 0.4, flex: 0.07, waddle: 0.045,
+  bow: 0.5, bowFront: 0.2, belly: 0.36, lieFront: 0.2, lieHind: 0.22, rear: 1.12, mid: 0.62, dip: 0.12, neckDown: 1.0, stretch: 0.1, tuck: 0.34};
+const BOAR = {root: 'tripoRoot', spine: ['tripoSpine_1', 'tripoSpine_2'], neck: ['tripoHead_0', 'tripoHead_1'], tail: ['bone_38', 'bone_39', 'bone_40', 'tripoTail_0'],
+  legs: [[['bone_26', 'tripo1_Left_Limb_1', 'tripo1_Left_Limb_2', 'tripo1_Left_Limb_3'], 1, false], [['tripoSpine_4', 'tripo0_Left_Limb_0', 'tripo0_Left_Limb_1', 'tripo0_Left_Limb_2'], 1, true], [['bone_32', 'tripo1_Right_Limb_1', 'tripo1_Right_Limb_2', 'tripo1_Right_Limb_3'], -1, false], [[0, 1, 2, 3].map(i => 'tripo0_Right_Limb_' + i), -1, true]],
+  repair: () => 0, stride: 0.42, strideV: 0.28, duty: 0.63, dutyRun: 0.38, trot: 1.1, run: 2.8, lift: 0.07, liftRun: 0.13, push: 2.6, turn: 1.6, turnRun: 2.2, girth: 0.6, walkOff: [0, -0.25, 0.5, 0.25], trotOff: [0, 0.5, 0.5, 0], gallop: [0, 0.5, 0.9, 0.4], rock: 0.4, flex: 0.05,
+  bow: 0.75, bowFront: 0.12, belly: 0.3, lieFront: 0.14, lieHind: 0.18, rear: 0.7, mid: 0.52, dip: 0.2, neckDown: 0.42, stretch: 0.05, tuck: 0.3, tailSway: 0.3};
+const HLINES = {elephant: ['She lifts her trunk, considers you, and gives you a rainbow.', 'She smells you slowly from head to foot, and will know you again in sixty years.'], calf: ['He tries to trumpet like his mother. It comes out as a squeak, and he looks round to see who did it.'],
+  bear: ['She stands up to see you better. Then she sees you, and sits down again: only a person.'], cub: ['The cub falls over on purpose, and waits for you to laugh.'], boar: ['The boar has dug up half of paradise looking for one mushroom. He is perfectly happy.']};
+let hs = 0;
+function setupHerd(K, all) {
+  const list = [['elephantwalk', ELE, 'elephant', 'calf', 3.4, 7, 0.8, 3.7], ['bearwalk', BEAR, 'bear', 'cub', 1.25, 6, 0.65, 1.4], ['boarwalk', BOAR, 'boar', null, 0.9, 5, 0.6, 1]];
+  for (const [k, o, kind, young, hgt, r, v, nearby] of list) { let ma = null;
+    for (const g of K[k] || []) { const small = !!ma, sc = small ? 0.5 : 1, it = make(g, small ? scaled(o, sc) : o); if (!it) continue; const h = {it, kind: small ? young : kind, ma, r: small ? 1.8 : r, v: small ? v * 0.9 : v, near: nearby, live: []};
+      if (!small) { let best = 1e9; h.home = [it.x, it.z]; for (let x = it.x - 7; x <= it.x + 7; x++) for (let z = it.z - 6; z <= it.z + 6; z++) { let c = Math.hypot(x - it.x, z - it.z) * 0.2; for (const p of all) if (Math.hypot(p[0] - x, p[1] - z) < r + o.girth * 0.5) c++; for (let i = 0; i < 12; i++) if (!onLand(x + Math.cos(i) * r, z + Math.sin(i) * r, 1.05)) c += 3; if (c < best) { best = c; h.home = [x, z]; } } h.crowd = best; [it.x, it.z] = h.home; } else { it.x = ma.it.x + nearby; it.z = ma.it.z + nearby * 0.5; }
+      const c = ma ? ma.home : h.home; h.av = all.filter(p => Math.hypot(p[0] - c[0], p[1] - c[1]) < r + 6).map(p => [p[0], p[1], p[2] + it.o.girth * 0.55]); h.live = h.av.slice(); for (const l of it.legs) { homeOf(it, l, 0, l.plant); l.foot.copy(l.plant); }
+      HERD.push(h); choose(h, 'roam'); const n = named.find(q => q.g === g); if (n) { n.r = 1.6 + it.o.girth; n.use = () => { const L = HLINES[h.kind]; say(n.name, L[hs++ % L.length], 5500); h.wet = h.kind === 'elephant'; choose(h, {elephant: 'trumpet', calf: 'trumpet', bear: 'stand', cub: 'scratch', boar: 'eat'}[h.kind]); setTimeout(() => { h.wet = false; }, 5000); }; }
+      ma = ma || h; } }
+  const mk = (K.monkey || [])[0]; if (mk && BS.seat) Object.assign(mk.userData, {seat: BS.seat - 0.1, face: 0});
+}
+function herdTick(dt) {
+  for (const h of HERD) { herdOne(h, dt); move(h.it, dt); if (near(h.it, h.it.o.girth > 1 ? 120 : 70)) BS.pose(h.it, dt); else h.it.g.position.set(h.it.x, height(h.it.x, h.it.z), h.it.z); }
+  const b = HERD.find(h => h.kind === 'boar'); if (b && window.WANDER) for (const w of WANDER) if (w.k === 'piglet') { const d = Math.hypot(w.g.position.x - b.it.x, w.g.position.z - b.it.z); w.home[0] = b.it.x; w.home[1] = b.it.z; w.roam = 2.6; w.speed = d > 4 ? 1.5 : 0.55; if (d > 5 && w.target && Math.hypot(w.target[0] - b.it.x, w.target[1] - b.it.z) > 4) w.target = null, w.wait = 0; }
+  sprayTick(dt);
+}
+
 /* ---------- setting out ---------- */
 const LION = {root: 'tripoRoot', spine: ['tripoSpine_0', 'tripoSpine_1', 'tripoSpine_2'], neck: ['tripoHead_0', 'tripoHead_1', 'tripoHead_2'],
   tail: ['bone_1', 'bone_2', ...[0, 1, 2, 3, 4, 5].map(i => 'tripo1_Right_Limb_' + i)],
@@ -367,12 +453,13 @@ function solids(x0, x1, z0, z1) {                         // what stands in the 
 }
 let walkerSet = new Set();
 function setup() {
-  const K = window.KIND || {}, lion = (K.lionwalk || [])[0], deer = (K.playdeer || [])[0], liz = (K.lizardwalk || [])[0];
+  const K = window.KIND || {}, moves = ['piglet', 'porcupine', 'hound', 'deer_run', 'crane', 'lizardwalk', 'bearwalk', 'boarwalk', 'elephantwalk', 'monkey', 'lionwalk', 'playdeer']; walkerSet = new Set(moves.flatMap(k => K[k] || []));
+  const all = solids(-34, 60, -66, -28), lion = (K.lionwalk || [])[0], deer = (K.playdeer || [])[0], liz = (K.lizardwalk || [])[0];
   if (lion && deer) {
     L = make(lion, LION); D2 = make(deer, DEER2);
     if (L && D2) {
-      const moves = ['piglet', 'boar', 'porcupine', 'bear', 'hound', 'deer_run', 'crane', 'lizardwalk']; walkerSet = new Set(moves.flatMap(k => K[k] || []));
-      const all = solids(26, 60, -56, -30); let best = 1e9;                      // the clearest round of meadow is their playground
+      
+      let best = 1e9;                      // the clearest round of meadow is their playground
       for (let x = 34; x <= 52; x += 1) for (let z = -48; z <= -38; z += 1) { let c = Math.hypot(x - 42, z + 43) * 0.25; for (const p of all) if (Math.hypot(p[0] - x, p[1] - z) < PR.r + 0.5) c++; for (let i = 0; i < 12; i++) if (!onLand(x + Math.cos(i) * 9, z + Math.sin(i) * 9, 1)) c += 5; if (c < best) { best = c; PR.c = [x, z]; } }
       PR.crowd = best; PR.av = all.filter(p => Math.hypot(p[0] - PR.c[0], p[1] - PR.c[1]) < PR.r + 9); [L.x, L.z] = spot(5); [D2.x, D2.z] = spot(5); for (const k of [L, D2]) for (const l of k.legs) { homeOf(k, l, 0, l.plant); l.foot.copy(l.plant); }
       PR.touch = L.sho.z + D2.sho.z + 0.95; begin('stroll');
@@ -380,6 +467,7 @@ function setup() {
       const n = named.find(k => k.g === lion); if (n) { n.r = 2.6; n.use = () => { say(n.name, LINES[said++ % LINES.length], 5500); begin('pet'); }; }
     } else { L = D2 = null; }
   }
+  try { setupHerd(K, all); } catch (e) { console.warn('herd', e); BS.err = e.stack; }
   if (liz) { Z = make(liz, LIZ); if (Z) { LZ.home = [Z.x, Z.z]; Z.avoid = solids(Z.x - 7, Z.x + 7, Z.z - 7, Z.z + 7); const n = named.find(k => k.g === liz); if (n) n.use = () => { say(n.name, ZLINES[zs++ % ZLINES.length], 5000); LZ.t = 99; LZ.act = 'walk'; LZ.len = 0; Z.v = 0; stop(Z); LZ.force = true; }; } }
 }
 const near = (it, r) => Math.hypot(it.x - me.x, it.z - me.z) < r;
@@ -387,8 +475,10 @@ BS.tick = dt => {
   if (!worldReady) return; if (!ready) { ready = true; setup(); } if (HELL.in || BS.hold) return; dt = Math.min(dt, 0.05);
   if (L) { if (PR.act === 'pet' && mine(L) > 7) begin('stroll'); pride(dt); move(L, dt); move(D2, dt); for (const k of [L, D2]) if (near(k, 110)) BS.pose(k, dt); else k.g.position.set(k.x, height(k.x, k.z), k.z); }
   if (Z) { lizard(dt); move(Z, dt); if (near(Z, 70)) BS.pose(Z, dt); }
+  herdTick(dt);
 };
 BS.step = dt => { if (L) { pride(dt); move(L, dt); move(D2, dt); BS.pose(L, dt); BS.pose(D2, dt); } if (Z) { lizard(dt); move(Z, dt); BS.pose(Z, dt); } };   // for tests
+BS.stepHerd = herdTick; BS.choose = choose;
 BS.begin = begin; BS.make = make; BS.plain = plain; BS.go = go; BS.stop = stop; BS.leap = leap; BS.move = move;
 Object.defineProperty(BS, 'lion', {get: () => L}); Object.defineProperty(BS, 'deer', {get: () => D2}); Object.defineProperty(BS, 'liz', {get: () => Z});
 })();

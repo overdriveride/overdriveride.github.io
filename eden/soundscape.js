@@ -89,8 +89,8 @@ const SONG = {
 const CALLERS = [[['blackbird'], 'warble', [5, 11], 30, 0.5], [['crow'], 'caw', [8, 16], 40, 0.45], [['magpie'], 'chatter', [7, 14], 28, 0.35],
   [['kingfisher', 'smallking'], 'kingfisher', [7, 15], 25, 0.35], [['hoopoe'], 'hoopoe', [6, 12], 30, 0.45], [['owl'], 'owl', [10, 20], 35, 0.5],
   [['duck'], 'quack', [5, 11], 25, 0.45], [['frog'], 'croak', [2, 6], 16, 0.35], [['crane'], 'crane', [20, 38], 45, 0.45],
-  [['elephant'], 'trumpet', [30, 60], 70, 0.5], [['cat'], 'meow', [20, 40], 15, 0.3], [['boar', 'piglet'], 'grunt', [6, 13], 16, 0.4],
-  [['monkey'], 'monkey', [12, 22], 28, 0.4], [['bear'], 'bear', [25, 45], 22, 0.35], [['swan'], 'honk', [16, 32], 25, 0.3],
+  [['elephantwalk'], 'trumpet', [30, 60], 70, 0.5], [['cat'], 'meow', [20, 40], 15, 0.3], [['boarwalk', 'piglet'], 'grunt', [6, 13], 16, 0.4],
+  [['monkey'], 'monkey', [12, 22], 28, 0.4], [['bearwalk'], 'bear', [25, 45], 22, 0.35], [['swan'], 'honk', [16, 32], 25, 0.3],
   [['heron', 'egret', 'egret3'], 'frank', [20, 40], 28, 0.35], [['curltail', 'curlbird', 'redtail', 'whitecrest', 'flatbird', 'frogbird'], 'chirp', [3, 8], 22, 0.35]]
   .map(([kinds, song, every, far, vol]) => ({kinds, song, every, far, vol, next: R(1, every[1])}));
 const wp = new T.Vector3();

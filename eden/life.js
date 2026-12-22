@@ -128,13 +128,13 @@ function setupHerds() {
   for (const k of ['wingfish', 'threeheadbird']) for (const g of K[k] || []) floaters.push({g, y: g.position.y, ph: Math.random() * 6});
   // wanderers: [kind, roam radius, speed, pause seconds, how it moves]
   for (const [k, roam, speed, rest, style] of [['piglet', 3, 0.55, [1, 4], 'trot'], ['hound', 6, 0.9, [2, 6], 'trot'], ['salamander', 1.6, 0.22, [1, 5], 'crawl'], ['duck', 2.6, 0.35, [0.5, 3], 'swim'], ['swan', 3.5, 0.3, [2, 6], 'swim'],
-    ['bear', 5, 0.45, [4, 9], 'trot'], ['boar', 4, 0.5, [3, 7], 'trot'], ['porcupine', 2.5, 0.25, [2, 6], 'trot'], ['blackcurl', 2.5, 0.5, [1, 4], 'trot'],
+    ['porcupine', 2.5, 0.25, [2, 6], 'trot'], ['blackcurl', 2.5, 0.5, [1, 4], 'trot'],
     ['cat', 2, 0.35, [3, 8], 'trot'], ['crane', 4, 0.5, [2, 5], 'strut'], ['rabbit', 2.5, 1.4, [1.5, 5], 'hop'], ['capybara', 2.2, 0.32, [4, 10], 'trot'], ['frog', 1.2, 0.9, [2, 7], 'hop']])
     for (const g of K[k] || []) {
       if (g.parent !== edenScene) continue;
       const swim = style === 'swim';
       if (swim && onLand(g.position.x, g.position.z, 0.95)) continue;   // a duck on the bank stays put
-      walkers2.push({g, home: [g.position.x, g.position.z], roam, speed, rest, style, swim, y: g.position.y, yaw: g.rotation.y,
+      walkers2.push({k, g, home: [g.position.x, g.position.z], roam, speed, rest, style, swim, y: g.position.y, yaw: g.rotation.y,
         target: null, wait: Math.random() * 3, ph: Math.random() * 9, v: 0, turn: TURN[k] || 0});
     }
   for (const k of ['ibex', 'monkey']) for (const g of K[k] || []) breathers.push({g, s: g.scale.y, yaw: g.rotation.y, ph: Math.random() * 9, k});
@@ -163,7 +163,7 @@ function idleThink(dt) {
     g.position.y = b.y + lift; g.rotation.set(b.pitch, b.yaw + b.look, 0, 'YXZ');
   }
 }
-const walkers2 = [], breathers = [], TURN = {piglet: Math.PI / 2, swan: Math.PI / 2};   // models whose head is not toward +z
+const walkers2 = window.WANDER = [], breathers = [], TURN = {piglet: Math.PI / 2, swan: Math.PI / 2};   // models whose head is not toward +z
 function pickSpot(w) {
   for (let i = 0; i < 12; i++) {
     const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * w.roam, x = w.home[0] + Math.cos(a) * r, z = w.home[1] + Math.sin(a) * r;
@@ -219,7 +219,7 @@ function wanderThink(dt, t) {
     b.ph += dt;
     b.g.scale.y = b.s * (1 + Math.sin(b.ph * 1.8) * 0.015);
     if (b.k === 'ibex') b.g.rotation.z = Math.sin(b.ph * 0.7) * 0.02;
-    if (b.k === 'monkey') { b.g.rotation.y = Math.PI + Math.sin(b.ph * 0.8) * 0.6; b.g.position.y = 2.62 + Math.abs(Math.sin(b.ph * 2.2)) * 0.03; }
+    if (b.k === 'monkey') { b.g.rotation.y = (b.g.userData.face ?? Math.PI) + Math.sin(b.ph * 0.8) * 0.6; b.g.position.y = (b.g.userData.seat || 2.62) + Math.abs(Math.sin(b.ph * 2.2)) * 0.03; }
   }
 }
 /* ---------- deer heads: down to graze, bobbing as they walk, up and watching you when you come near, thrown up as they bolt ---------- */
