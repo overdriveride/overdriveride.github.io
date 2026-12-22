@@ -3,7 +3,7 @@
    leaning trunk, a few thin arms tipped with rosettes), on rocky ground with low shrubs.
    Everything is merged into a few meshes. Loaded after the page's main script and uses its globals. ---------- */
 (() => {
-const SO = window.SOCOTRA = {};
+const SO = window.SOCOTRA = {cliff: []};
 
 /* ---- textures ---- */
 function barkTexture() {
@@ -142,21 +142,37 @@ const MTNS = [[192, 64, 36, 22], [218, -74, 44, 26], [172, 100, 24, 15]];       
 const SPIT = [[128, 18], [134, 24], [141, 31], [148, 36], [154, 38]];               // the sandbar curving out into the bay
 const ISLETS = [[163, -30, 3], [170, -22, 2], [158, 52, 2.5]];
 const SHALLOWS = [[150, -4, 9], ...MTNS.map(([x, z, r]) => [x, z, r * 1.02]), ...SPIT.map(([x, z]) => [x, z, 2.2]), ...ISLETS.map(([x, z, r]) => [x, z, r * 1.6])];
-const sea = new T.ShaderMaterial({transparent: true, fog: true, uniforms: T.UniformsUtils.merge([T.UniformsLib.fog, {t: {value: 0}, sh: {value: SHALLOWS.map(([x, z, r]) => new T.Vector3(x, z, r))}}]),
-  vertexShader: '#include <fog_pars_vertex>\nvarying vec3 wp;void main(){vec4 w=modelMatrix*vec4(position,1.);wp=w.xyz;vec4 mvPosition=viewMatrix*w;gl_Position=projectionMatrix*mvPosition;\n#include <fog_vertex>\n}',
-  fragmentShader: '#include <fog_pars_fragment>\nuniform float t;uniform vec3 sh[' + SHALLOWS.length + '];varying vec3 wp;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}' +
+// the sea: a swell that dies out toward the beach, light bent by every ripple, the sky lying on it at a low angle, the sun broken into
+// sparks, white sand and reefs under the shallows, and surf that rolls in, breaks and slides back
+const sea = new T.ShaderMaterial({transparent: true, fog: true, extensions: {derivatives: true}, uniforms: T.UniformsUtils.merge([T.UniformsLib.fog, {t: {value: 0}, lit: {value: 1}, night: {value: 0}, sun: {value: new T.Vector3(-0.5, 0.75, 0.4)}, sky: {value: new T.Color('#cfe4ee')}, zen: {value: new T.Color('#4f8fc4')}, sunC: {value: new T.Color('#fff3d0')}, sh: {value: SHALLOWS.map(([x, z, r]) => new T.Vector3(x, z, r))}}]),
+  vertexShader: '#include <fog_pars_vertex>\nuniform float t;varying vec3 wp;varying vec2 sl;varying float cr;' +
+    'void w(vec2 dir,float k,float a,float s,vec2 p,inout float y,inout vec2 g){float f=dot(dir,p)*k-t*s;float e=exp(sin(f)-1.);y+=a*(e*2.-.75);g+=dir*(k*a*2.*e*cos(f));}' +
+    'void main(){vec4 q=modelMatrix*vec4(position,1.);float o=smoothstep(130.,165.,q.x);float y=0.;vec2 g=vec2(0.);w(normalize(vec2(-1.,.25)),.22,.34,.95,q.xz,y,g);w(normalize(vec2(-.8,-.6)),.41,.17,1.35,q.xz,y,g);w(normalize(vec2(-.5,.86)),.73,.08,1.9,q.xz,y,g);' +
+    'q.y+=y*o;sl=g*o;cr=y*o;wp=q.xyz;vec4 mvPosition=viewMatrix*q;gl_Position=projectionMatrix*mvPosition;\n#include <fog_vertex>\n}',
+  fragmentShader: '#include <fog_pars_fragment>\nuniform float t,lit,night;uniform vec3 sun,sky,zen,sunC;uniform vec3 sh[' + SHALLOWS.length + '];varying vec3 wp;varying vec2 sl;varying float cr;float h(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*37.);}' +
     'float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}' +
+    'float rp(vec2 p){return n(p*.55+vec2(t*.35,t*.18))*.55+n(p*1.35-vec2(t*.5,-t*.3))*.3+n(p*3.1+vec2(-t*.6,t*.8))*.15;}' +
     'void main(){float d=wp.x-(128.+2.5*sin(wp.z*.06));' +
     'for(int i=0;i<' + SHALLOWS.length + ';i++){d=min(d,max(0.,length(wp.xz-sh[i].xy)-sh[i].z)*1.3);}' +
-    'vec3 sand=vec3(.86,.96,.9),c=mix(sand,vec3(.36,.88,.82),smoothstep(0.,3.,d));' +                       // white sand seen through glassy water
-    'c=mix(c,vec3(.08,.7,.76),smoothstep(3.,12.,d));c=mix(c,vec3(.05,.43,.64),smoothstep(12.,40.,d));c=mix(c,vec3(.03,.24,.47),smoothstep(40.,140.,d));' +
-    'float reef=smoothstep(.58,.7,n(wp.xz*.09+3.))*smoothstep(2.,6.,d)*smoothstep(30.,14.,d);c=mix(c,vec3(.06,.36,.4),reef*.7);' +   // dark reefs in the lagoon
-    'float rip=sin(wp.x*1.7+n(wp.xz*.3)*6.)*.5+.5;c+=vec3(.06)*rip*smoothstep(6.,0.,d);' +                      // rippled sand in the shallows
-    'float ca=pow(abs(sin(n(wp.xz*.7+t*.25)*9.)),6.);c+=vec3(.12,.16,.12)*ca*smoothstep(10.,1.,d);' +           // dancing caustics
-    'float r=n(wp.xz*.3+vec2(t*.3,t*.2))*.6+n(wp.xz*1.1-vec2(t*.5,0.))*.4;c+=(r-.5)*.06;' +
-    'c+=smoothstep(.91,.98,n(wp.xz*2.+t))*.3*smoothstep(5.,25.,d);' +
-    'float foam=smoothstep(1.1,0.,abs(d-.35-sin(t*1.3+wp.z*.3+wp.x*.2)*.4));c=mix(c,vec3(1.),foam*.9);' +
-    'gl_FragColor=vec4(c,mix(.5,.97,smoothstep(0.,7.,d)));\n#include <fog_fragment>\n}'});
+    'vec3 V=cameraPosition-wp;float D=length(V);V/=D;float fd=1./(1.+D*.012);vec2 e=vec2(.12,0.);float r0=rp(wp.xz);vec2 rg=vec2(rp(wp.xz+e.xy)-r0,rp(wp.xz+e.yx)-r0)/.12;' +
+    'vec3 N=normalize(vec3(-sl.x-rg.x*.42*fd,1.,-sl.y-rg.y*.42*fd));' +
+    'vec2 bp=wp.xz-N.xz*min(d,6.)*.5;' +                                                                              // what lies below is seen through the bent surface
+    'vec3 c=mix(vec3(.9,.95,.84),vec3(.42,.9,.82),smoothstep(0.,3.5,d));c=mix(c,vec3(.09,.68,.74),smoothstep(3.,13.,d));c=mix(c,vec3(.03,.38,.58),smoothstep(12.,42.,d));c=mix(c,vec3(.015,.17,.36),smoothstep(38.,130.,d));' +
+    'float reef=smoothstep(.55,.7,n(bp*.09+3.))*smoothstep(2.,6.,d)*smoothstep(34.,14.,d);c=mix(c,vec3(.05,.3,.33)+.1*n(bp*1.4),reef*.75);' +
+    'c+=vec3(.05)*(sin(bp.x*1.7+n(bp*.3)*6.)*.5+.5)*smoothstep(6.,0.,d);' +
+    'float ca=n(bp*.8+t*.22)-n(bp*.8-t*.19+7.);c+=vec3(.2,.24,.16)*pow(max(0.,1.-abs(ca)*3.2),5.)*smoothstep(12.,1.,d);' +          // the net of light on the sand
+    'c+=vec3(.02,.2,.17)*max(0.,cr)*smoothstep(8.,40.,d);' +                                                                      // light coming through the crests
+    'c*=lit;float F=.025+.975*pow(1.-clamp(dot(N,V),0.,1.),5.);F*=.82;vec3 Rf=reflect(-V,N);vec3 S=mix(sky,zen,smoothstep(0.,.65,abs(Rf.y)));c=mix(c,S,F);' +
+    'vec3 H=normalize(sun+V);float sp=clamp(dot(N,H),0.,1.);c+=sunC*(pow(sp,420.)*2.6+pow(sp,60.)*.14)*(1.-night*.75);' +
+    'c+=sunC*step(.985,h(floor(wp.xz*3.)+floor(t*2.5)))*pow(sp,24.)*.7*(1.-night);' +                                           // sparks
+    'float fn=n(wp.xz*1.6+vec2(t*.4,0.))*.6+n(wp.xz*4.2-t*.3)*.4;float edge=smoothstep(1.3,0.,abs(d-.45-sin(t*.9+wp.z*.12)*.55));' +
+    'float roll=fract(d*.085+t*.075+n(wp.xz*.07)*.35);float surf=smoothstep(.0,.05,roll)*smoothstep(.34,.05,roll)*smoothstep(13.,5.,d)*smoothstep(.4,1.6,d);' +
+    'float cap=smoothstep(.34,.6,cr)*smoothstep(.45,.75,fn);float foam=clamp(edge*(.55+fn*.6)+surf*smoothstep(.36,.66,fn)+cap*.55,0.,1.);' +
+    'c=mix(c,vec3(.97,.99,.98)*mix(.25,1.,lit),foam*.92);' +
+    'c+=vec3(.1,.75,.85)*night*(foam*.5+pow(max(0.,fn-.45),2.)*smoothstep(25.,3.,d)*2.);' +                                 // at night the surf glows by itself
+    'gl_FragColor=vec4(clamp(c,0.,4.),max(foam,mix(.45,.985,smoothstep(0.,7.,d))));\n#include <fog_fragment>\n}'});
+const seaLight = () => { const D = window.DAYNIGHT, u = sea.uniforms; if (!D) return; const k = Math.min(1, Math.max(D.night, D.dark)); u.night.value = k; u.lit.value = 1 - 0.86 * k; u.sun.value.copy(sun.position).sub(sun.target.position).normalize(); u.sky.value.copy(edenScene.fog.color); u.zen.value.set('#3f7fb8').lerp(ZN, k); u.sunC.value.copy(sun.color); };
+const ZN = new T.Color('#0a1230');
 function lumpy(geo, amt, seed) {
   const p = geo.attributes.position;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + amt * (Math.sin(x * 1.7 + seed) * Math.cos(z * 1.3 + seed) + 0.5 * Math.sin(y * 2.9 + seed * 2));
@@ -231,7 +247,10 @@ function gullThink(dt) {
 function coast() {
   const lime = new T.MeshStandardMaterial({color: '#bfb193', roughness: 1, flatShading: true});
   const m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler();
-  const water = new T.Mesh(new T.PlaneGeometry(420, 520, 1, 1), sea); water.rotation.x = -Math.PI / 2; water.position.set(330, SEA_Y, 0); edenScene.add(water);
+  const ax = (a, b, near, n) => Array.from({length: n + 1}, (_, i) => { const u = i / n * 2 - 1, k = near(u); return a + (b - a) * k; });   // finer where you can stand and look
+  const nx = window.MOBILE ? 60 : 120, nz = window.MOBILE ? 70 : 150, X = ax(120, 540, u => ((u + 1) / 2) ** 1.8, nx), Zs = ax(-260, 260, u => 0.5 + 0.5 * Math.sign(u) * Math.abs(u) ** 1.7, nz), wg = new T.PlaneGeometry(1, 1, nx, nz), wa = wg.attributes.position;
+  for (let r = 0; r <= nz; r++) for (let c = 0; c <= nx; c++) wa.setXYZ(r * (nx + 1) + c, X[c], 0, Zs[r]);
+  const water = new T.Mesh(wg, sea); water.position.set(0, SEA_Y, 0); water.frustumCulled = false; edenScene.add(water);
   // the beach, and the sandbar curving out from it
   const N = 120, pos = [], idx = [];
   for (let i = 0; i <= N; i++) { const z = -110 + i / N * 220, e0 = edgeAt(z) + 5.5;
@@ -267,13 +286,13 @@ function coast() {
     const top = new T.Mesh(lumpy(new T.IcosahedronGeometry(r * 0.6, 1), 0.2, z), new T.MeshStandardMaterial({color: '#557f36', roughness: 1, flatShading: true})); top.scale.y = 0.35; top.position.set(x, SEA_Y + r * 0.8, z); edenScene.add(top); }
   makeGulls();
   // bottle trees in bloom clinging to the cliff top
-  for (let z = -46; z <= 34; z += 9 + rnd() * 6) { const x = edgeAt(z) - 1.5 - rnd() * 2.5; bottleTree(x, z, 0.75 + rnd() * 0.35, true); }
+  for (let z = -46; z <= 34; z += 9 + rnd() * 6) { const x = edgeAt(z) - 1.5 - rnd() * 2.5; bottleTree(x, z, 0.75 + rnd() * 0.35, true); SO.cliff.push([x, z]); }
 }
 function clear(x, z) { return onLand(x, z, 2) && Math.hypot(x - 100, z + 8) > 6; }   // a clearing in the middle
 let ready = false;
-SO.tick = dt => { SO.walk(dt); sea.uniforms.t.value += dt; if (gulls.length && !HELL.in) gullThink(dt);
+SO.tick = dt => { SO.walk(dt); sea.uniforms.t.value += dt; seaLight(); if (gulls.length && !HELL.in) gullThink(dt);
   if (ready || !window.KIND) return; ready = true;
-  const spots = [];
+  const spots = [], trunks = [];
   for (let i = 0; i < 1500 && spots.length < 44; i++) {    // far out on the plateau beyond the east ridge: too far to walk, a ride away
     const x = 76 + rnd() * 36, z = -52 + rnd() * 88;
     if (!clear(x, z) || spots.some(([a, b]) => Math.hypot(a - x, b - z) < 6.5)) continue;
@@ -282,11 +301,11 @@ SO.tick = dt => { SO.walk(dt); sea.uniforms.t.value += dt; if (gulls.length && !
   coast();
   let n = 0;
   const size = () => { const r = rnd(); return r < 0.2 ? 0.5 + rnd() * 0.2 : r > 0.85 ? 1.4 + rnd() * 0.4 : 0.8 + rnd() * 0.4; };   // young ones, grown ones, a few old giants
-  for (const [x, z] of spots) { if (n % 4 === 3) bottleTree(x, z, size() * 1.05); else dragonTree(x, z, size()); n++; }
+  for (const [x, z] of spots) { const s = size(), b = n % 4 === 3; if (b) bottleTree(x, z, s * 1.05); else dragonTree(x, z, s); trunks.push([x, z, (b ? 0.76 : 0.62) * s]); n++; }
   for (let i = 0, k = 0; i < 900 && k < 22; i++) {          // saplings in the gaps between the big trees
     const x = 76 + rnd() * 36, z = -52 + rnd() * 88;
     if (!clear(x, z) || spots.some(([a, b]) => Math.hypot(a - x, b - z) < 4)) continue;
-    spots.push([x, z]); k++;
+    spots.push([x, z]); trunks.push([x, z, 0.45]); k++;
     if (rnd() < 0.3) bottleTree(x, z, 0.4 + rnd() * 0.2); else dragonTree(x, z, 0.32 + rnd() * 0.2);
   }
   const mesh = new T.Mesh(trees.build(), new T.MeshStandardMaterial({vertexColors: true, map: barkTexture(), roughness: 0.9, side: T.DoubleSide}));
@@ -310,7 +329,7 @@ SO.tick = dt => { SO.walk(dt); sea.uniforms.t.value += dt; if (gulls.length && !
   }
   const mark = new T.Object3D(); mark.position.set(100, height(100, -8), -8); edenScene.add(mark);
   named.push({g: mark, name: "The dragon's blood forest of Socotra", r: 7});
-  SO.count = n; SO.rosettes = rosettes.length;
+  SO.trunks = trunks.concat(SO.cliff.map(([x, z]) => [x, z, 0.8])); SO.SEA_Y = SEA_Y; SO.edgeAt = edgeAt; SO.count = n; SO.rosettes = rosettes.length;
 };
 let told = 0;
 SO.walk = dt => {                                    // on foot the garden ends at the ridge

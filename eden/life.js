@@ -116,14 +116,6 @@ function setupHerds() {
     ele.g.add(mk.g); mk.g.position.set(0, 2.62, 0.25); mk.g.rotation.set(0, Math.PI, 0);
     named.splice(named.indexOf(mk), 1);
   }
-  for (const n of named) if (n.name === 'A unicorn drinking' || n.name === 'A horse drinking') {
-    let src = null; n.g.traverse(o => { if (o.isSkinnedMesh && !src) src = o; });
-    const bone = s => { let b = null; n.g.traverse(x => { if (x.isBone && x.name.endsWith(s)) b = x; }); return b; };
-    const neck = [bone('Head_0'), bone('Head_1'), bone('Head_2')];
-    const u = n.g.userData; if (u && u.idle) { u.idle.timeScale = 0; u.mix.setTime(0.1); }   // stand still on all four feet
-    if (!neck.some(b => !b)) drinkers.push({g: n.g, neck, rest: neck.map(b => b.quaternion.clone()), ph: Math.random() * 9, act: u && u.idle,
-      home: n.g.position.clone(), yaw0: n.g.rotation.y, yaw: n.g.rotation.y, state: 'drink', t: Math.random() * 4, len: 5 + Math.random() * 5, lift: 2.3, look: 0, step: 0});
-  }
   const K = window.KIND || {};
   for (const k of ['wingfish', 'threeheadbird']) for (const g of K[k] || []) floaters.push({g, y: g.position.y, ph: Math.random() * 6});
   // wanderers: [kind, roam radius, speed, pause seconds, how it moves]

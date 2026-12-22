@@ -57,7 +57,7 @@ const needleTex = (() => { const c = document.createElement('canvas'); c.width =
   for (let i = 0; i < 260; i++) { const v = 40 + rnd() * 80; x.strokeStyle = `rgb(${v * 0.55 | 0},${v | 0},${v * 0.45 | 0})`; x.beginPath(); const a = rnd() * 64, b = rnd() * 64; x.moveTo(a, b); x.lineTo(a + R(-4, 4), b - R(4, 9)); x.stroke(); }
   return new T.CanvasTexture(c); })();
 
-const TREES = [], PATCHES = [];
+const TREES = AR.TREES = [], PATCHES = [];
 let coneMesh = null, seedMesh = null, CONES = [];
 function plant() {
   const vars = [variant(13), variant(15.5), variant(11), variant(17)];

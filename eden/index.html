@@ -589,14 +589,14 @@ const CAST = [
   {k: 'unicorn', name: 'The unicorn', h: 1.9, at: [-19, -12], r: 30, uni: {home: [-19, -12], roam: 9}},
   {k: 'elephantwalk', name: 'The elephant', h: 3.4, at: [-13, -46], r: 60}, {k: 'elephantwalk', name: 'The elephant calf', h: 1.7, at: [-10, -44], r: 60},
   // a little herd of deer bounding across the slopes below the blue mountains
-  {k: 'deer_run', name: 'The deer', h: 1.3, at: [47.5, -72.0], herd: {c: [42, -72], r: 11}},
-  {k: 'deer_run', h: 1.2, at: [42.0, -65.8], herd: {c: [42, -72], r: 12.5}},
-  {k: 'deer_run', h: 1.35, at: [37.0, -72.0], herd: {c: [42, -72], r: 10}},
-  {k: 'deer_run', h: 1.15, at: [43.8, -77.6], herd: {c: [42, -72], r: 11.8}},
-  {k: 'deer_run', h: 1.25, at: [-47.5, -66.0], herd: {c: [-52, -66], r: 9}},
-  {k: 'deer_run', h: 1.2, at: [-55.0, -61.9], herd: {c: [-52, -66], r: 10.2}},
+  {k: 'playdeer', name: 'The deer', h: 1.3, at: [47.5, -72.0], r: 0, tint: '#ffffff'},
+  {k: 'playdeer', h: 1.2, at: [42.0, -65.8], r: 57, tint: '#e8c8a8'},
+  {k: 'playdeer', h: 1.35, at: [37.0, -72.0], r: 114, tint: '#fff0e0'},
+  {k: 'playdeer', h: 1.15, at: [43.8, -77.6], r: 171, tint: '#d8b090'},
+  {k: 'playdeer', h: 1.25, at: [-47.5, -66.0], r: 228, tint: '#f4dcc4'},
+  {k: 'playdeer', h: 1.2, at: [-55.0, -61.9], r: 285, tint: '#ffffff'},
   {k: 'whitedeer', name: 'The white deer', h: 1.5, at: [-19, -22.5], r: 100},
-  {k: 'deer',   name: 'The deer', h: 1.4, at: [-15, -21], r: 140},
+  {k: 'playdeer',  name: 'The deer', h: 1.4, at: [-15, -21], r: 140},
   {k: 'egret',  name: 'The egret', h: 0.8, at: [-27, -23], r: 70},
   {k: 'egret3', name: 'The egret', h: 1.0, at: [-29.5, -24.5], r: 40},
   {k: 'swan',   name: 'The swan', h: 0.9, at: [7, -20], r: -60, y: WATER_Y - 0.1},
@@ -651,9 +651,9 @@ const CAST = [
   {k: 'unicorn', name: 'A unicorn drinking', h: 1.8, at: [-16.2, -32.8], r: -70},
   {k: 'unicorn', name: 'A unicorn drinking', h: 1.7, at: [-16.5, -26.5], r: -115},
   // the horses drinking beside them, as in the painting: a dark bay, a tan and a white
-  {k: 'horse', name: 'A horse drinking', h: 1.75, at: [-16.6, -36.2], r: -50, tint: '#7a5236'},
-  {k: 'horse', name: 'A horse drinking', h: 1.65, at: [-15.2, -29.8], r: -91, tint: '#d8a56a'},
-  {k: 'horse', name: 'A horse drinking', h: 1.7, at: [-18.8, -23.0], r: -143},
+  {k: 'horse', name: 'A horse drinking', h: 1.75, at: [-16.6, -36.2], r: 40, tint: '#7a5236'},
+  {k: 'horse', name: 'A horse drinking', h: 1.65, at: [-15.2, -29.8], r: -1, tint: '#d8a56a'},
+  {k: 'horse', name: 'A horse drinking', h: 1.7, at: [-18.8, -23.0], r: -53},
   // capybaras: a family at the pool in the araucaria highland, and two at the drinking pool
   {k: 'capybara', name: 'The capybaras', h: 0.62, at: [-73.2, -11.5], r: -100}, {k: 'capybara', h: 0.58, at: [-74.6, -17.2], r: -60},
   {k: 'capybara', h: 0.36, at: [-73.6, -15.6], r: -80}, {k: 'capybara', h: 0.6, at: [-86.6, -9.4], r: 140}, {k: 'capybara', h: 0.34, at: [-87.4, -8.2], r: 120},
@@ -667,6 +667,15 @@ const CAST = [
   {k: 'duck', h: 0.4, at: [4.5, -35], r: 80, y: WATER_Y - 0.08, swim: 1},
   {k: 'duck', h: 0.36, at: [-7, -36], r: 160, y: WATER_Y - 0.08, swim: 1},
   {k: 'rabbit', h: 0.33, at: [4.3, 8.9], r: -60},
+  // the forests: the araucaria highland, and the plateau of Socotra with its beach
+  {k: 'playdeer', name: 'A deer of the araucarias', h: 1.35, at: [-68, 4], r: 60, tint: '#e6cdb0'}, {k: 'playdeer', h: 1.0, at: [-69.5, 6], r: 100, tint: '#f6e6d2'}, {k: 'playdeer', h: 1.3, at: [-91, 7], r: 200, tint: '#dcbc98'},
+  {k: 'bluebird', name: 'The blue jay of the pines', h: 0.5, at: [-66, -7], r: 40}, {k: 'bluebird', h: 0.46, at: [-71, 9.5], r: 160}, {k: 'bluebird', h: 0.48, at: [-88, 1], r: 250}, {k: 'bluebird', h: 0.45, at: [-76, -26], r: 20},
+  {k: 'rabbit', h: 0.34, at: [-65, 9], r: 80}, {k: 'rabbit', h: 0.3, at: [-79, 6], r: 200}, {k: 'rabbit', h: 0.33, at: [-93, -20], r: 310},
+  {k: 'horse', name: 'The wild horses', h: 1.7, at: [84, -14], r: 90, tint: '#5e3d29'}, {k: 'horse', h: 1.65, at: [88, -18], r: 60, tint: '#c89560'}, {k: 'horse', h: 1.2, at: [86, -10], r: 120, tint: '#a87850'},
+  {k: 'lizardwalk', name: 'The old lizard of Socotra', h: 1.0, at: [96, 4], r: 30}, {k: 'lizardwalk', h: 0.75, at: [92, 18], r: 200},
+  {k: 'ibex', name: 'The goats of Socotra', h: 1.0, at: [104, -20], r: 70}, {k: 'ibex', h: 0.8, at: [106.5, -18], r: 150}, {k: 'ibex', h: 0.95, at: [98, 24], r: 260},
+  {k: 'playdeer', name: 'A deer among the dragon trees', h: 1.3, at: [80, 14], r: 20, tint: '#f2dcc0'}, {k: 'playdeer', h: 1.2, at: [82, 17], r: 90, tint: '#e2c09a'},
+  {k: 'rabbit', h: 0.32, at: [90, -30], r: 10}, {k: 'rabbit', h: 0.3, at: [102, 8], r: 140},
   {k: 'rabbit', h: 0.34, at: [15.2, -33.6], r: 200},   // below the giraffe, as in the painting
   {k: 'rabbit', h: 0.3, at: [5.2, 6.4], r: 150},
   {k: 'frog', h: 0.22, at: [6.9, 13.1], r: 70},
@@ -2926,7 +2935,7 @@ renderer.setAnimationLoop(() => {
   if (window.GAME && GAME.tick) GAME.tick(dt, clock.elapsedTime);   // the sin of gluttony: fruit, thorns, the hunt (game.js)
   if (window.LIFE && LIFE.tick) LIFE.tick(dt, clock.elapsedTime);   // the serpent, the reading bird (life.js)
   if (window.WATER && WATER.tick) WATER.tick(dt, clock.elapsedTime);   // swimming, the drowned grotto, the owl (water.js)
-  if (window.FOUNTAINS && FOUNTAINS.tick) FOUNTAINS.tick(dt, clock.elapsedTime); if (window.SOUNDSCAPE) SOUNDSCAPE.tick(dt, clock.elapsedTime); if (window.LAKES) LAKES.tick(dt, clock.elapsedTime); if (window.MUSHROOMS) MUSHROOMS.tick(); if (window.FRENCHGARDEN) FRENCHGARDEN.tick(dt); if (window.DAYNIGHT) DAYNIGHT.tick(dt, clock.elapsedTime); if (window.MOUNTAINS) MOUNTAINS.tick(dt, clock.elapsedTime); if (window.NIGHTGLOW) NIGHTGLOW.tick(dt, clock.elapsedTime); if (window.FALL) FALL.tick(dt, clock.elapsedTime); if (window.FEVER) FEVER.tick(dt, clock.elapsedTime); if (window.DUSK) DUSK.tick(dt, clock.elapsedTime); if (window.PERF) PERF.tick(dt); if (window.TEXLOD) TEXLOD.tick(dt); if (window.GAIT) GAIT.tick(dt); if (window.HAND) HAND.tick(dt, clock.elapsedTime); if (window.BEASTS) BEASTS.tick(dt); if (window.OMEN) OMEN.tick(dt, clock.elapsedTime); if (window.STRANGE) STRANGE.tick(dt, clock.elapsedTime); if (window.ARAUCARIA) ARAUCARIA.tick(dt, clock.elapsedTime); if (window.SANCTUARY) SANCTUARY.tick(dt, clock.elapsedTime); if (window.HEAVEN) HEAVEN.tick(dt, clock.elapsedTime);   // jets, pink fountains, the waterfall (fountains.js)
+  if (window.FOUNTAINS && FOUNTAINS.tick) FOUNTAINS.tick(dt, clock.elapsedTime); if (window.SOUNDSCAPE) SOUNDSCAPE.tick(dt, clock.elapsedTime); if (window.LAKES) LAKES.tick(dt, clock.elapsedTime); if (window.MUSHROOMS) MUSHROOMS.tick(); if (window.FRENCHGARDEN) FRENCHGARDEN.tick(dt); if (window.DAYNIGHT) DAYNIGHT.tick(dt, clock.elapsedTime); if (window.MOUNTAINS) MOUNTAINS.tick(dt, clock.elapsedTime); if (window.NIGHTGLOW) NIGHTGLOW.tick(dt, clock.elapsedTime); if (window.FALL) FALL.tick(dt, clock.elapsedTime); if (window.FEVER) FEVER.tick(dt, clock.elapsedTime); if (window.DUSK) DUSK.tick(dt, clock.elapsedTime); if (window.PERF) PERF.tick(dt); if (window.TEXLOD) TEXLOD.tick(dt); if (window.GAIT) GAIT.tick(dt); if (window.HAND) HAND.tick(dt, clock.elapsedTime); if (window.BEASTS) BEASTS.tick(dt); if (window.OMEN) OMEN.tick(dt, clock.elapsedTime); if (window.STRANGE) STRANGE.tick(dt, clock.elapsedTime); if (window.BAY) BAY.tick(dt, clock.elapsedTime); if (window.ARAUCARIA) ARAUCARIA.tick(dt, clock.elapsedTime); if (window.SANCTUARY) SANCTUARY.tick(dt, clock.elapsedTime); if (window.HEAVEN) HEAVEN.tick(dt, clock.elapsedTime);   // jets, pink fountains, the waterfall (fountains.js)
   if (window.EARTHGATE && EARTHGATE.tick) EARTHGATE.tick(dt, clock.elapsedTime);   // the path and gate to Earth (earthgate.js)
   if (window.SOCOTRA && SOCOTRA.tick) SOCOTRA.tick(dt);   // the far Socotra forest (socotra.js)
   if (window.WADI_SCENE && WADI_SCENE.tick) WADI_SCENE.tick(dt);   // the wadi in the back hills (wadi.js)
@@ -2970,6 +2979,7 @@ renderer.setAnimationLoop(() => {
 <script src="beasts.js"></script>
 <script src="omen.js"></script>
 <script src="strange.js"></script>
+<script src="bay.js"></script>
 <script src="araucaria.js"></script>
 <script src="sanctuary.js"></script>
 <script src="heaven.js"></script>
