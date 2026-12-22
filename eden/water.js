@@ -16,7 +16,7 @@ function seatOwl() {
   const hole = new T.Mesh(new T.CircleGeometry(0.95, 32), new T.MeshBasicMaterial({color: '#140c0a'}));
   hole.position.set(0, fy, fz + 0.06); edenScene.add(hole);
   const rim = new T.Mesh(new T.TorusGeometry(0.98, 0.14, 10, 36), new T.MeshStandardMaterial({color: '#e8a8a4', roughness: 0.6}));
-  rim.position.set(0, fy, fz + 0.08); edenScene.add(rim);
+  rim.position.set(0, fy, fz + 0.08); W.owlRim = rim; W.owlAt = [0, fy, fz]; edenScene.add(rim);
   if (owl) { owl.g.position.set(0, fy - 0.78, fz + 0.2); owl.g.scale.setScalar(2.3); owl.g.rotation.y = 0; }
   const lamp = new T.PointLight('#ffe9c8', 0.9, 3.5); lamp.position.set(0, fy, fz + 1.4); edenScene.add(lamp);   // so you can see it peering out
 }

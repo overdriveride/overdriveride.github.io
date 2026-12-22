@@ -49,7 +49,7 @@ function drawHud() {
   hud.querySelector('.pw').textContent = `Strength ${G.sin} · speed ${Math.round(G.speedK * 100)}%`;
   hud.classList.toggle('hell', G.hunt);
 }
-G.setSin = n => setSin(n);                                // the feast (heaven.js) feeds this too
+G.setSin = n => setSin(n); G.FRUIT_M = () => M; G.startHunt = () => startHunt();   // fall.js: the expulsion                                // the feast (heaven.js) feeds this too
 function setSin(n) {
   G.sin = Math.max(0, Math.min(G.max, n)); G.peak = Math.max(G.peak, G.sin);
   G.speedK = 1 - 0.065 * G.sin;                           // each fruit: stronger, and slower

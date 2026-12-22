@@ -561,6 +561,11 @@ const CAST = [
   {k: 'dragontree', name: 'The dragon tree', h: 13, at: [-14, 5], r: 20},
   {k: 'fountain', name: 'The Fountain of Life', h: 20, at: [0, -24], r: 0, y: WATER_Y - 0.6},
   {k: 'owl',    name: 'The owl',  h: 0.6, at: [0.2, -21.4], r: 0, y: 2.2},
+  // seven hidden owls (fall.js): their eyes shine only in the dark
+  {k: 'owl', name: 'A hidden owl', h: 0.34, at: [24.6, -15.8], r: 200}, {k: 'owl', name: 'A hidden owl', h: 0.32, at: [-20.4, -41.2], r: 30},
+  {k: 'owl', name: 'A hidden owl', h: 0.33, at: [-9.2, -6.4], r: 120}, {k: 'owl', name: 'A hidden owl', h: 0.36, at: [-91.5, -22.5], r: 60},
+  {k: 'owl', name: 'A hidden owl', h: 0.34, at: [-74.6, -58.6], r: 140}, {k: 'owl', name: 'A hidden owl', h: 0.32, at: [38.4, 33.2], r: 220},
+  {k: 'owl', name: 'A hidden owl', h: 0.3, at: [-42.9, 34.9], r: 150, y: 0.75},
   {k: 'serprock', name: 'The rock with the palm', h: 12, at: [21, -13], r: -40},
   {k: 'serp',   name: 'The serpent', h: 1.4, at: [17.5, -9.5], r: -30},
   {k: 'rockcastle', name: 'The rock of birds', h: 30, at: [-32, -78], r: 15, sink: 1.5},
@@ -2905,7 +2910,7 @@ renderer.setAnimationLoop(() => {
   if (window.GAME && GAME.tick) GAME.tick(dt, clock.elapsedTime);   // the sin of gluttony: fruit, thorns, the hunt (game.js)
   if (window.LIFE && LIFE.tick) LIFE.tick(dt, clock.elapsedTime);   // the serpent, the reading bird (life.js)
   if (window.WATER && WATER.tick) WATER.tick(dt, clock.elapsedTime);   // swimming, the drowned grotto, the owl (water.js)
-  if (window.FOUNTAINS && FOUNTAINS.tick) FOUNTAINS.tick(dt, clock.elapsedTime); if (window.SOUNDSCAPE) SOUNDSCAPE.tick(dt, clock.elapsedTime); if (window.LAKES) LAKES.tick(dt, clock.elapsedTime); if (window.MUSHROOMS) MUSHROOMS.tick(); if (window.FRENCHGARDEN) FRENCHGARDEN.tick(dt); if (window.MOUNTAINS) MOUNTAINS.tick(dt, clock.elapsedTime); if (window.ARAUCARIA) ARAUCARIA.tick(dt, clock.elapsedTime); if (window.SANCTUARY) SANCTUARY.tick(dt, clock.elapsedTime); if (window.HEAVEN) HEAVEN.tick(dt, clock.elapsedTime);   // jets, pink fountains, the waterfall (fountains.js)
+  if (window.FOUNTAINS && FOUNTAINS.tick) FOUNTAINS.tick(dt, clock.elapsedTime); if (window.SOUNDSCAPE) SOUNDSCAPE.tick(dt, clock.elapsedTime); if (window.LAKES) LAKES.tick(dt, clock.elapsedTime); if (window.MUSHROOMS) MUSHROOMS.tick(); if (window.FRENCHGARDEN) FRENCHGARDEN.tick(dt); if (window.DAYNIGHT) DAYNIGHT.tick(dt, clock.elapsedTime); if (window.MOUNTAINS) MOUNTAINS.tick(dt, clock.elapsedTime); if (window.NIGHTGLOW) NIGHTGLOW.tick(dt, clock.elapsedTime); if (window.FALL) FALL.tick(dt, clock.elapsedTime); if (window.ARAUCARIA) ARAUCARIA.tick(dt, clock.elapsedTime); if (window.SANCTUARY) SANCTUARY.tick(dt, clock.elapsedTime); if (window.HEAVEN) HEAVEN.tick(dt, clock.elapsedTime);   // jets, pink fountains, the waterfall (fountains.js)
   if (window.EARTHGATE && EARTHGATE.tick) EARTHGATE.tick(dt, clock.elapsedTime);   // the path and gate to Earth (earthgate.js)
   if (window.SOCOTRA && SOCOTRA.tick) SOCOTRA.tick(dt);   // the far Socotra forest (socotra.js)
   if (window.WADI_SCENE && WADI_SCENE.tick) WADI_SCENE.tick(dt);   // the wadi in the back hills (wadi.js)
@@ -2936,7 +2941,10 @@ renderer.setAnimationLoop(() => {
 <script src="lakes.js"></script>
 <script src="mushrooms.js"></script>
 <script src="frenchgarden.js"></script>
+<script src="daynight.js"></script>
 <script src="mountains.js"></script>
+<script src="nightglow.js"></script>
+<script src="fall.js"></script>
 <script src="araucaria.js"></script>
 <script src="sanctuary.js"></script>
 <script src="heaven.js"></script>

@@ -36,6 +36,7 @@ function place(geo, list, tint) {
   list.forEach(([x, z, s, col], i) => { d.position.set(x, height(x, z) - 0.01, z); d.rotation.set(R(-0.12, 0.12), rnd() * 6.283, R(-0.12, 0.12)); d.scale.setScalar(s); d.updateMatrix(); im.setMatrixAt(i, d.matrix);
     im.setColorAt(i, c.set(col || '#ffffff').offsetHSL(0, 0, R(-0.06, 0.04))); });
   im.castShadow = true; im.receiveShadow = true; edenScene.add(im);
+  (MU.glow ||= []).push({m: im.material, c: tint, at: list.map(([x, z]) => [x, z])});   // nightglow.js lights them after dark
 }
 const free = (x, z) => onLand(x, z, 1.35) && !inGarden(x, z, 1.5) && clearOf(x, z) && Math.abs(x) < 58 && z > -62 && z < 36 && !(window.FOUNTAINS && FOUNTAINS.inRiver && FOUNTAINS.inRiver(x, z, 0.8)) && Math.hypot(x, z - 15) > 3 && Math.hypot(x, z - 7) > 6;   // not on the start, nor among Adam, Eve and God
 function setup() {
@@ -57,7 +58,7 @@ function setup() {
     for (let i = 0; i < n; i++) { const a = i / n * 6.283 + R(-0.08, 0.08), x = cx + Math.cos(a) * (r + R(-0.15, 0.15)), z = cz + Math.sin(a) * (r + R(-0.15, 0.15)); if (free(x, z)) lit.push([x, z, R(1.3, 2.4), col]); }
     rings.push([cx, cz]);
   }
-  place(flyAgaric(), fly); place(porcini(), por); place(parasol(), par); place(little(), lit);
+  place(flyAgaric(), fly, '#ff5a3a'); place(porcini(), por, '#ffb060'); place(parasol(), par, '#9fffe0'); place(little(), lit, '#a6f2ff');
   for (const [x, z] of rings.slice(0, 2)) { const g = new T.Object3D(); g.position.set(x, height(x, z), z); edenScene.add(g); named.push({g, name: 'A fairy ring of mushrooms', r: 2.4}); }
   if (fly.length) { const [x, z] = fly[0], g = new T.Object3D(); g.position.set(x, height(x, z), z); edenScene.add(g); named.push({g, name: 'Fly agarics', r: 1.2}); }
   MU.count = fly.length + por.length + par.length + lit.length;

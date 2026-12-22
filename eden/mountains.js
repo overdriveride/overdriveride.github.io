@@ -158,10 +158,11 @@ function darkness() {
   return {k: Math.max(smooth(HR + 9, HR - 1, dh), along * 0.75), dh};
 }
 function applyDark(k, t) {
-  if (!base) { base = {hemi: hemi.intensity, sun: sun.intensity, near: scene.fog.near, far: scene.fog.far}; fogBase.copy(scene.fog.color); }
+  const fog = edenScene.fog;                            // daynight.js has just set these for the hour; darken on top of them
+  base = {hemi: hemi.intensity, sun: sun.intensity, near: fog.near, far: fog.far}; fogBase.copy(fog.color);
   MT.dark = k;
-  hemi.intensity = base.hemi * (1 - 0.9 * k); sun.intensity = base.sun * (1 - 0.96 * k);
-  scene.fog.color.copy(fogBase).lerp(fogDark, k); scene.fog.near = base.near * (1 - 0.85 * k); scene.fog.far = base.far * (1 - 0.6 * k);
+  if (k > 0) { hemi.intensity = base.hemi * (1 - 0.9 * k); sun.intensity = base.sun * (1 - 0.96 * k); }
+  if (k > 0) { fog.color.copy(fogBase).lerp(fogDark, k); fog.near = base.near * (1 - 0.85 * k); fog.far = base.far * (1 - 0.6 * k); }
   const pulse = 0.25 + k * 0.9;
   cMats.forEach((m, i) => { m.emissiveIntensity = pulse * (0.8 + 0.25 * Math.sin(t * 0.9 + i * 1.7)); });
   lights.forEach((l, i) => { l.intensity = k * (0.8 + 0.2 * Math.sin(t * 1.3 + i)); });
@@ -183,7 +184,7 @@ function setup() {
 MT.found = () => found.size;
 MT.tick = (dt, t) => {
   if (!ready) { if (!window.KIND) return; ready = true; setup(); }
-  if (HELL.in) { if (base) applyDark(0, t); return; }
+  if (HELL.in || (window.SANCTUARY && SANCTUARY.in)) return;
   const {k, dh} = darkness();
   applyDark(k, t);
   if (k > 0.55 && wasDark <= 0.55) say('The dark hollow', 'Behind the peaks the sun never reaches. The crystals give their own light here.', 4500);
