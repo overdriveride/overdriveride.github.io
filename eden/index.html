@@ -137,6 +137,7 @@ function height(x, z) {
     const flat = smooth(p.r * 1.8, p.r * 1.1, d);
     h = h * (1 - flat) + 0.05 * flat;                                        // flatten the banks
     h -= smooth(p.r * 1.05, p.r * 0.55, d) * 1.6;                            // carve the basin
+    h -= smooth(p.r * 0.8, p.r * 0.3, d) * (p.r > 10 ? 3.4 : p.r > 7 ? 2.6 : 2.2) * (p === PONDS[0] ? smooth(3.5, 6.5, d) : 1);   // and a deep middle (the Fountain of Life keeps its shallow footing)
   }
   return h;
 }
@@ -182,7 +183,7 @@ const clearOf = (x, z) => !CLEAR.some(([cx, cz, cr]) => Math.hypot(x - cx, z - c
   const pos = g.attributes.position, col = [], c = new T.Color();
   // the meadow of the painting: warm yellow-green, deeper green patches, a darker foreground
   const light = new T.Color('#a2ad48'), mid = new T.Color('#82993b'), deep = new T.Color('#557229');
-  const mud = new T.Color('#6e6038'), sand = new T.Color('#b9a86a');
+  const mud = new T.Color('#6e6038'), sand = new T.Color('#b9a86a'), lakebed = new T.Color('#223c3a');
   for (let i = 0; i < pos.count; i++) {
     const x = xs[i % xs.length], z = zs[Math.floor(i / xs.length)], y = height(x, z);
     pos.setXYZ(i, x, y, z);
@@ -195,6 +196,7 @@ const clearOf = (x, z) => !CLEAR.some(([cx, cz, cr]) => Math.hypot(x - cx, z - c
     for (const p of PONDS) shore = Math.min(shore, (Math.hypot(x - p.x, z - p.z) - p.r * 1.02) / (p.r * 0.25));
     if (shore < 1) c.lerp(sand, (1 - Math.max(0, shore)) * 0.55);   // a sandy rim
     if (y < WATER_Y + 0.15) c.lerp(mud, Math.min(1, (WATER_Y + 0.15 - y) * 2));
+    if (y < WATER_Y - 1.2) c.lerp(lakebed, Math.min(1, (WATER_Y - 1.2 - y) * 0.45));   // darker as the lake deepens
     col.push(c.r, c.g, c.b);
   }
   g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
@@ -211,7 +213,7 @@ for (const p of PONDS) {
     color: dark ? '#1d2a2b' : '#4f86a6', roughness: 0.08, metalness: 0.15, transparent: true, opacity: dark ? 0.94 : 0.88}));
   w.rotation.x = -Math.PI / 2;
   w.position.set(p.x, WATER_Y, p.z);
-  w.receiveShadow = true;
+  w.receiveShadow = true; p.mesh = w;                    // lakes.js gives it a deeper look
   scene.add(w);
 }
 
@@ -2856,7 +2858,7 @@ renderer.setAnimationLoop(() => {
   if (window.GAME && GAME.tick) GAME.tick(dt, clock.elapsedTime);   // the sin of gluttony: fruit, thorns, the hunt (game.js)
   if (window.LIFE && LIFE.tick) LIFE.tick(dt, clock.elapsedTime);   // the serpent, the reading bird (life.js)
   if (window.WATER && WATER.tick) WATER.tick(dt, clock.elapsedTime);   // swimming, the drowned grotto, the owl (water.js)
-  if (window.FOUNTAINS && FOUNTAINS.tick) FOUNTAINS.tick(dt, clock.elapsedTime); if (window.SOUNDSCAPE) SOUNDSCAPE.tick(dt, clock.elapsedTime);   // jets, pink fountains, the waterfall (fountains.js)
+  if (window.FOUNTAINS && FOUNTAINS.tick) FOUNTAINS.tick(dt, clock.elapsedTime); if (window.SOUNDSCAPE) SOUNDSCAPE.tick(dt, clock.elapsedTime); if (window.LAKES) LAKES.tick(dt, clock.elapsedTime); if (window.MUSHROOMS) MUSHROOMS.tick();   // jets, pink fountains, the waterfall (fountains.js)
   if (window.EARTHGATE && EARTHGATE.tick) EARTHGATE.tick(dt, clock.elapsedTime);   // the path and gate to Earth (earthgate.js)
   if (window.SOCOTRA && SOCOTRA.tick) SOCOTRA.tick(dt);   // the far Socotra forest (socotra.js)
   if (window.WADI_SCENE && WADI_SCENE.tick) WADI_SCENE.tick(dt);   // the wadi in the back hills (wadi.js)
@@ -2884,6 +2886,8 @@ renderer.setAnimationLoop(() => {
 <script src="earthgate.js"></script>
 <script src="socotra.js"></script>
 <script src="wadi.js"></script>
+<script src="lakes.js"></script>
+<script src="mushrooms.js"></script>
 <script src="soundscape.js"></script>
 <script src="mobile.js"></script>
 </body>

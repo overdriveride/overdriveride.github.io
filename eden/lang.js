@@ -143,6 +143,7 @@ const PT = {
   "The drowned grotto": "A gruta submersa",
   "You swim through the shell and come up in a hidden grotto under the lake. Light falls from somewhere far above.": "Você atravessa a concha nadando e sobe numa gruta escondida sob o lago. A luz cai de algum lugar lá no alto.",
   "A glowing shell on the lake bed": "Uma concha brilhante no fundo do lago",
+  "Water lilies and lotus": "Ninfeias e lótus", "A turtle": "Uma tartaruga", "A fairy ring of mushrooms": "Um círculo de cogumelos das fadas", "Fly agarics": "Amanitas",
   // the orb, Socotra
   "The orb of the world below": "A esfera do mundo de baixo", "Earth": "Terra",
   "a glimpse of the garden of earthly delights": "um vislumbre do jardim das delícias terrenas",
