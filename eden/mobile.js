@@ -92,7 +92,7 @@ document.body.appendChild(tips); setTimeout(() => tips.remove(), 9000); tips.add
    A tap goes fullscreen and holds the screen sideways where the browser allows; where it cannot (iPhones), the game turns its own
    picture a quarter turn and reads the fingers to match. Either sideways direction plays. ---- */
 const turn = document.createElement('div'); turn.id = 'turn'; turn.hidden = true;
-turn.innerHTML = '<i></i><div>Turn your phone sideways</div><small>or tap here, and the game turns itself</small>';
+turn.innerHTML = '<i></i><div>Please turn your phone sideways</div><small>Eden is played with the phone held sideways, either way round. If it stays upright, check that the phone\'s rotation lock is off.</small>';
 document.body.appendChild(turn);
 const css2 = document.createElement('style');
 css2.textContent = `html.sideways body{position:fixed;left:0;top:0;width:var(--long);height:var(--short);transform-origin:0 0;transform:translateX(var(--short)) rotate(90deg)}
@@ -119,7 +119,7 @@ function look() {                                          // upright? turn the 
   turn.hidden = !up;
   resize();
 }
-turn.addEventListener('click', () => { wide(); setTimeout(() => { if (innerHeight > innerWidth) { itself = true; look(); } }, document.documentElement.requestFullscreen ? 700 : 0); });
+turn.addEventListener('click', wide);                     // a tap only takes the whole screen; the player turns the phone
 if (Q.has('turned')) itself = true;                       // test: as if tapped on a phone that cannot turn its screen
 addEventListener('resize', look); addEventListener('orientationchange', look); look();
 addEventListener('pointerdown', function first(e) {       // in landscape, the first tap also takes the whole screen
