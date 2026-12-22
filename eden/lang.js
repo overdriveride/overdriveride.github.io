@@ -38,7 +38,43 @@ const PT = {
   "The reading bird": "O pássaro leitor", "The blue bird": "O pássaro azul", "The monkey on the elephant": "O macaco no elefante",
   "The piglets": "Os leitões", "The long-eared hound": "O cão de orelhas compridas", "The walking lizard": "O lagarto que anda",
   "The grey beast at the pool": "A fera cinzenta do lago", "The winged fish": "O peixe alado", "The three-headed bird": "O pássaro de três cabeças",
-  "The salamander": "A salamandra", "The resting ibex": "O íbex descansando", "A unicorn drinking": "Um unicórnio bebendo",
+  "The salamander": "A salamandra", "The resting ibex": "O íbex descansando", "A unicorn drinking": "Um unicórnio bebendo", "A horse drinking": "Um cavalo bebendo", "The capybaras": "As capivaras", "A capybara": "Uma capivara",
+  "The hidden sanctuary": "O santuário oculto", "The sanctuary": "O santuário", "A door of light": "Uma porta de luz", "A door of light in the rock": "Uma porta de luz na rocha",
+  "The way back to the hollow": "O caminho de volta à cavidade", "Circles in the floor": "Círculos no chão", "Letters round the floor": "Letras ao redor do chão",
+  "The Flower of Life": "A Flor da Vida", "Metatron's Cube": "O Cubo de Metatron", "The Sri Yantra": "O Sri Yantra", "The two fishes": "Os dois peixes", "The seal of two triangles": "O selo dos dois triângulos",
+  "A carved sound": "Um som esculpido", "A tree of ten lights": "Uma árvore de dez luzes", "The wheel of eight spokes": "A roda de oito raios", "The mended eye": "O olho restaurado",
+  "The squared circle": "O círculo quadrado", "The athanor": "O atanor", "The alembic": "O alambique", "The serpent eating its tail": "A serpente que come a própria cauda",
+  "The golden spiral": "A espiral áurea", "A sealed book": "Um livro selado", "The seven metals": "Os sete metais",
+  "Circles within circles, each one touching six others. The same pattern is cut into the pink stone of the fountain, if you know where to look.": "Círculos dentro de círculos, cada um tocando outros seis. O mesmo desenho está talhado na pedra rosa da fonte, para quem sabe onde olhar.",
+  "Thirteen circles, and every line between them drawn. Look long enough and all five solids are hiding in it.": "Treze círculos, e todas as linhas entre eles traçadas. Olhe por tempo suficiente e os cinco sólidos estão escondidos ali.",
+  "Nine triangles locked together: four point up, five point down. At the very centre, one dot. Everything else comes out of it.": "Nove triângulos entrelaçados: quatro apontam para cima, cinco para baixo. No centro, um único ponto. Todo o resto sai dele.",
+  "In the light, a drop of dark. In the dark, a drop of light. Like the two trees in the garden, which were never meant to be apart.": "Na luz, uma gota de escuridão. Na escuridão, uma gota de luz. Como as duas árvores do jardim, que nunca deveriam estar separadas.",
+  "One triangle rising, one falling, through each other. As above, so below.": "Um triângulo subindo, outro descendo, um através do outro. Assim em cima como embaixo.",
+  "A sound, cut into stone. Some say the world was spoken before it was made, and is still being spoken.": "Um som, gravado na pedra. Dizem que o mundo foi falado antes de ser feito, e ainda está sendo falado.",
+  "Ten lights on a tree, twenty-two paths between them. A tree of life, and not the one that grows by the fountain.": "Dez luzes numa árvore, vinte e dois caminhos entre elas. Uma árvore da vida, e não a que cresce junto à fonte.",
+  "A wheel that turns without going anywhere. Round and round, until someone steps off.": "Uma roda que gira sem ir a lugar nenhum. Volta e volta, até alguém descer dela.",
+  "An eye torn out and made whole again. The owl in the fountain stares like this.": "Um olho arrancado e refeito inteiro. A coruja da fonte encara assim.",
+  "A man and a woman inside a circle, inside a triangle, inside a square, inside a circle. Two made into one. The Creator made them two.": "Um homem e uma mulher dentro de um círculo, dentro de um triângulo, dentro de um quadrado, dentro de um círculo. Dois feitos um. O Criador os fez dois.",
+  "A furnace, still warm. Who keeps it burning, here where no one ever comes?": "Uma fornalha, ainda quente. Quem a mantém acesa, aqui onde ninguém vem?",
+  "Something is distilling in the glass, drop by drop: first black, then white, then red, then gold.": "Algo destila no vidro, gota a gota: primeiro preto, depois branco, depois vermelho, depois ouro.",
+  "A serpent biting its own tail. The one in the tree by the fountain is only half of this story.": "Uma serpente mordendo a própria cauda. A da árvore junto à fonte é só metade desta história.",
+  "A curve that grows and keeps its shape: each turn the last one, larger by the golden ratio. The fountain's spires turn the same way.": "Uma curva que cresce e mantém a forma: cada volta é a anterior, maior pela razão áurea. As torres da fonte giram do mesmo jeito.",
+  "Closed, and sealed in red wax with a sign you do not know. The Creator's own hand. Not for Adam and Eve. Not yet.": "Fechado, e selado com cera vermelha e um sinal que você não conhece. A mão do próprio Criador. Não é para Adão e Eva. Ainda não.",
+  "Seven metals for the seven wanderers of the sky. Lead at the bottom, gold at the top, and the work is to climb from one to the other.": "Sete metais para os sete errantes do céu. Chumbo embaixo, ouro em cima, e a obra é subir de um ao outro.",
+  "VISITA INTERIORA TERRAE RECTIFICANDO INVENIES OCCULTUM LAPIDEM. Visit the inside of the earth; by setting it right you will find the hidden stone. You came in through a mountain.": "VISITA INTERIORA TERRAE RECTIFICANDO INVENIES OCCULTUM LAPIDEM. Visite o interior da terra; retificando, encontrará a pedra oculta. Você entrou por uma montanha.",
+  "You have looked at everything here. Now you know what Adam and Eve do not. Knowing cannot be undone.": "Você olhou tudo aqui. Agora sabe o que Adão e Eva não sabem. Saber não se desfaz.",
+  "A round room under a dome of stars, older than the garden. Everything here was kept from Adam and Eve.": "Uma sala redonda sob uma cúpula de estrelas, mais antiga que o jardim. Tudo aqui foi escondido de Adão e Eva.",
+  "Climb down first: the arch is too low for a rider.": "Desça primeiro: o arco é baixo demais para quem está montado.",
+  "You set the seven crystals in the arch. They sing, one after another, and the veil thins to nothing.": "Você coloca os sete cristais no arco. Eles cantam, um após o outro, e o véu se desfaz.",
+  "The crystal mountains": "As montanhas de cristal", "Crystals growing from the rock": "Cristais brotando da rocha", "The dark hollow": "A cavidade escura",
+  "A great crystal": "Um grande cristal", "The araucaria highland": "O planalto das araucárias", "Pinhões under the araucaria": "Pinhões sob a araucária",
+  "Pinhões": "Pinhões", "A cone falls": "Cai uma pinha",
+  "Behind the peaks the sun never reaches. The crystals give their own light here.": "Atrás dos picos o sol nunca chega. Aqui os cristais dão sua própria luz.",
+  "Seven lights, humming together. Somewhere in this garden a door has been waiting for them.": "Sete luzes, vibrando juntas. Em algum lugar deste jardim uma porta esperava por elas.",
+  "Only husks are left here. The tree will drop more.": "Aqui só restaram cascas. A árvore vai derrubar mais.",
+  "You peel a pinhão and eat it: mild and sweet, like a chestnut. The tree lets them fall for whoever passes; this is no sin.": "Você descasca um pinhão e come: suave e doce, como castanha. A árvore os deixa cair para quem passa; isto não é pecado.",
+  "You eat the last of them. More will fall.": "Você come os últimos. Outros vão cair.",
+  "A ripe cone drops from the crown and bursts in the grass: pinhões everywhere.": "Uma pinha madura cai da copa e se abre na grama: pinhões por toda parte.",
   "The ducks": "Os patos", "The black curl-tailed creature": "A criatura negra de cauda enrolada", "The white crested bird": "O pássaro branco de crista",
   "The long-tailed bird": "O pássaro de cauda longa", "The grey heron": "A garça-real", "The little kingfisher": "O pequeno martim-pescador",
   "The hurdy-gurdy": "A viela de roda", "The man in the drum": "O homem no tambor", "The choir": "O coro", "The singer": "O cantor",
@@ -144,6 +180,12 @@ const PT = {
   "You swim through the shell and come up in a hidden grotto under the lake. Light falls from somewhere far above.": "Você atravessa a concha nadando e sobe numa gruta escondida sob o lago. A luz cai de algum lugar lá no alto.",
   "A glowing shell on the lake bed": "Uma concha brilhante no fundo do lago",
   "Water lilies and lotus": "Ninfeias e lótus", "A turtle": "Uma tartaruga", "A fairy ring of mushrooms": "Um círculo de cogumelos das fadas", "Fly agarics": "Amanitas",
+  "The French garden": "O jardim francês", "A basket of saplings": "Um cesto de mudas", "take some": "pegar algumas", "Bare earth": "Terra nua", "plant a sapling": "plantar uma muda",
+  "The saplings": "As mudas", "A sapling": "Uma muda",
+  "Your arms are full. Plant the ones you carry first, out in the meadow.": "Seus braços estão cheios. Plante primeiro as que você carrega, lá no prado.",
+  "You take three saplings from the basket. Plant them in the open meadow: walk out and press E where you want a tree.": "Você pega três mudas do cesto. Plante-as no prado aberto: vá até lá e aperte E onde quiser uma árvore.",
+  "You take three saplings from the basket. Plant them in the open meadow: walk out and press Use where you want a tree.": "Você pega três mudas do cesto. Plante-as no prado aberto: vá até lá e toque em Usar onde quiser uma árvore.",
+  "The last one is planted. More wait in the basket by the rose arch.": "A última está plantada. Há mais no cesto junto ao arco de rosas.",
   // the orb, Socotra
   "The orb of the world below": "A esfera do mundo de baixo", "Earth": "Terra",
   "a glimpse of the garden of earthly delights": "um vislumbre do jardim das delícias terrenas",
@@ -168,9 +210,10 @@ const PT = {
 // what follows "E to", "hold E to" and the like
 const DO = {"greet": "cumprimentar", "pet": "fazer carinho", "ride": "montar", "climb down": "descer", "pay respects": "prestar homenagem",
   "look inside": "olhar lá dentro", "go down": "descer", "give back a fruit": "devolver uma fruta", "pry it open": "forçar a abertura",
-  "look at its book": "olhar o livro dele", "take it": "pegá-la", "look into it": "olhar dentro dela",
+  "look at its book": "olhar o livro dele", "take it": "pegá-la", "look into it": "olhar dentro dela", "take some": "pegar algumas", "plant a sapling": "plantar uma muda",
   "pick an apple": "colher uma maçã", "pick cherries": "colher cerejas", "pick a strawberry": "colher um morango",
-  "pick blackberries": "colher amoras", "break open a watermelon": "abrir uma melancia"};
+  "pick blackberries": "colher amoras", "break open a watermelon": "abrir uma melancia",
+  "look": "olhar", "enter": "entrar", "eat": "comer"};
 const act = (pre, what) => DO[what] != null ? pre + DO[what] : null;
 const RX = [
   [/^(E|F|R) to (.+)$/, (m, k, w) => act(k + ' para ', w)], [/^hold E to (.+)$/, (m, w) => act('segure E para ', w)],
@@ -180,6 +223,9 @@ const RX = [
   [/^Gluttony (\d+)$/, (m, n) => 'Gula ' + n], [/^fruit eaten (\d+)$/, (m, n) => 'frutas comidas ' + n],
   [/^times eaten by the Prince (\d+)$/, (m, n) => 'vezes devorado pelo Príncipe ' + n], [/^(\d+)s in hell$/, (m, n) => n + 's no inferno'],
   [/^Respects paid: (\d+)$/, (m, n) => 'Homenagens prestadas: ' + n], [/^Eat (\d+) more fruit\.$/, (m, n) => 'Coma mais ' + n + (n === '1' ? ' fruta.' : ' frutas.')],
+  [/^A pointed arch of pink stone, carved like the fountain, set into the rock where no one comes\. A veil of light fills it, and seven empty hollows ring the arch, each the size of a crystal\. (\d) of 7\.$/, (m, n) => 'Um arco ogival de pedra rosa, talhado como a fonte, cravado na rocha onde ninguém vem. Um véu de luz o preenche, e sete cavidades vazias rodeiam o arco, cada uma do tamanho de um cristal. ' + n + ' de 7.'],
+  [/^It comes away warm in your hand, humming\. (\d) of 7\.$/, (m, n) => 'Ele se solta morno na sua mão, vibrando. ' + n + ' de 7.'],
+  [/^You press it into the earth\. It will grow while you walk\. (\d+) left\.$/, (m, n) => 'Você a enterra na terra. Ela vai crescer enquanto você caminha. Restam ' + n + '.'],
   [/^Prying the crack open… (\d+)%$/, (m, n) => 'Forçando a fresta… ' + n + '%']];
 
 function whole(s) {
@@ -196,6 +242,10 @@ function tr(v) {
     const parts = m[2].split(/(\s*·\s*)/); let any = false;
     for (let i = 0; i < parts.length; i += 2) { const p = parts[i].trim(); if (!p) continue; const t = whole(p.replace(/\s+/g, ' ')); if (t != null) { parts[i] = t; any = true; } }
     if (any) out = parts.join('');
+  }
+  if (out == null && /[.!?]\s/.test(core)) {                     // a paragraph that other scripts added to: sentence by sentence
+    let any = false; const s = core.split(/(?<=[.!?])\s+/).map(p => { const t = whole(p); if (t != null) { any = true; return t; } return p; });
+    if (any) out = s.join(' ');
   }
   return out == null ? v : m[1] + out + m[3];
 }
@@ -227,7 +277,7 @@ function apply() {
 let btn = null;
 function makeButton() {
   const st = document.createElement('style');
-  st.textContent = `#lang{position:fixed;left:112px;top:19px;z-index:55;padding:4px 10px;border:1px solid #f4ead6aa;border-radius:14px;background:#2b1216a6;color:#f4ead6;
+  st.textContent = `#lang{position:fixed;left:24px;top:58px;z-index:55;padding:4px 10px;border:1px solid #f4ead6aa;border-radius:14px;background:#2b1216a6;color:#f4ead6;
     font:600 13px Grenze,Georgia,serif;cursor:pointer;letter-spacing:.04em}#lang b{opacity:.55;font-weight:600}#lang b.on{opacity:1}#lang span{margin:0 5px;opacity:.6}
     html.touch #lang{left:calc(78px + env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top))}`;
   document.head.appendChild(st);

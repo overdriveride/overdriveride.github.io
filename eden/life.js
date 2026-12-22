@@ -116,7 +116,7 @@ function setupHerds() {
     ele.g.add(mk.g); mk.g.position.set(0, 2.62, 0.25); mk.g.rotation.set(0, Math.PI, 0);
     named.splice(named.indexOf(mk), 1);
   }
-  for (const n of named) if (n.name === 'A unicorn drinking') {
+  for (const n of named) if (n.name === 'A unicorn drinking' || n.name === 'A horse drinking') {
     let src = null; n.g.traverse(o => { if (o.isSkinnedMesh && !src) src = o; });
     const bone = s => { let b = null; n.g.traverse(x => { if (x.isBone && x.name.endsWith(s)) b = x; }); return b; };
     const neck = [bone('Head_0'), bone('Head_1'), bone('Head_2')];
@@ -130,7 +130,7 @@ function setupHerds() {
   for (const [k, roam, speed, rest, style] of [['piglet', 3, 0.55, [1, 4], 'trot'], ['hound', 6, 0.9, [2, 6], 'trot'], ['lizardbiped', 3, 0.4, [2, 5], 'upright'],
     ['salamander', 1.6, 0.22, [1, 5], 'crawl'], ['duck', 2.6, 0.35, [0.5, 3], 'swim'], ['swan', 3.5, 0.3, [2, 6], 'swim'],
     ['bear', 5, 0.45, [4, 9], 'trot'], ['boar', 4, 0.5, [3, 7], 'trot'], ['porcupine', 2.5, 0.25, [2, 6], 'trot'], ['blackcurl', 2.5, 0.5, [1, 4], 'trot'],
-    ['cat', 2, 0.35, [3, 8], 'trot'], ['crane', 4, 0.5, [2, 5], 'strut'], ['rabbit', 2.5, 1.4, [1.5, 5], 'hop'], ['frog', 1.2, 0.9, [2, 7], 'hop']])
+    ['cat', 2, 0.35, [3, 8], 'trot'], ['crane', 4, 0.5, [2, 5], 'strut'], ['rabbit', 2.5, 1.4, [1.5, 5], 'hop'], ['capybara', 2.2, 0.32, [4, 10], 'trot'], ['frog', 1.2, 0.9, [2, 7], 'hop']])
     for (const g of K[k] || []) {
       if (g.parent !== edenScene) continue;
       const swim = style === 'swim';

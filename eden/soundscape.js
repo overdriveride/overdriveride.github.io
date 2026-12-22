@@ -129,7 +129,7 @@ function steps(dt) {
 /* the beds: wind, leaves, water, the sea, the meadow's insects */
 let gust = 0, gustT = 0;
 function bedsThink(dt, t) {
-  const off = HELL.in || (window.WATER && (WATER.inGrotto || WATER.under));
+  const off = HELL.in || (window.WATER && (WATER.inGrotto || WATER.under)) || (window.SANCTUARY && SANCTUARY.in);
   gustT -= dt; if (gustT <= 0) { gustT = R(3, 9); gust = R(0.4, 1.2); }
   const high = Math.min(1, Math.max(0, (me.x - 55) / 25)), coast = Math.min(1, Math.max(0, (me.x - 100) / 20));
   const windK = (0.022 + 0.03 * high + 0.02 * coast) * (0.7 + 0.5 * Math.sin(t * 0.21) * gust);
@@ -180,7 +180,7 @@ SS.music = on => { musicOn = on; try { localStorage.setItem('eden.music', on ? '
 let btn = null;
 function makeButton() {
   const st = document.createElement('style');
-  st.textContent = `#music{position:fixed;left:192px;top:19px;z-index:55;width:30px;height:25px;padding:0;border:1px solid #f4ead6aa;border-radius:14px;background:#2b1216a6;color:#f4ead6;
+  st.textContent = `#music{position:fixed;left:104px;top:58px;z-index:55;width:30px;height:25px;padding:0;border:1px solid #f4ead6aa;border-radius:14px;background:#2b1216a6;color:#f4ead6;
     font:15px Georgia,serif;cursor:pointer}#music.off{opacity:.45;text-decoration:line-through}html.touch #music{left:calc(156px + env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top))}`;
   document.head.appendChild(st);
   btn = document.createElement('button'); btn.id = 'music'; btn.textContent = '♪'; btn.title = 'Music (N)'; btn.classList.toggle('off', !musicOn);
@@ -198,7 +198,7 @@ SS.tick = (dt, t) => {
   if (AC.state !== 'running') return;
   SS.frames = (SS.frames || 0) + 1;
   bedsThink(dt, t); SS.bedsOK = (SS.bedsOK || 0) + 1;
-  if (HELL.in || (window.WATER && WATER.inGrotto)) return;
+  if (HELL.in || (window.WATER && WATER.inGrotto) || (window.SANCTUARY && SANCTUARY.in)) return;
   callers(dt); birdsong(dt); steps(dt); music(dt);
 };
 })();

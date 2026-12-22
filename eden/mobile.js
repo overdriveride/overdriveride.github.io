@@ -96,7 +96,7 @@ const WORDS = [
   [/[Pp]ress F to pay respects/, 'press Pay respects'], [/[Pp]ress M to hum/, 'press Hum to hum'], [/[Hh]old Space to dive/, 'hold Dive to dive'],
   [/\bEsc to /, 'Back to '],
   [/E to greet/, 'tap to greet'], [/F to pay respects/, 'Pay respects'], [/hold E to/, 'hold Use to'], [/\bE to /, 'Use to '],
-  [/\bPress E\b/, 'Press Use'], [/\bE again\b/, 'Use again']];
+  [/\bPress E\b/, 'Press Use'], [/\bE again\b/, 'Use again'], [/press E where/, 'press Use where']];
 MB.words = v => { for (const [a, b] of WORDS) v = v.replace(a, b); return v; };   // lang.js rewords before it translates
 const fix = el => { for (const t of el.querySelectorAll ? [el, ...el.querySelectorAll('*')] : [el]) for (const c of t.childNodes) if (c.nodeType === 3) {
   let v = c.nodeValue, w = v; for (const [a, b] of WORDS) w = w.replace(a, b); if (w !== v) c.nodeValue = w; } };
