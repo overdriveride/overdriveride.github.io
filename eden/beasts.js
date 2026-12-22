@@ -1,0 +1,394 @@
+/* ---------- beasts that move by themselves: the lion and his deer, who play together, and the lizard who walks on four legs and stands on two.
+   No clips. Every foot is planted on the ground and stays there while the body passes over it, then swings to where the body will need it
+   next, so the same animal can stroll, gallop, turn, leap, lie down, bow, roll on its back or rear up, and go from one to the other.
+   Part one is the body (make, pose). Part two is what they do all day (the pride, the lizard). ---------- */
+(() => {
+const BS = window.BEASTS = {list: []};
+const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), Qn = () => new T.Quaternion(), UP = V(0, 1, 0), TAU = Math.PI * 2;
+const qp = Qn(), q2 = Qn(), q1 = Qn(), m1 = new T.Matrix4(), m2 = new T.Matrix4(), t1 = V(), t2 = V(), t3 = V();
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, k) => a + (b - a) * k;
+const rnd = (a, b) => a + Math.random() * (b - a), ease = k => k * k * k * (k * (k * 6 - 15) + 10), frac = x => x - Math.floor(x);
+
+function turnWorld(b, q) { b.parent.getWorldQuaternion(qp); q2.copy(qp).invert(); b.quaternion.premultiply(qp).premultiply(q).premultiply(q2); b.updateMatrixWorld(true); }
+
+/* ---------- repairs to a rig: new bones, and the skin handed over to them ---------- */
+function openSkin(sk) {                                     // plain, writable copies of the skin weights, and where every vertex stands
+  const g = sk.geometry, P = g.attributes.position, I = g.attributes.skinIndex, W = g.attributes.skinWeight, n = P.count;
+  const idx = new Uint16Array(n * 4), wt = new Float32Array(n * 4), pos = new Float32Array(n * 3), get = ['getX', 'getY', 'getZ', 'getW'];
+  const M = m1.multiplyMatrices(sk.skeleton.bones[0].matrixWorld, sk.skeleton.boneInverses[0]).multiply(sk.bindMatrix).clone();
+  for (let i = 0; i < n; i++) {
+    t1.set(comp(P, i, 0), comp(P, i, 1), comp(P, i, 2)).applyMatrix4(M).toArray(pos, i * 3);
+    let s = 0; for (let c = 0; c < 4; c++) { idx[i * 4 + c] = I[get[c]](i); s += wt[i * 4 + c] = comp(W, i, c); }
+    for (let c = 0; c < 4; c++) wt[i * 4 + c] /= s || 1;
+  }
+  return {sk, n, idx, wt, pos, bones: sk.skeleton.bones.slice(), inv: sk.skeleton.boneInverses.map(m => m.clone()), M: M.multiply(m2.copy(sk.bindMatrix).invert())};
+}
+function addBone(S, name, parent, at) {
+  const b = new T.Bone(); b.name = name; parent.add(b);
+  const w = new T.Matrix4().compose(at, Qn(), parent.getWorldScale(V()));
+  b.matrix.copy(parent.matrixWorld).invert().multiply(w); b.matrix.decompose(b.position, b.quaternion, b.scale); b.updateMatrixWorld(true);
+  S.bones.push(b); S.inv.push(w.clone().invert().multiply(S.M)); return b;
+}
+function closeSkin(S) {
+  const I = new T.BufferAttribute(S.idx, 4), W = new T.BufferAttribute(S.wt, 4);
+  const item = gardenDetail.find(d => d.mesh === S.sk), geos = new Set([S.sk.geometry, ...(item ? item.levels : [])]);
+  for (const g of geos) { g.setAttribute('skinIndex', I); g.setAttribute('skinWeight', W); }
+  S.sk.bind(new T.Skeleton(S.bones, S.inv), S.sk.bindMatrix);
+}
+// a leg the rig forgot: copy the joints and the skin of the other side's leg, mirrored
+function mirrorLeg(S, src, names, parent, bad, H) {
+  const by = n => S.bones.find(b => b.name === n), from = src.map(by), at = from.map(b => b.getWorldPosition(V()));
+  const fl = by(S.mid[0]).getWorldPosition(V()), fr = by(S.mid[1]).getWorldPosition(V()), mx = (fl.x + fr.x) / 2, side = Math.sign(mx - at[0].x);
+  let p = by(parent); const map = new Map();
+  from.forEach((b, i) => { p = addBone(S, names[i], p, V(2 * mx - at[i].x, at[i].y, at[i].z)); map.set(S.bones.indexOf(b), S.bones.indexOf(p)); });
+  const badSet = new Set(bad.map(n => S.bones.indexOf(by(n)))), cell = H * 0.05, grid = new Map(), key = (x, y, z) => Math.floor(x / cell) + ',' + Math.floor(y / cell) + ',' + Math.floor(z / cell);
+  const near = i => S.pos[i * 3 + 2] < at[0].z + H * 0.3 && S.pos[i * 3 + 1] < at[0].y + H * 0.15;
+  for (let i = 0; i < S.n; i++) if (near(i) && (S.pos[i * 3] - mx) * side < 0) { const k = key(S.pos[i * 3], S.pos[i * 3 + 1], S.pos[i * 3 + 2]); (grid.get(k) || grid.set(k, []).get(k)).push(i); }
+  const sum = (i, set) => { let s = 0; for (let c = 0; c < 4; c++) if (set.has(S.idx[i * 4 + c])) s += S.wt[i * 4 + c]; return s; };
+  const idx = S.idx.slice(), wt = S.wt.slice(); let done = 0;
+  for (let i = 0; i < S.n; i++) {
+    if (!near(i) || (S.pos[i * 3] - mx) * side <= 0) continue;
+    const x = 2 * mx - S.pos[i * 3], y = S.pos[i * 3 + 1], z = S.pos[i * 3 + 2]; let best = -1, bd = cell * cell;
+    for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (let c = -1; c < 2; c++) for (const j of grid.get(key(x + a * cell, y + b * cell, z + c * cell)) || []) {
+      const d = (S.pos[j * 3] - x) ** 2 + (S.pos[j * 3 + 1] - y) ** 2 + (S.pos[j * 3 + 2] - z) ** 2; if (d < bd) { bd = d; best = j; } }
+    if (best < 0 || !(sum(best, map) > 0.05 || (sum(i, badSet) > 0.2 && sum(best, badSet) < 0.1))) continue;
+    for (let c = 0; c < 4; c++) { const b = S.idx[best * 4 + c]; idx[i * 4 + c] = map.has(b) ? map.get(b) : b; wt[i * 4 + c] = S.wt[best * 4 + c]; }
+    done++;
+  }
+  S.idx = idx; S.wt = wt; return done;
+}
+// a leg whose last joint is missing: split the last bone's skin at the fetlock
+function addTip(S, last, name, at, soft) {
+  const b = S.bones.find(x => x.name === last), i0 = S.bones.indexOf(b), nb = addBone(S, name, b, at), i1 = S.bones.indexOf(nb);
+  for (let i = 0; i < S.n; i++) for (let c = 0; c < 4; c++) if (S.idx[i * 4 + c] === i0 && S.wt[i * 4 + c] > 0) {
+    const k = smooth(at.y + soft, at.y - soft, S.pos[i * 3 + 1]); if (k <= 0) continue;
+    if (k >= 1) { S.idx[i * 4 + c] = i1; continue; }
+    let f = 0; for (let e = 1; e < 4; e++) if (S.wt[i * 4 + e] < S.wt[i * 4 + f]) f = e;                  // the weakest slot carries the share
+    if (f === c) continue; const w = S.wt[i * 4 + c], lost = S.wt[i * 4 + f]; S.idx[i * 4 + f] = i1; S.wt[i * 4 + f] = w * k + lost; S.wt[i * 4 + c] = w * (1 - k);
+  }
+}
+
+// skin that was tied to the wrong joint: paws held by the root on the ground, and rump that swings with the thigh
+function tidy(S, root, hips, trunk, feet) {
+  const id = n => S.bones.findIndex(b => b.name === n), R = id(root), Tk = id(trunk), hp = hips.map(n => [id(n), S.bones[id(n)].getWorldPosition(V()).y]), ft = feet.map(n => [id(n), S.bones[id(n)].getWorldPosition(V())]);
+  const low = hp[0][1] * 0.5, give = (i, c, k, to) => { const w = S.wt[i * 4 + c] * k; let t = -1; for (let e = 0; e < 4; e++) if (S.idx[i * 4 + e] === to && S.wt[i * 4 + e] > 0) t = e; if (t < 0) for (let e = 0; e < 4; e++) if (e !== c && (t < 0 || S.wt[i * 4 + e] < S.wt[i * 4 + t])) t = e;
+    if (S.idx[i * 4 + t] !== to && S.wt[i * 4 + t] > 0.08) return; S.idx[i * 4 + t] = to; S.wt[i * 4 + t] += w; S.wt[i * 4 + c] -= w; };
+  for (let i = 0; i < S.n; i++) { const x = S.pos[i * 3], y = S.pos[i * 3 + 1], z = S.pos[i * 3 + 2];
+    if (y < low) { let best = ft[0][0], bd = 1e9; for (const [b, p] of ft) { const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; best = b; } }
+      let s = 0; for (let c = 0; c < 4; c++) { if (S.idx[i * 4 + c] === R) S.wt[i * 4 + c] = 0; s += S.wt[i * 4 + c]; } if (s < 0.02) { S.idx[i * 4] = best; S.wt[i * 4] = 1; S.wt[i * 4 + 1] = S.wt[i * 4 + 2] = S.wt[i * 4 + 3] = 0; } else for (let c = 0; c < 4; c++) S.wt[i * 4 + c] /= s; }
+    else for (const [b, hy] of hp) if (y > hy - 0.06) for (let c = 0; c < 4; c++) if (S.idx[i * 4 + c] === b && S.wt[i * 4 + c] > 0) give(i, c, smooth(hy - 0.06, hy + 0.1, y), Tk); }
+}
+// where neighbouring skin hangs on very different joints it tears into spikes: blend the weights there, and only there
+function blend(S, passes = 10, rings = 3) {
+  const item = gardenDetail.find(d => d.mesh === S.sk), ix = (item ? item.levels[0] : S.sk.geometry).index, weld = new Map(), id = new Int32Array(S.n), first = [];
+  for (let i = 0; i < S.n; i++) { const k = Math.round(S.pos[i * 3] * 2e3) + ',' + Math.round(S.pos[i * 3 + 1] * 2e3) + ',' + Math.round(S.pos[i * 3 + 2] * 2e3); let w = weld.get(k); if (w === undefined) { w = first.length; weld.set(k, w); first.push(i); } id[i] = w; }
+  const nb = first.map(() => new Set()); for (let k = 0; k < ix.count; k += 3) { const a = id[ix.getX(k)], b = id[ix.getX(k + 1)], c = id[ix.getX(k + 2)]; nb[a].add(b).add(c); nb[b].add(a).add(c); nb[c].add(a).add(b); }
+  let W = first.map(i => { const m = new Map(); for (let c = 0; c < 4; c++) if (S.wt[i * 4 + c] > 0) m.set(S.idx[i * 4 + c], (m.get(S.idx[i * 4 + c]) || 0) + S.wt[i * 4 + c]); return m; });
+  const diff = (a, b) => { let d = 0; for (const [k, w] of a) d += Math.abs(w - (b.get(k) || 0)); for (const [k, w] of b) if (!a.has(k)) d += w; return d; };
+  let set = new Set(); nb.forEach((q, a) => { for (const b of q) if (b > a && diff(W[a], W[b]) > 0.55) { set.add(a); set.add(b); } });
+  for (let i = 0; i < rings; i++) { const more = new Set(set); for (const a of set) for (const b of nb[a]) more.add(b); set = more; }
+  for (let p = 0; p < passes; p++) { const next = new Map(); for (const a of set) { const m = new Map(), k = 0.6 / (nb[a].size || 1); for (const [b, w] of W[a]) m.set(b, w * 0.4); for (const j of nb[a]) for (const [b, w] of W[j]) m.set(b, (m.get(b) || 0) + w * k); next.set(a, m); } for (const [a, m] of next) W[a] = m; }
+  for (let i = 0; i < S.n; i++) if (set.has(id[i])) { const top = [...W[id[i]]].sort((a, b) => b[1] - a[1]).slice(0, 4), t = top.reduce((q, e) => q + e[1], 0) || 1; for (let c = 0; c < 4; c++) { S.idx[i * 4 + c] = top[c] ? top[c][0] : 0; S.wt[i * 4 + c] = top[c] ? top[c][1] / t : 0; } }
+  return set.size;
+}
+/* ---------- the body ---------- */
+function make(g, o) {
+  let sk = null; g.traverse(x => { if (x.isSkinnedMesh && !sk) sk = x; }); if (!sk) return null;
+  const mi = mixers.findIndex(m => { let hit = false; m.getRoot().traverse(x => { if (x === sk) hit = true; }); return hit; });
+  if (mi >= 0) { mixers[mi].stopAllAction(); mixers.splice(mi, 1); }
+  const yaw = g.rotation.y, at = g.position.clone(); g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); g.updateMatrixWorld(true);
+  if (o.repair) { const S = openSkin(sk); const t0 = performance.now(), n = o.repair(S), k = blend(S); (BS.fixed ||= []).push([n, k, Math.round(performance.now() - t0) + 'ms']); closeSkin(S); g.updateMatrixWorld(true); }
+  const bones = sk.skeleton.bones, B = n => bones.find(b => b.name === n), W = b => b.getWorldPosition(V());
+  const it = {g, o, sk, bones, x: at.x, z: at.z, yaw, v: 0, want: 0, wv: 0, beat: Math.random(), ph: Math.random() * 9, y: 0, vy: 0, tx: null, tz: null, face: null,
+    p: {lie: 0, bow: 0, rear: 0, roll: 0, head: 0, look: 0, loose: 0, wag: 0}, to: {lie: 0, bow: 0, rear: 0, roll: 0, head: 0, look: 0}, gal: 0, lean: 0, slope: 0};
+  it.root = B(o.root); it.spine = o.spine.map(B); it.neck = o.neck.map(B); it.tail = (o.tail || []).map(B);
+  (o.straight || []).forEach(([n, a, ax]) => turnWorld(B(n), q1.setFromAxisAngle(ax === 'x' ? V(1, 0, 0) : UP, a)));   // sculpted looking aside: set it straight
+  it.legs = o.legs.map(([names, side, front]) => {
+    const c = names.map(n => n && B(n)), l = {scap: c.length > 4 ? c[0] : null, front, side}; [l.a, l.b, l.c, l.e] = c.slice(-4);
+    const e = W(l.e), k = W(l.c); l.hi = e.y; l.home = V(e.x, 0, front ? mix(W(l.a).z, e.z, 0.6) : e.z); l.M = k.clone().sub(e); l.a0 = W(l.a);
+    l.eq = l.e.getWorldQuaternion(Qn()); l.cq = null; l.off = 0; l.plant = V(); l.foot = V(); l.from = V(); l.air = 0; l.fa = 0; l.k = 1; l.now = V(); return l;
+  });
+  if (o.base) {                                             // sculpted standing up: on all fours it leans forward from the hips, on to its hands
+    const hip = it.legs.filter(l => !l.front).reduce((q, l) => q.add(l.a0), V()).multiplyScalar(0.5);
+    for (const l of it.legs) { l.e0 = W(l.e); if (!l.front) continue; l.a0.sub(hip).applyAxisAngle(V(1, 0, 0), o.base).add(hip); l.home.set(l.a0.x * o.spread, 0, l.a0.z + o.handZ); l.hi = o.handHi; }
+  }
+  it.rest = bones.map(b => [b, b.quaternion.clone(), b.position.clone()]); it.rootM = it.root.matrixWorld.clone();
+  it.hip = it.legs.filter(l => !l.front).reduce((s, l) => s.add(l.a0), V()).multiplyScalar(0.5); it.sho = it.legs.filter(l => l.front).reduce((s, l) => s.add(l.a0), V()).multiplyScalar(0.5);
+  it.L = it.hip.y; g.position.copy(at); g.rotation.y = yaw; g.updateMatrixWorld(true);
+  for (const l of it.legs) { homeOf(it, l, 0, l.plant); l.foot.copy(l.plant); }
+  BS.list.push(it); return it;
+}
+function homeOf(it, l, ahead, out) {                         // where this foot belongs under the body, now or a moment from now
+  const y = it.yaw + it.wv * ahead, p = it.p, up = l.front ? p.lie * it.o.lieFront + p.bow * it.o.bowFront : p.lie * it.o.lieHind;
+  out.set(l.home.x * (1 + p.lie * 0.25), 0, l.home.z + up).applyAxisAngle(UP, y); const m = it.yaw + it.wv * ahead / 2;
+  out.x += it.x + Math.sin(m) * it.v * ahead; out.z += it.z + Math.cos(m) * it.v * ahead; return out;
+}
+// one leg: a, b, c are bent so that the foot e comes to G. fwd says which way is forward for the body
+const A = V(), Bp = V(), C = V(), D = V(), K = V(), P0 = V(), G2 = V();
+function solve(it, l, G, qBody, fold, flat) {
+  const fwd = t3.set(0, 0, 1).applyQuaternion(qBody).clone(), side = V(1, 0, 0).applyQuaternion(qBody);
+  if (l.scap) {                                             // the shoulder blade swings with the leg
+    l.a.getWorldPosition(A); D.copy(G).sub(A); const reach = clamp(D.dot(fwd) / it.L, -0.7, 0.7); turnWorld(l.scap, q1.setFromAxisAngle(side, -reach * 0.38)); }
+  l.a.getWorldPosition(A);
+  // the lowest segment keeps its own slant; folded in the swing, laid flat when the animal lies down
+  D.copy(G).sub(A); const along0 = D.dot(fwd) / it.L; let tilt = l.front ? fold * 1.15 + along0 * -0.25 : fold * 0.7 - along0 * 0.35;
+  G2.copy(l.M).applyQuaternion(qBody).applyAxisAngle(side, tilt - flat * (l.front ? 1.2 : 0.75)); G2.add(G);
+  l.b.getWorldPosition(Bp); l.c.getWorldPosition(C);
+  const l1 = A.distanceTo(Bp), l2 = Bp.distanceTo(C); D.copy(G2).sub(A); let d = D.length(); const far = (l1 + l2) * 0.9995, soft = far * 0.03, near = far - soft;
+  if (d > near) d = near + soft * (1 - Math.exp(-(d - near) / soft)); d = Math.max(d, Math.abs(l1 - l2) * 1.05); D.normalize();
+  const al = (l1 * l1 - l2 * l2 + d * d) / (2 * d), out = Math.sqrt(Math.max(0, l1 * l1 - al * al)), bend = l.front ? -1 : 1;      // elbows point back, knees forward
+  K.copy(fwd).multiplyScalar(bend); if (it.o.sprawl) K.addScaledVector(side, Math.sign(l.home.x) * it.o.sprawl); K.addScaledVector(D, -D.dot(K)).normalize();
+  P0.copy(A).addScaledVector(D, al).addScaledVector(K, out);
+  turnWorld(l.a, q1.setFromUnitVectors(t1.copy(Bp).sub(A).normalize(), t2.copy(P0).sub(A).normalize()));
+  l.b.getWorldPosition(Bp); l.c.getWorldPosition(C); P0.copy(A).addScaledVector(D, d);
+  turnWorld(l.b, q1.setFromUnitVectors(t1.copy(C).sub(Bp).normalize(), t2.copy(P0).sub(Bp).normalize()));
+  l.c.getWorldPosition(C); l.e.getWorldPosition(P0); turnWorld(l.c, q1.setFromUnitVectors(t1.copy(P0).sub(C).normalize(), t2.copy(G).sub(C).normalize()));
+  if (it.o.base && l.loose > 0.5) return;                   // a free hand simply follows its arm
+  q1.setFromAxisAngle(side, fold * (it.o.toe ?? 0.9)).multiply(qBody).multiply(l.eq); l.e.parent.getWorldQuaternion(qp).invert(); l.e.quaternion.copy(qp).multiply(q1); l.e.updateMatrixWorld(true);
+}
+const qYaw = Qn(), qB = Qn(), qL = Qn(), Dm = new T.Matrix4(), pv = V();
+BS.pose = (it, dt) => {
+  const {o, p, g} = it, fast = smooth(o.trot, o.run, it.v); it.ph += dt; it.gal += (fast - it.gal) * Math.min(1, dt * 5);
+  for (const k of ['lie', 'bow', 'rear', 'head', 'look']) p[k] = damp(p[k], it.to[k], k === 'lie' ? 2.2 : k === 'rear' ? 3 : k === 'look' ? 3.5 : 4, dt);
+  p.roll = damp(p.roll, it.to.roll, 3.2, dt);
+  const S = o.stride + it.v * o.strideV, duty = mix(o.duty, o.dutyRun, smooth(o.trot * 0.7, o.run, it.v)), gait = it.v > o.run * 0.8 ? o.gallop : it.v > o.trot ? o.trotOff : o.walkOff;
+  const moving = it.v > 0.12, ve = Math.max(it.v, 0.6), Tm = S / ve; if (moving) it.beat += dt / Tm;       // setting off slowly still means whole steps
+  if (it.y > 0 || it.vy > 0) { it.y += it.vy * dt; it.vy -= 9.8 * dt; if (it.y <= 0) { it.y = 0; it.vy = 0; } }
+  const jump = it.y > 0.02;
+  /* the feet */
+  let stepping = it.legs.filter(l => l.step).length;
+  it.legs.forEach((l, i) => {
+    l.off += wrap((gait[i] - l.off) * TAU) / TAU * Math.min(1, dt * 4);
+    if (jump) { l.air = 2; l.step = 0; return; }
+    if (l.air === 2) { homeOf(it, l, 0.02, l.plant); l.foot.copy(l.plant); l.fa = 0; l.air = 0; }        // landed
+    const f = frac(it.beat + l.off), ground = !(l.front && p.rear > 0.25);
+    if (moving && ground) {
+      l.step = 0;
+      if (f < duty) { if (l.air) { l.plant.copy(l.foot); l.air = 0; } l.foot.copy(l.plant); l.fa = 0; l.k = 1; homeOf(it, l, 0, t1); const q = t1.distanceTo(l.plant), far = it.L * mix(0.4, 0.56, clamp(it.v / 3, 0, 1)); if (q > far) { l.plant.lerp(t1, 1 - far / q); l.foot.copy(l.plant); } }
+      else {
+        const k = (f - duty) / (1 - duty); if (!l.air) { l.air = 1; l.from.copy(l.foot); l.f0 = l.fa; l.k0 = k; }
+        const kk = clamp((k - l.k0) / Math.max(0.05, 1 - l.k0), 0, 1), e = ease(kk); homeOf(it, l, ((1 - k) * (1 - duty) + duty / 2) * Tm, t1);
+        l.foot.lerpVectors(l.from, t1, e); l.fa = l.f0 * (1 - e) + Math.sin(Math.PI * kk) ** 1.5 * mix(o.lift, o.liftRun, it.gal); l.k = kk;
+      }
+    } else if (ground) {                                    // standing: a foot that is out of place takes one quiet step, one foot at a time
+      homeOf(it, l, 0, t1); const far = t1.distanceTo(l.foot);
+      if (!l.step && (l.air || (far > it.L * 0.09 && !stepping) || (far > it.L * 0.22 && stepping < 2))) { l.step = 0.001; l.from.copy(l.foot); l.f0 = l.fa; stepping++; l.air = 0; }
+      if (l.step) { l.step = Math.min(1, l.step + dt / mix(0.34, 0.2, clamp(Math.abs(it.wv), 0, 1))); const e = ease(l.step); l.foot.lerpVectors(l.from, t1, e); l.fa = l.f0 * (1 - e) + Math.sin(Math.PI * l.step) * o.lift * 0.7; l.k = l.step; if (l.step >= 1) { l.step = 0; l.plant.copy(l.foot); l.fa = 0; } }
+      else l.plant.copy(l.foot);
+    } else { homeOf(it, l, 0, l.foot); l.plant.copy(l.foot); l.fa = 0; l.air = 1; }
+  });
+  /* the trunk */
+  const gy = height(it.x, it.z), sx = Math.sin(it.yaw), cz = Math.cos(it.yaw), ln = it.sho.z - it.hip.z;
+  it.slope = damp(it.slope, Math.atan2(height(it.x + sx * it.sho.z, it.z + cz * it.sho.z) - height(it.x + sx * it.hip.z, it.z + cz * it.hip.z), ln), 6, dt);
+  it.lean = damp(it.lean, clamp(-it.wv * it.v * 0.035, -0.2, 0.2), 5, dt);
+  const b = it.beat * TAU, w = moving ? 1 - it.gal : 0, r = it.gal, breath = Math.sin(it.ph * 1.9) * 0.004 * it.L, still = 1 - Math.min(1, it.v * 3);
+  const lift = -it.L * 0.035 * (1 - p.lie) - p.lie * o.belly + p.roll / Math.PI * 0.06 + Math.cos(b * 2) * 0.012 * it.L * w + Math.sin(b + 0.6) * 0.05 * it.L * r - 0.04 * it.L * r + breath * still + it.y;
+  const bp = o.base || 0, pitch = bp - it.slope + p.bow * o.bow - p.rear * o.rear + Math.sin(b + o.rock) * 0.07 * r + Math.sin(b * 2 + 0.7) * 0.008 * w + (jump ? clamp(-it.vy * 0.09, -0.3, 0.3) : 0) + Math.max(0, p.head) * o.dip;
+  const roll = p.roll + it.lean + Math.sin(b) * 0.014 * w, waddle = o.waddle ? Math.sin(b) * o.waddle * w : 0;
+  const hipK = bp ? 1 : clamp(p.bow + p.rear, 0, 1);
+  Dm.makeTranslation(0, lift, 0);
+  pv.set((it.hip.x + it.sho.x) / 2, it.hip.y, mix((it.hip.z + it.sho.z) / 2, it.hip.z, hipK));
+  Dm.multiply(m1.makeTranslation(pv.x, pv.y, pv.z)).multiply(m1.makeRotationX(pitch)).multiply(m1.makeRotationY(waddle)).multiply(m1.makeTranslation(-pv.x, -pv.y, -pv.z));
+  const ry = o.mid; Dm.multiply(m1.makeTranslation(pv.x, ry, 0)).multiply(m1.makeRotationZ(roll)).multiply(m1.makeTranslation(-pv.x, -ry, 0));
+  g.position.set(it.x, gy, it.z); g.rotation.set(0, it.yaw, 0); g.updateMatrixWorld(true);
+  for (const [bn, q, ps] of it.rest) { bn.quaternion.copy(q); bn.position.copy(ps); }
+  m2.compose(g.position, qYaw.setFromAxisAngle(UP, it.yaw), t1.set(1, 1, 1)); it.now = (it.now || new T.Matrix4()).multiplyMatrices(m2, Dm);
+  m1.multiplyMatrices(it.now, it.rootM); m2.copy(it.root.parent.matrixWorld).invert().multiply(m1); m2.decompose(it.root.position, it.root.quaternion, t1); g.updateMatrixWorld(true);
+  qB.setFromRotationMatrix(it.now);
+  const side = V(1, 0, 0).applyQuaternion(qB), up = bp ? UP : V(0, 1, 0).applyQuaternion(qB);
+  it.spine.forEach((bn, i) => {
+    turnWorld(bn, q1.setFromAxisAngle(side, Math.sin(b + o.rock + 1.4) * o.flex * r - p.bow * 0.06 + p.lie * 0.02));
+    turnWorld(bn, q1.setFromAxisAngle(up, clamp(it.wv * 0.05, -0.09, 0.09) + (o.waddle ? Math.sin(b - (i + 1) * 0.6) * o.waddle * 1.1 * (w + r) : 0))); });
+  /* neck and head: p.head lowers (+) or lifts (-), p.look turns */
+  const nod = Math.sin(b * 2 + 0.9) * 0.02 * w - Math.sin(b + o.rock) * 0.05 * r, idle = Math.sin(it.ph * 0.4) * 0.05 * still, n = it.neck.length;
+  const level = (p.rear * o.rear - bp - p.bow * o.bow) * 0.8 / n;
+  it.neck.forEach((bn, i) => { turnWorld(bn, q1.setFromAxisAngle(side, p.head * o.neckDown / n + nod + level + r * o.stretch / n)); turnWorld(bn, q1.setFromAxisAngle(up, (p.look + idle) / n)); });
+  it.tail.forEach((bn, i) => {
+    turnWorld(bn, q1.setFromAxisAngle(up, Math.sin(it.ph * (1.3 + it.gal * 5 + p.wag * 7) - i * 0.55) * (o.tailSway || 0.09) * (1 + p.wag) + (o.waddle ? -Math.sin(b - i * 0.5) * o.waddle * 1.2 * (w + r) : 0)));
+    turnWorld(bn, q1.setFromAxisAngle(side, (r * (o.tailUp || 0) - p.rear * (o.tailRear || 0)) * (i < 3 ? 1 : 0.2))); });
+  if (bp && it.tail.length) turnWorld(it.tail[0], q1.setFromAxisAngle(side, -(bp - p.rear * o.rear) * 1.05));
+  /* the legs */
+  const free = clamp(Math.abs(p.roll) / 1.1, 0, 1);
+  for (const l of it.legs) {
+    const loose = Math.max(free, l.front ? smooth(0.2, 0.7, p.rear) : 0, jump ? 1 : 0); l.loose = damp(l.loose || 0, loose, 12, dt); let G = l.now;
+    G.set(l.foot.x, height(l.foot.x, l.foot.z) + l.hi + l.fa, l.foot.z);
+    let fold = Math.sin(Math.PI * clamp(l.k, 0, 1)) * (l.fa > 0.005 ? 1 : 0) * mix(0.75, 1.1, it.gal);
+    if (l.loose > 0.01) {                                   // off the ground: carried under the body, pawing
+      const s = l.side, f = l.front, wv = it.ph * (free > 0.4 ? 5 : 2.4) + s * 1.6 + (f ? 0 : 2), jmp = jump ? 1 : 0;
+      t1.set(l.home.x, l.hi + it.L * (f ? o.tuck + jmp * 0.05 : o.tuck * 0.8), l.home.z + it.L * (jmp ? (f ? 0.3 : -0.38) : f ? 0.12 : 0.1));
+      if (bp) t1.copy(l.e0);
+      if (!jmp) { t1.y += Math.sin(wv) * it.L * 0.07; t1.z += Math.cos(wv * 0.8) * it.L * 0.08; }
+      if (f && it.waveArm === s) { t1.y += it.L * 0.95; t1.z += it.L * 0.1; t1.x += s * it.L * (0.1 + 0.3 * Math.sin(it.ph * 9)); }
+      t1.applyMatrix4(it.now); G.lerp(t1, l.loose); fold = mix(fold, f ? 0.8 : 0.4, l.loose); }
+    qL.copy(qYaw).slerp(qB, Math.max(l.loose, 0.35 * (1 - p.lie))); solve(it, l, G, qL, fold, p.lie * (1 - l.loose) * (o.flat ?? 1));
+    if (BS.log) BS.log(it, l, l.air || l.step ? 1 : 0, l.e.getWorldPosition(V()), G);
+  }
+};
+
+/* ---------- going somewhere: steer round what stands in the way ---------- */
+function move(it, dt) {
+  const {o} = it; let want = it.want, turn = 0;
+  if (it.tx !== null) {
+    let dx = it.tx - it.x, dz = it.tz - it.z; const d = Math.hypot(dx, dz); it.left = d; dx /= d || 1; dz /= d || 1;
+    for (const [x, z, r] of it.avoid || []) { const ax = it.x - x, az = it.z - z, q = Math.hypot(ax, az), k = r + 0.9 + it.v * 0.35; if (q < k && q > 0.01) { const f = (k - q) / k * 2.6; dx += ax / q * f + az / q * f * 0.6; dz += az / q * f - ax / q * f * 0.6; } }
+    turn = wrap(Math.atan2(dx, dz) - it.yaw); if (d < Math.max(0.35, it.v * 0.3) && !it.chase) { it.tx = null; want = 0; }
+    if (!it.chase) want = Math.min(want, 0.25 + d * 1.1); want *= Math.max(0.3, Math.cos(clamp(turn, -1.4, 1.4)));
+  } else { want = 0; if (it.face !== null) turn = wrap(it.face - it.yaw); if (Math.abs(turn) < 0.06) turn = 0; }
+  if (it.p.lie > 0.25 || it.p.bow > 0.35 || Math.abs(it.p.roll) > 0.2) { want = 0; turn = 0; }
+  if (it.y > 0) want = it.v;                                // nothing to push against in the air
+  it.v = damp(it.v, want, want > it.v ? o.push : 3.2, dt); if (it.v < 0.02) it.v = 0;
+  const rate = clamp(turn * 3, -1, 1) * mix(o.turn, o.turnRun, smooth(1, o.run, it.v)) * mix(0.6, 1, clamp(it.v * 1.5, 0, 1)) * (it.y > 0 ? 0.3 : 1); it.wv = damp(it.wv, rate, 7, dt);
+  it.yaw = wrap(it.yaw + it.wv * dt); it.x += Math.sin(it.yaw) * it.v * dt; it.z += Math.cos(it.yaw) * it.v * dt;
+}
+const go = (it, x, z, v) => { it.tx = x; it.tz = z; it.want = v; it.face = null; it.chase = false; it.left = 99; };
+const stop = it => { it.tx = null; it.want = 0; it.chase = false; };
+const toward = (it, x, z) => Math.atan2(x - it.x, z - it.z), leap = (it, v) => { if (it.y <= 0 && it.p.lie < 0.1) { it.vy = v; it.y = 0.021; } };
+const lookAt = (it, x, z, max = 1.1) => { const a = wrap(toward(it, x, z) - it.yaw); it.to.look = Math.abs(a) < 2.2 ? clamp(a, -max, max) : 0; };
+const plain = it => { Object.assign(it.to, {lie: 0, bow: 0, rear: 0, roll: 0, head: 0, look: 0}); it.p.wag = 0; };
+const apart = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), mine = it => Math.hypot(me.x - it.x, me.z - it.z);
+
+/* ---------- voices ---------- */
+const dest = (it, vol, far) => { const d = mine(it); if (HELL.in || d > far || !audio()) return null; return out(vol * (1 - d / far) ** 1.5); };
+function roar(it) { const d = dest(it, 0.75, 60); if (!d) return; const t = AC.currentTime; voice(t, 2.1, [88, [128, 0.25], [104, 0.6], [58, 1]], [23, 16], 0.8, d); voice(t + 0.02, 1.9, [61, [84, 0.3], [47, 1]], [17, 12], 0.7, d); hiss(t, 1.8, 420, 0.8, 0.35, d); for (let i = 0; i < 3; i++) voice(t + 2.4 + i * 0.62, 0.36, [74, [52, 1]], [20, 9], 0.45 - i * 0.1, d); }
+function purr(it) { const d = dest(it, 0.5, 9); if (!d) return; const t = AC.currentTime; for (let i = 0; i < 26; i++) hiss(t + i * 0.085, 0.07, 130 + (i % 13) * 3, 1.6, 0.5, d); }
+function huff(it, hi) { const d = dest(it, 0.35, 22); if (!d) return; hiss(AC.currentTime, 0.18, hi ? 900 : 380, 0.8, 0.5, d); }
+function bleat(it) { const d = dest(it, 0.22, 26); if (!d) return; voice(AC.currentTime, 0.34, [420, [560, 0.3], [390, 1]], [16, 26], 0.5, d); }
+
+/* ---------- the lion and his deer: the peace before the fall. They stroll, graze, rest side by side, chase each other in turn, and make up ---------- */
+const PR = BS.pride = {act: '', t: 0, c: [42.5, -43], r: 8};
+const spot = (r = PR.r) => { for (let i = 0; i < 20; i++) { const a = Math.random() * TAU, q = Math.sqrt(Math.random()) * r, x = PR.c[0] + Math.cos(a) * q, z = PR.c[1] + Math.sin(a) * q; if (onLand(x, z, 1) && !(PR.av || []).some(p => Math.hypot(p[0] - x, p[1] - z) < p[2] + 1)) return [x, z]; } return PR.c.slice(); };
+const beside = (a, b, d) => { const y = Math.atan2(b.x - a.x, b.z - a.z); return [a.x + Math.sin(y) * d, a.z + Math.cos(y) * d]; };
+const ORDER = ['stroll', 'invite', 'chase', 'swap', 'flop', 'nuzzle', 'rest', 'stretch', 'roar', 'stroll', 'drink', 'graze'];
+let L = null, D2 = null;
+function begin(act) {
+  PR.act = act; PR.t = 0; PR.n = 0; PR.go = false; plain(L); plain(D2); if (act !== 'chase' && act !== 'swap') { stop(L); stop(D2); }
+  PR.len = {stroll: rnd(12, 18), invite: 5, chase: rnd(11, 15), swap: rnd(9, 13), flop: 9, nuzzle: 11, rest: rnd(16, 24), stretch: 5, roar: 6, drink: 20, graze: rnd(9, 14), pet: 12}[act];
+}
+function flee(run, hunt, dt, vr, vh) {                      // one runs along a wavering ring and darts aside, the other comes after
+  const a = Math.atan2(run.z - PR.c[1], run.x - PR.c[0]), R = PR.r * (0.72 + 0.24 * Math.sin(PR.t * 1.1)); PR.turnIn = (PR.turnIn ?? 3) - dt;
+  const gap = apart(run, hunt); if (PR.turnIn < 0) { PR.turnIn = rnd(2.5, 5); if (gap > 3) PR.dir = -(PR.dir || 1); }
+  const b = a + (PR.dir ||= 1) * 0.75; run.tx = PR.c[0] + Math.cos(b) * R; run.tz = PR.c[1] + Math.sin(b) * R; run.chase = hunt.chase = true;
+  run.want = vr * (gap < 2.6 ? 1.18 : gap > 6 ? 0.72 : 1); hunt.want = vh * (gap < 2 ? 0.7 : 1);
+  hunt.tx = run.x + Math.sin(run.yaw) * run.v * 0.35; hunt.tz = run.z + Math.cos(run.yaw) * run.v * 0.35; lookAt(hunt, run.x, run.z, 0.5); hunt.face = null; run.face = null;
+  return gap;
+}
+function pride(dt) {
+  PR.t += dt; const t = PR.t, near = Math.min(mine(L), mine(D2)); L.p.wag = 0;
+  for (const k of [L, D2]) { const other = k === L ? D2 : L; k.avoid = PR.act === 'nuzzle' || PR.act === 'flop' ? PR.av : [...PR.av, [other.x, other.z, 0.5], [me.x, me.z, 0.6]]; if (PR.act === 'pet') k.avoid = PR.av; }
+  const wander = (k, v, pause) => { if (k.tx === null) { k.wait = (k.wait ?? rnd(0, 1.5)) - dt; if (k.wait <= 0) { k.wait = rnd(...pause); go(k, ...spot(), v); } } };
+  const eat = (k, on) => { k.to.head = on && k.tx === null && k.v < 0.1 ? ((k.ph % 7) < 5.2 ? 1 + Math.sin(k.ph * 5) * 0.03 : 0.1) : 0; };
+  switch (PR.act) {
+    case 'stroll': wander(L, 0.95, [1.5, 4]); wander(D2, 0.85, [2.5, 5]); eat(D2, true); if (L.tx === null) lookAt(L, D2.x, D2.z); else L.to.look = 0; break;
+    case 'graze': wander(D2, 0.7, [4, 7]); eat(D2, true); if (t < 1) go(L, ...spot(4), 0.9); else if (L.tx === null) { L.to.lie = t < PR.len - 2.5 ? 1 : 0; lookAt(L, D2.x, D2.z); } break;
+    case 'invite': {                                        // the lion comes close and bows: will you play?
+      if (apart(L, D2) > 3.6 && !PR.go) { go(L, ...beside(D2, L, 3), 2.2); D2.face = toward(D2, L.x, L.z); lookAt(D2, L.x, L.z); PR.t = Math.min(t, 0.5); PR.late = (PR.late || 0) + dt; if (PR.late > 9) PR.go = true; break; }
+      if (!PR.go) { PR.go = true; PR.late = 0; stop(L); PR.t = 0.5; huff(L); } L.face = toward(L, D2.x, D2.z); D2.face = toward(D2, L.x, L.z); lookAt(D2, L.x, L.z);
+      L.to.bow = t > 1 && t < 3.6 ? 1 : 0; L.p.wag = 1; if (t > 2.3 && PR.n < 1 || t > 3.4 && PR.n < 2) { PR.n++; leap(D2, 2.1); bleat(D2); } break; }
+    case 'chase': { const gap = flee(D2, L, dt, 5.3, 5.5); PR.hop = (PR.hop ?? 1.5) - dt; if (PR.hop < 0 && D2.v > 3) { PR.hop = rnd(1.2, 2.8); leap(D2, rnd(2.6, 3.5)); } if (gap < 1.7 && t > 5 && !PR.n) { PR.n = 1; huff(L); PR.len = t + 0.4; } break; }
+    case 'swap': { const gap = flee(L, D2, dt, 4.6, 4.7); PR.hop = (PR.hop ?? 1.5) - dt; if (PR.hop < 0 && D2.v > 3) { PR.hop = rnd(2, 3.5); leap(D2, rnd(2, 2.8)); } if (gap < 1.9 && t > 5) PR.len = Math.min(PR.len, t + 0.5); break; }
+    case 'flop': {                                          // out of breath: he throws himself on his back, paws in the air, and the deer hops round him
+      stop(L); L.to.lie = t > 0.6 && t < 7.6 ? 1 : 0; L.to.roll = t > 2 && t < 6.4 ? 2.75 + Math.sin(t * 2.2) * 0.25 : 0; L.to.head = 0; if (PR.n < 1 && t > 2.4) { PR.n = 1; huff(L); }
+      const a = Math.atan2(D2.x - L.x, D2.z - L.z) + 0.8; if (t < 6) { go(D2, L.x + Math.sin(a) * 3.1, L.z + Math.cos(a) * 3.1, 1.9); if (PR.n < 3 && t > 1.6 + PR.n * 1.5) { PR.n++; leap(D2, 2.2); } } else { stop(D2); D2.face = toward(D2, L.x, L.z); } break; }
+    case 'nuzzle': {                                        // head to head
+      const d = apart(L, D2); if (d > PR.touch + 0.15 && !PR.go) { L.face = toward(L, D2.x, D2.z); if (d > PR.touch + 0.5) go(D2, ...beside(L, D2, PR.touch), 1); else { D2.want = 0.4; D2.tx = L.x; D2.tz = L.z; D2.chase = true; } if (t > 7) begin('stretch'); PR.len = t + 5; break; }
+      if (!PR.go) { PR.go = true; PR.at = t; stop(D2); purr(L); } L.face = toward(L, D2.x, D2.z); D2.face = toward(D2, L.x, L.z);
+      const s = Math.sin((t - PR.at) * 1.7); L.to.look = 0.22 * s; L.to.head = 0.12 + 0.1 * Math.sin((t - PR.at) * 1.1); D2.to.look = 0.26 * s; D2.to.head = 0.42 + 0.08 * s; break; }
+    case 'rest':                                            // the lion lies down, and the deer lies down beside him
+      if (t > 0.8) L.to.lie = t < PR.len - 2 ? 1 : 0; lookAt(L, near < 12 ? me.x : D2.x, near < 12 ? me.z : D2.z, 0.8);
+      if (!PR.go && t > 1) { PR.go = true; const y = L.yaw + Math.PI / 2; go(D2, L.x + Math.sin(y) * 1.5 - Math.sin(L.yaw) * 0.2, L.z + Math.cos(y) * 1.5 - Math.cos(L.yaw) * 0.2, 1); }
+      if (PR.go && D2.tx === null && t > 2) { D2.face = L.yaw; if (Math.abs(wrap(L.yaw - D2.yaw)) < 0.25 || t > 9) D2.to.lie = t < PR.len - 3 ? 1 : 0; D2.to.look = Math.sin(t * 0.5) * 0.5; } break;
+    case 'stretch': L.to.bow = t > 0.6 && t < 3.6 ? 0.9 : 0; L.to.head = t > 1 && t < 3.4 ? -0.4 : 0; wander(D2, 0.8, [2, 4]); eat(D2, true); break;
+    case 'roar': L.to.head = t > 0.8 && t < 3.4 ? -0.75 : t < 0.8 ? 0.2 : 0; if (t > 1 && !PR.n) { PR.n = 1; roar(L); } lookAt(D2, L.x, L.z); if (t > 1.2 && PR.n < 2) { PR.n = 2; leap(D2, 1.3); } break;
+    case 'drink': {                                         // down to the stream together
+      if (!PR.go) { PR.go = true; go(L, PR.bank[0], PR.bank[1] - 1.1, 2.1); go(D2, PR.bank[0], PR.bank[1] + 1.1, 2); }
+      for (const k of [L, D2]) if (k.tx === null && t > 1) { k.face = -Math.PI / 2; k.to.head = Math.abs(wrap(k.face - k.yaw)) < 0.3 && t < PR.len - 1.5 ? 1 + Math.sin(k.ph * 6) * 0.03 : 0; } else if (t < PR.len - 6) PR.len = Math.max(PR.len, Math.min(40, t + 8)); break; }
+    case 'pet': L.face = toward(L, me.x, me.z); stop(L); lookAt(L, me.x, me.z); if (t < 2.2) L.to.head = 0.3; else { L.to.lie = t < 10.5 ? 1 : 0; L.to.roll = t > 4.5 && t < 9 ? 2.6 + Math.sin(t * 2) * 0.25 : 0; }
+      if (PR.n < 4 && t > PR.n * 2.3) { PR.n++; purr(L); } D2.face = toward(D2, L.x, L.z); lookAt(D2, L.x, L.z); break;
+  }
+  if (t > PR.len) { const i = PR.i = ((PR.i ?? -1) + 1) % ORDER.length; begin(ORDER[i]); }
+  for (const k of [L, D2]) { const d = Math.hypot(k.x - PR.c[0], k.z - PR.c[1]); if (d > PR.r + (PR.act === 'drink' ? 40 : 12)) go(k, ...PR.c, 1.2); }
+}
+
+/* ---------- the lizard: low on four legs, and now and then up on two to look about, wave, and walk a little like a man ---------- */
+const LZ = BS.lizard = {t: 0, act: 'walk', len: 6}; let Z = null;
+function lizard(dt) {
+  LZ.t += dt; const t = LZ.t, next = (a, l) => { LZ.act = a; LZ.t = 0; LZ.len = l; plain(Z); stop(Z); Z.waveArm = 0; Z.up = 0; };
+  const roam = (v, r) => { for (let i = 0; i < 12; i++) { const a = Math.random() * TAU, x = LZ.home[0] + Math.cos(a) * r, z = LZ.home[1] + Math.sin(a) * r; if (onLand(x, z, 1) && !(FOUNTAINS.inRiver && FOUNTAINS.inRiver(x, z))) return go(Z, x, z, v); } };
+  if (LZ.act === 'walk') { if (Z.tx === null) { if (t < 0.2 || Math.random() < dt * 0.8) roam(Math.random() < 0.25 ? 1.7 : 0.6, rnd(1.5, 4.5)); } Z.to.head = Math.sin(t * 0.7) * 0.15; if (Z.tx === null) Z.to.look = Math.sin(t * 0.9) * 0.6; else Z.to.look = 0; if (t > LZ.len && Z.v < 0.05) { next(LZ.force || Math.random() < 0.7 ? 'stand' : 'bask', rnd(7, 11)); LZ.force = false; } }
+  else if (LZ.act === 'bask') { Z.to.lie = t < LZ.len - 1.5 ? 1 : 0; Z.to.head = -0.35; Z.to.look = Math.sin(t * 0.6) * 0.5; if (t > LZ.len) next('walk', rnd(8, 14)); }
+  else {                                                    // up on two legs
+    Z.to.rear = t < LZ.len - 1.3 ? 1 : 0; const close = mine(Z) < 9; if (close) lookAt(Z, me.x, me.z, 0.8); else Z.to.look = Math.sin(t * 1.1) * 0.7;
+    if (close && t < 3) Z.face = toward(Z, me.x, me.z); Z.waveArm = t > 1.6 && t < 4 ? 1 : 0; if (t > 4.2 && !Z.up && Z.p.rear > 0.8) { Z.up = 1; roam(0.45, 2.5); } if (t > LZ.len - 1.6) stop(Z);
+    if (t > LZ.len) next('walk', rnd(8, 14)); }
+}
+
+/* ---------- setting out ---------- */
+const LION = {root: 'tripoRoot', spine: ['tripoSpine_0', 'tripoSpine_1', 'tripoSpine_2'], neck: ['tripoHead_0', 'tripoHead_1', 'tripoHead_2'],
+  tail: ['bone_1', 'bone_2', ...[0, 1, 2, 3, 4, 5].map(i => 'tripo1_Right_Limb_' + i)],
+  legs: [[['tripo1_Left_Limb_0', 'tripo1_Left_Limb_1', 'tripo1_Left_Limb_2', 'tripo1_Left_Limb_3'], 1, false], [['bone_27', 'bone_28', 'tripo0_Left_Limb_0', 'tripo0_Left_Limb_1', 'tripo0_Left_Limb_2'], 1, true],
+    [['RH0', 'RH1', 'RH2', 'RH3'], -1, false], [['bone_32', 'tripo0_Right_Limb_0', 'tripo0_Right_Limb_1', 'tripo0_Right_Limb_2', 'tripo0_Right_Limb_3'], -1, true]],
+  repair: S => { S.mid = ['tripo0_Left_Limb_0', 'tripo0_Right_Limb_1']; const n = mirrorLeg(S, [0, 1, 2, 3].map(i => 'tripo1_Left_Limb_' + i), ['RH0', 'RH1', 'RH2', 'RH3'], 'tripoRoot', ['bone_1', 'bone_2', 'tripo1_Right_Limb_0', 'tripo1_Right_Limb_1', 'tripo1_Right_Limb_2'], 1.4);
+    tidy(S, 'tripoRoot', ['tripo1_Left_Limb_0', 'RH0'], 'tripoSpine_0', ['tripo1_Left_Limb_3', 'RH3', 'tripo0_Left_Limb_2', 'tripo0_Right_Limb_3']); return n; },
+  stride: 0.72, strideV: 0.3, duty: 0.62, dutyRun: 0.34, trot: 1.6, run: 3.6, lift: 0.09, liftRun: 0.2, push: 2.8, turn: 1.9, turnRun: 2.3,
+  walkOff: [0, -0.25, 0.5, 0.25], trotOff: [0, 0.5, 0.5, 0], gallop: [0, 0.52, 0.9, 0.4], rock: 0.4, flex: 0.1, bow: 0.4, bowFront: 0.3, belly: 0.36, lieFront: 0.26, lieHind: 0.3,
+  rear: 0.9, mid: 0.62, dip: 0.1, neckDown: 0.95, stretch: 0.15, tuck: 0.34, tailUp: -0.16, tailSway: 0.09};
+const DEER2 = {root: 'tripoRoot', spine: ['tripoSpine_0', 'tripoSpine_1', 'tripoSpine_2', 'tripoSpine_3'], neck: ['tripoHead_0', 'tripoHead_1', 'tripoHead_2'],
+  legs: [[[0, 1, 2, 3].map(i => 'tripo1_Left_Limb_' + i), 1, false], [['bone_17', ...[0, 1, 2, 3].map(i => 'tripo0_Left_Limb_' + i)], 1, true],
+    [[0, 1, 2, 3].map(i => 'tripo1_Right_Limb_' + i), -1, false], [[...[0, 1, 2, 3].map(i => 'tripo0_Right_Limb_' + i), 'RF4'], -1, true]],
+  repair: S => { const w = n => S.bones.find(b => b.name === n).getWorldPosition(V()), d = w('tripo0_Left_Limb_3').sub(w('tripo0_Left_Limb_2')); d.x *= -1; addTip(S, 'tripo0_Right_Limb_3', 'RF4', w('tripo0_Right_Limb_3').add(d), 0.03);
+    tidy(S, 'tripoRoot', ['tripo1_Left_Limb_0', 'tripo1_Right_Limb_0'], 'tripoSpine_0', ['tripo1_Left_Limb_3', 'tripo1_Right_Limb_3', 'tripo0_Left_Limb_3', 'RF4']); return 1; },
+  straight: [['tripoHead_0', -0.15], ['tripoHead_1', -0.3], ['tripoHead_2', -0.55]],
+  stride: 0.7, strideV: 0.34, duty: 0.62, dutyRun: 0.3, trot: 1.5, run: 3.4, lift: 0.12, liftRun: 0.26, push: 3, turn: 1.8, turnRun: 2.6,
+  walkOff: [0, -0.25, 0.5, 0.25], trotOff: [0, 0.5, 0.5, 0], gallop: [0, 0.5, 0.92, 0.42], rock: 0.4, flex: 0.06, bow: 0.4, bowFront: 0.3, belly: 0.5, lieFront: 0.16, lieHind: 0.34,
+  rear: 0.9, mid: 0.8, dip: 0.24, neckDown: 1.75, stretch: 0.3, tuck: 0.42};
+const LIZ = {root: 'tripoRoot', spine: ['tripoSpine_1', 'tripoSpine_2'], neck: ['bone_67', 'tripoHead_0', 'tripoHead_1', 'tripoHead_2'], tail: [0, 1, 2, 3, 4, 5].map(i => 'tripoTail_' + i),
+  legs: [[['bone_11', 'bone_12', 'bone_13', 'bone_17'], 1, false], [[0, 1, 2].map(i => 'tripo0_Left_Limb_' + i).concat('bone_49'), 1, true],
+    [[1, 2, 3, 4].map(i => 'tripo1_Left_Limb_' + i), -1, false], [[0, 1, 2].map(i => 'tripo0_Right_Limb_' + i).concat('bone_60'), -1, true]],
+  repair: () => 0, base: 0.84, spread: 1.9, handZ: 0.05, handHi: 0.03, sprawl: 1.3, waddle: 0.13, stride: 0.22, strideV: 0.3, duty: 0.62, dutyRun: 0.5, trot: 0.8, run: 1.5, lift: 0.05, liftRun: 0.07, push: 3, turn: 1.6, turnRun: 2.4,
+  walkOff: [0, -0.3, 0.5, 0.2], trotOff: [0, 0.5, 0.5, 0], gallop: [0, 0.5, 0.5, 0], rock: 0, flex: 0, bow: 0, bowFront: 0, flat: 0, belly: 0.15, lieFront: 0.06, lieHind: 0.05,
+  rear: 0.84, mid: 0.3, dip: 0, neckDown: 0.8, stretch: 0, tuck: 0.3, tailSway: 0.05, toe: 0.6};
+const LINES = ['The lion bends his great head into your hand. Nobody has told him yet what teeth are for.',
+  'He rolls over like a kitten. The deer waits, stamping: it knows whose turn it is to be chased.', 'In this garden the lion hunts only so that he may be caught.'];
+const ZLINES = ['It gets up on two legs, looks you over, and decides that walking like you is not worth the trouble.', 'Low on four legs it is a lizard. On two, for a moment, it might be anybody.'];
+let ready = false, said = 0, zs = 0;
+function solids(x0, x1, z0, z1) {                         // what stands in the meadow at knee to shoulder height, read from the surfaces themselves
+  const cell = 0.7, hit = new Map(), p = V(), a = V(), b = V(), m = new T.Matrix4(), S = new T.Sphere();
+  const mark = (x, z) => { if (x > x0 && x < x1 && z > z0 && z < z1) { const k = Math.floor(x / cell) + ',' + Math.floor(z / cell); hit.set(k, (hit.get(k) || 0) + 1); } };
+  const scan = (o, M) => {
+    const P = o.geometry.attributes.position, I = o.geometry.index; if (!P) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+    S.copy(o.geometry.boundingSphere).applyMatrix4(M); if (!(S.radius > 0.3) || S.center.x + S.radius < x0 || S.center.x - S.radius > x1 || S.center.z + S.radius < z0 || S.center.z - S.radius > z1) return;
+    const n = I ? I.count : P.count, at = (i, v) => { const q = I ? I.getX(i) : i; return v.set(comp(P, q, 0), comp(P, q, 1), comp(P, q, 2)).applyMatrix4(M); };
+    for (let i = 0; i + 2 < n; i += 3) { at(i, p); if (p.x < x0 - 3 || p.x > x1 + 3 || p.z < z0 - 3 || p.z > z1 + 3) continue; at(i + 1, a); at(i + 2, b); if (p.distanceToSquared(a) > 36) continue;      // the ground itself
+      for (const [u, v] of [[0.33, 0.33], [0.5, 0], [0, 0.5], [0.5, 0.5], [0, 0]]) { const x = p.x + (a.x - p.x) * u + (b.x - p.x) * v, y = p.y + (a.y - p.y) * u + (b.y - p.y) * v, z = p.z + (a.z - p.z) * u + (b.z - p.z) * v, h = y - height(x, z); if (h > 0.45 && h < 1.5) mark(x, z); } }
+  };
+  edenScene.traverse(o => { if (!o.isMesh || o.isSkinnedMesh || !o.visible || o.material.transparent) return; for (let q = o; q; q = q.parent) if (q === Z?.g || walkerSet.has(q)) return;
+    if (o.isInstancedMesh) for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); scan(o, m.premultiply(o.matrixWorld).clone()); } else scan(o, o.matrixWorld); });
+  return [...hit].filter(([, n]) => n > 1).map(([k]) => { const [i, j] = k.split(',').map(Number); return [(i + 0.5) * cell, (j + 0.5) * cell, 0.45]; });
+}
+let walkerSet = new Set();
+function setup() {
+  const K = window.KIND || {}, lion = (K.lionwalk || [])[0], deer = (K.playdeer || [])[0], liz = (K.lizardwalk || [])[0];
+  if (lion && deer) {
+    L = make(lion, LION); D2 = make(deer, DEER2);
+    if (L && D2) {
+      const moves = ['piglet', 'boar', 'porcupine', 'bear', 'hound', 'deer_run', 'crane', 'lizardwalk']; walkerSet = new Set(moves.flatMap(k => K[k] || []));
+      const all = solids(26, 60, -56, -30); let best = 1e9;                      // the clearest round of meadow is their playground
+      for (let x = 34; x <= 52; x += 1) for (let z = -48; z <= -38; z += 1) { let c = Math.hypot(x - 42, z + 43) * 0.25; for (const p of all) if (Math.hypot(p[0] - x, p[1] - z) < PR.r + 0.5) c++; for (let i = 0; i < 12; i++) if (!onLand(x + Math.cos(i) * 9, z + Math.sin(i) * 9, 1)) c += 5; if (c < best) { best = c; PR.c = [x, z]; } }
+      PR.crowd = best; PR.av = all.filter(p => Math.hypot(p[0] - PR.c[0], p[1] - PR.c[1]) < PR.r + 9); [L.x, L.z] = spot(5); [D2.x, D2.z] = spot(5); for (const k of [L, D2]) for (const l of k.legs) { homeOf(k, l, 0, l.plant); l.foot.copy(l.plant); }
+      PR.touch = L.sho.z + D2.sho.z + 0.95; begin('stroll');
+      PR.bank = [PR.c[0] - PR.r, PR.c[1]]; for (let x = PR.c[0]; x > 10; x -= 0.25) if (FOUNTAINS.inRiver && FOUNTAINS.inRiver(x, PR.c[1])) { PR.bank[0] = x + L.sho.z + 0.9; break; }
+      const n = named.find(k => k.g === lion); if (n) { n.r = 2.6; n.use = () => { say(n.name, LINES[said++ % LINES.length], 5500); begin('pet'); }; }
+    } else { L = D2 = null; }
+  }
+  if (liz) { Z = make(liz, LIZ); if (Z) { LZ.home = [Z.x, Z.z]; Z.avoid = solids(Z.x - 7, Z.x + 7, Z.z - 7, Z.z + 7); const n = named.find(k => k.g === liz); if (n) n.use = () => { say(n.name, ZLINES[zs++ % ZLINES.length], 5000); LZ.t = 99; LZ.act = 'walk'; LZ.len = 0; Z.v = 0; stop(Z); LZ.force = true; }; } }
+}
+const near = (it, r) => Math.hypot(it.x - me.x, it.z - me.z) < r;
+BS.tick = dt => {
+  if (!worldReady) return; if (!ready) { ready = true; setup(); } if (HELL.in || BS.hold) return; dt = Math.min(dt, 0.05);
+  if (L) { if (PR.act === 'pet' && mine(L) > 7) begin('stroll'); pride(dt); move(L, dt); move(D2, dt); for (const k of [L, D2]) if (near(k, 110)) BS.pose(k, dt); else k.g.position.set(k.x, height(k.x, k.z), k.z); }
+  if (Z) { lizard(dt); move(Z, dt); if (near(Z, 70)) BS.pose(Z, dt); }
+};
+BS.step = dt => { if (L) { pride(dt); move(L, dt); move(D2, dt); BS.pose(L, dt); BS.pose(D2, dt); } if (Z) { lizard(dt); move(Z, dt); BS.pose(Z, dt); } };   // for tests
+BS.begin = begin; BS.make = make; BS.plain = plain; BS.go = go; BS.stop = stop; BS.leap = leap; BS.move = move;
+Object.defineProperty(BS, 'lion', {get: () => L}); Object.defineProperty(BS, 'deer', {get: () => D2}); Object.defineProperty(BS, 'liz', {get: () => Z});
+})();

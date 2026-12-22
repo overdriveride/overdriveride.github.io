@@ -602,7 +602,9 @@ const CAST = [
   {k: 'swan',   name: 'The swan', h: 0.9, at: [7, -20], r: -60, y: WATER_Y - 0.1},
   {k: 'duck',   name: 'The duck', h: 0.45, at: [-5, -18], r: 30, y: WATER_Y - 0.05},
   {k: 'bear',   name: 'The bear', h: 1.1, at: [4, -46], r: 10},
-  {k: 'lionprey', name: 'The lion with its prey', h: 1.5, at: [22, -52], r: -70},
+  // the lion and his deer play in the meadow across the stream (beasts.js)
+  {k: 'lionwalk', name: 'The lion', h: 1.45, at: [40, -44], r: 60},
+  {k: 'playdeer', name: "The lion's deer", h: 1.45, at: [44, -42], r: -80},
   {k: 'boar',   name: 'The boar', h: 0.9, at: [27, -48], r: -110},
   {k: 'porcupine', name: 'The porcupine', h: 0.6, at: [17, -46], r: -30},
   {k: 'cat',    name: 'The cat with its mouse', h: 0.55, at: [-9, 13], r: 50},
@@ -634,7 +636,7 @@ const CAST = [
   {k: 'piglet', h: 0.36, at: [31.6, -46.8], r: -170},
   {k: 'piglet', h: 0.4, at: [32.2, -49.8], r: -130},
   {k: 'hound', name: 'The long-eared hound', h: 0.85, at: [8, -35.5], r: 150},
-  {k: 'lizardbiped', name: 'The walking lizard', h: 0.95, at: [21.4, -47.6], r: -140},
+  {k: 'lizardwalk', name: 'The walking lizard', h: 1.05, at: [21.4, -47.6], r: -140},
   {k: 'sealbeast', name: 'The grey beast at the pool', h: 1.15, at: [3.9, 18.6], r: 95},
   {k: 'wingfish', name: 'The winged fish', h: 0.7, at: [10.4, 18.4], r: -60, y: WATER_Y - 0.12},
   {k: 'wingfish', h: 0.55, at: [12, 15.6], r: 120, y: WATER_Y - 0.12},
@@ -2924,7 +2926,7 @@ renderer.setAnimationLoop(() => {
   if (window.GAME && GAME.tick) GAME.tick(dt, clock.elapsedTime);   // the sin of gluttony: fruit, thorns, the hunt (game.js)
   if (window.LIFE && LIFE.tick) LIFE.tick(dt, clock.elapsedTime);   // the serpent, the reading bird (life.js)
   if (window.WATER && WATER.tick) WATER.tick(dt, clock.elapsedTime);   // swimming, the drowned grotto, the owl (water.js)
-  if (window.FOUNTAINS && FOUNTAINS.tick) FOUNTAINS.tick(dt, clock.elapsedTime); if (window.SOUNDSCAPE) SOUNDSCAPE.tick(dt, clock.elapsedTime); if (window.LAKES) LAKES.tick(dt, clock.elapsedTime); if (window.MUSHROOMS) MUSHROOMS.tick(); if (window.FRENCHGARDEN) FRENCHGARDEN.tick(dt); if (window.DAYNIGHT) DAYNIGHT.tick(dt, clock.elapsedTime); if (window.MOUNTAINS) MOUNTAINS.tick(dt, clock.elapsedTime); if (window.NIGHTGLOW) NIGHTGLOW.tick(dt, clock.elapsedTime); if (window.FALL) FALL.tick(dt, clock.elapsedTime); if (window.FEVER) FEVER.tick(dt, clock.elapsedTime); if (window.DUSK) DUSK.tick(dt, clock.elapsedTime); if (window.PERF) PERF.tick(dt); if (window.TEXLOD) TEXLOD.tick(dt); if (window.GAIT) GAIT.tick(dt); if (window.HAND) HAND.tick(dt, clock.elapsedTime); if (window.ARAUCARIA) ARAUCARIA.tick(dt, clock.elapsedTime); if (window.SANCTUARY) SANCTUARY.tick(dt, clock.elapsedTime); if (window.HEAVEN) HEAVEN.tick(dt, clock.elapsedTime);   // jets, pink fountains, the waterfall (fountains.js)
+  if (window.FOUNTAINS && FOUNTAINS.tick) FOUNTAINS.tick(dt, clock.elapsedTime); if (window.SOUNDSCAPE) SOUNDSCAPE.tick(dt, clock.elapsedTime); if (window.LAKES) LAKES.tick(dt, clock.elapsedTime); if (window.MUSHROOMS) MUSHROOMS.tick(); if (window.FRENCHGARDEN) FRENCHGARDEN.tick(dt); if (window.DAYNIGHT) DAYNIGHT.tick(dt, clock.elapsedTime); if (window.MOUNTAINS) MOUNTAINS.tick(dt, clock.elapsedTime); if (window.NIGHTGLOW) NIGHTGLOW.tick(dt, clock.elapsedTime); if (window.FALL) FALL.tick(dt, clock.elapsedTime); if (window.FEVER) FEVER.tick(dt, clock.elapsedTime); if (window.DUSK) DUSK.tick(dt, clock.elapsedTime); if (window.PERF) PERF.tick(dt); if (window.TEXLOD) TEXLOD.tick(dt); if (window.GAIT) GAIT.tick(dt); if (window.HAND) HAND.tick(dt, clock.elapsedTime); if (window.BEASTS) BEASTS.tick(dt); if (window.ARAUCARIA) ARAUCARIA.tick(dt, clock.elapsedTime); if (window.SANCTUARY) SANCTUARY.tick(dt, clock.elapsedTime); if (window.HEAVEN) HEAVEN.tick(dt, clock.elapsedTime);   // jets, pink fountains, the waterfall (fountains.js)
   if (window.EARTHGATE && EARTHGATE.tick) EARTHGATE.tick(dt, clock.elapsedTime);   // the path and gate to Earth (earthgate.js)
   if (window.SOCOTRA && SOCOTRA.tick) SOCOTRA.tick(dt);   // the far Socotra forest (socotra.js)
   if (window.WADI_SCENE && WADI_SCENE.tick) WADI_SCENE.tick(dt);   // the wadi in the back hills (wadi.js)
@@ -2965,6 +2967,7 @@ renderer.setAnimationLoop(() => {
 <script src="texlod.js"></script>
 <script src="gait.js"></script>
 <script src="hand.js"></script>
+<script src="beasts.js"></script>
 <script src="araucaria.js"></script>
 <script src="sanctuary.js"></script>
 <script src="heaven.js"></script>

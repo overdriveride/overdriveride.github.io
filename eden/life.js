@@ -127,8 +127,7 @@ function setupHerds() {
   const K = window.KIND || {};
   for (const k of ['wingfish', 'threeheadbird']) for (const g of K[k] || []) floaters.push({g, y: g.position.y, ph: Math.random() * 6});
   // wanderers: [kind, roam radius, speed, pause seconds, how it moves]
-  for (const [k, roam, speed, rest, style] of [['piglet', 3, 0.55, [1, 4], 'trot'], ['hound', 6, 0.9, [2, 6], 'trot'], ['lizardbiped', 3, 0.4, [2, 5], 'upright'],
-    ['salamander', 1.6, 0.22, [1, 5], 'crawl'], ['duck', 2.6, 0.35, [0.5, 3], 'swim'], ['swan', 3.5, 0.3, [2, 6], 'swim'],
+  for (const [k, roam, speed, rest, style] of [['piglet', 3, 0.55, [1, 4], 'trot'], ['hound', 6, 0.9, [2, 6], 'trot'], ['salamander', 1.6, 0.22, [1, 5], 'crawl'], ['duck', 2.6, 0.35, [0.5, 3], 'swim'], ['swan', 3.5, 0.3, [2, 6], 'swim'],
     ['bear', 5, 0.45, [4, 9], 'trot'], ['boar', 4, 0.5, [3, 7], 'trot'], ['porcupine', 2.5, 0.25, [2, 6], 'trot'], ['blackcurl', 2.5, 0.5, [1, 4], 'trot'],
     ['cat', 2, 0.35, [3, 8], 'trot'], ['crane', 4, 0.5, [2, 5], 'strut'], ['rabbit', 2.5, 1.4, [1.5, 5], 'hop'], ['capybara', 2.2, 0.32, [4, 10], 'trot'], ['frog', 1.2, 0.9, [2, 7], 'hop']])
     for (const g of K[k] || []) {
@@ -162,58 +161,6 @@ function idleThink(dt) {
     if (b.style === 'grazer') { pitch = (b.ph % 12) < 7 ? 0.12 + Math.sin(b.ph * 3) * 0.02 : 0; }
     b.pitch = damp(b.pitch || 0, pitch, b.style === 'bird' ? 12 : 5, dt);
     g.position.y = b.y + lift; g.rotation.set(b.pitch, b.yaw + b.look, 0, 'YXZ');
-  }
-}
-/* the lion tears at its prey: the upper part of the model (the lion) tugs back and shakes; the deer beneath stays down */
-let lion = null;
-function setupLion() {
-  const g = ((window.KIND || {}).lionprey || [])[0]; if (!g) return;
-  const meshes = []; g.traverse(o => { if (o.isMesh) meshes.push(o); }); if (!meshes.length) return;
-  lion = {g, u: [], t: 0, growl: 0};
-  for (const m of meshes) {
-    const p = m.geometry.attributes.position; let y0 = 1e9, y1 = -1e9;
-    for (let i = 0; i < p.count; i++) { const y = comp(p, i, 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-    const hh = y1 - y0; let lx = 0, lz = 0, ln = 0, dx = 0, dz = 0, dn = 0;
-    for (let i = 0; i < p.count; i++) { const y = (comp(p, i, 1) - y0) / hh;
-      if (y > 0.6) { lx += comp(p, i, 0); lz += comp(p, i, 2); ln++; } if (y < 0.25) { dx += comp(p, i, 0); dz += comp(p, i, 2); dn++; } }
-    const L = new T.Vector2(lx / ln, lz / ln), D = new T.Vector2(dx / dn, dz / dn), dir = L.clone().sub(D).normalize();
-    const piv = new T.Vector3(L.x - dir.x * hh * 0.25, y0 + hh * 0.45, L.y - dir.y * hh * 0.25);   // the shoulders, behind the head
-    const u = {uAng: {value: 0}, uYaw: {value: 0}, uBreath: {value: 0}, uY0: {value: y0 + hh * 0.3}, uY1: {value: y0 + hh * 0.7},
-      uPiv: {value: piv}, uAxis: {value: new T.Vector3(-dir.y, 0, dir.x)}, uLen: {value: hh}};
-    lion.u.push(u);
-    m.material = m.material.clone();
-    m.material.onBeforeCompile = sh => {
-      Object.assign(sh.uniforms, u);
-      sh.vertexShader = 'uniform float uAng,uYaw,uBreath,uY0,uY1,uLen;uniform vec3 uPiv,uAxis;\nvec3 rotA(vec3 v,vec3 k,float a){float c=cos(a),s=sin(a);return v*c+cross(k,v)*s+k*dot(k,v)*(1.-c);}\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-        float w = smoothstep(uY0, uY1, transformed.y);
-        vec3 d = transformed - uPiv;
-        d *= 1. + uBreath * 0.012 * w;                                   // the chest rises and falls
-        d = rotA(d, uAxis, uAng * w);                                     // dips to bite, pulls back
-        d = rotA(d, vec3(0., 1., 0.), uYaw * w * w);                       // turns its head
-        transformed = uPiv + d;`);
-    };
-    m.material.needsUpdate = true;
-  }
-}
-/* a slow cycle: dip and bite, pull back with a worrying shake, then rest, breathing, now and then looking up at whoever comes near */
-function lionThink(dt) {
-  if (!lion) return; lion.t += dt; const t = lion.t, g = lion.g;
-  const near = Math.hypot(me.x - g.position.x, me.z - g.position.z);
-  const c = t % 9;                                                     // 0-1.6 dip, 1.6-3.4 tear back, 3.4-9 rest
-  let ang = 0, yaw = 0;
-  if (c < 1.6) ang = smooth(0, 1.6, c) * 0.14;
-  else if (c < 3.4) { const k = (c - 1.6) / 1.8; ang = 0.14 * (1 - k) - Math.sin(k * Math.PI) * 0.08; yaw = Math.sin(k * Math.PI * 4) * 0.05 * Math.sin(k * Math.PI); }
-  else { ang = Math.sin((c - 3.4) * 0.6) * 0.015; }
-  if (near < 14 && c > 4) {                                             // something is coming: it lifts its head and looks
-    const want = Math.atan2(me.x - g.position.x, me.z - g.position.z) - g.rotation.y, da = Math.atan2(Math.sin(want), Math.cos(want));
-    lion.look = damp(lion.look || 0, Math.max(-0.35, Math.min(0.35, da)), 1.5, dt); lion.lift = damp(lion.lift || 0, -0.08, 1.5, dt);
-  } else { lion.look = damp(lion.look || 0, 0, 1.5, dt); lion.lift = damp(lion.lift || 0, 0, 1.5, dt); }
-  lion.ang = damp(lion.ang || 0, ang + lion.lift, 6, dt);
-  for (const u of lion.u) { u.uAng.value = lion.ang; u.uYaw.value = yaw + lion.look; u.uBreath.value = Math.sin(t * 2.1); }
-  lion.growl -= dt;
-  if (c > 1.8 && c < 2.2 && lion.growl <= 0 && near < 16 && audio()) {           // a deep growl as it tears
-    lion.growl = 6; const tt = AC.currentTime, d = out(0.5 * (1 - near / 16));
-    voice(tt, 1.1, [92, [78, 0.5], [64, 1]], [7, 18], 0.7, d); hiss(tt, 0.9, 260, 1.2, 0.3, d);
   }
 }
 const walkers2 = [], breathers = [], TURN = {piglet: Math.PI / 2, swan: Math.PI / 2};   // models whose head is not toward +z
@@ -443,11 +390,11 @@ L.tick = (dt, t) => {
     const se = named.find(n => n.name === 'The serpent'), rb = named.find(n => n.name === 'The reading bird');
     if (!se || !rb || !named.some(n => n.name === 'A unicorn drinking')) return;
     L.ready = true; S = makeSerpent(se); rb.use = readBird; rb.name = 'The reading bird  ·  E to look at its book';
-    setupHerds(); setupDeer(); setupShy(); setupIdlers(); setupLion(); setupSeal(); setupWings(); setupLizard();
+    setupHerds(); setupDeer(); setupShy(); setupIdlers(); setupSeal(); setupWings();
     if (Q.has('lifedebug')) console.info('LIFE drinkers ' + drinkers.length + ' deer ' + deerNecks.length + '/' + DEER.length + ' walkers ' + walkers2.length +
       ' unicorns ' + named.filter(n => n.name === 'A unicorn drinking').map(n => { let c = 0; n.g.traverse(x => { if (x.isBone) c++; }); return c + 'bones ' + !!n.g.userData.mix; }).join(','));
   }
-  if (!HELL.in) { herdThink(dt, t); wanderThink(dt, t); deerHeads(dt, t); shyThink(dt); idleThink(dt); lionThink(dt); sealThink(dt); wingThink(dt); lizardThink(dt); }
+  if (!HELL.in) { herdThink(dt, t); wanderThink(dt, t); deerHeads(dt, t); shyThink(dt); idleThink(dt); sealThink(dt); wingThink(dt); }
   if (S && !HELL.in) serpentThink(dt);
   if (hum.t >= 0) {                                     // the tune calms the Prince
     hum.t += dt; if (window.GAME) GAME.dread = Math.max(0, GAME.dread - dt * 0.25);
@@ -502,57 +449,4 @@ function wingThink(dt) {
   }
 }
 
-/* ---------- the walking lizard: no skeleton, so its arms swing in the shader, from the shoulders. Walking, they swing
-   against each other like a man's; stopped, they sway, and now and then the raised hand waves. ---------- */
-const lizards = [];
-function setupLizard() {
-  for (const g of (window.KIND || {}).lizardbiped || []) {
-    const L = {g, u: [], ph: Math.random() * 9, wave: 0, next: 4 + Math.random() * 6, w: walkers2.find(w => w.g === g)};
-    g.traverse(m => {
-      if (!m.isMesh) return;
-      const p = m.geometry.attributes.position; let y0 = 1e9, y1 = -1e9;
-      for (let i = 0; i < p.count; i++) { const y = comp(p, i, 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-      const hh = y1 - y0;
-      // the chest: the middle of a band at shoulder height, taken twice to shed the arms
-      const band = [], mid = (lo, hi) => { let x = 0, z = 0, n = 0; for (let i = 0; i < p.count; i++) { const yn = (comp(p, i, 1) - y0) / hh; if (yn > lo && yn < hi) band.push(i); } return band; };
-      mid(0.5, 0.6);
-      let cx = 0, cz = 0; for (const i of band) { cx += comp(p, i, 0); cz += comp(p, i, 2); } cx /= band.length; cz /= band.length;
-      let nx = 0, nz = 0, n = 0; for (const i of band) { const x = comp(p, i, 0), z = comp(p, i, 2); if (Math.hypot(x - cx, z - cz) < hh * 0.1) { nx += x; nz += z; n++; } }
-      if (n) { cx = nx / n; cz = nz / n; }
-      const u = {uA: {value: new T.Vector2()}, uB: {value: new T.Vector2()}, uC: {value: new T.Vector2(cx, cz)}, uShY: {value: y0 + hh * 0.6},
-        uW0: {value: hh * 0.085}, uW1: {value: hh * 0.14}, uSh: {value: hh * 0.1}, uYh: {value: y0 + hh * 0.5}, uH: {value: hh}};
-      L.u.push(u);
-      m.material = m.material.clone();
-      m.material.onBeforeCompile = sh => {
-        Object.assign(sh.uniforms, u);
-        sh.vertexShader = 'uniform vec2 uA,uB,uC;uniform float uShY,uW0,uW1,uSh,uYh,uH;\nvec3 rotA(vec3 v,vec3 k,float a){float c=cos(a),s=sin(a);return v*c+cross(k,v)*s+k*dot(k,v)*(1.-c);}\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-          float side = transformed.x - uC.x;
-          float w = smoothstep(uW0, uW1, abs(side)) * smoothstep(uYh - uH * 0.04, uYh + uH * 0.04, transformed.y) * smoothstep(uC.y - uH * 0.3, uC.y - uH * 0.12, transformed.z);   // the arms (not the tail behind)
-          vec3 piv = vec3(uC.x + sign(side) * uSh, uShY, uC.y);
-          vec3 d = transformed - piv;
-          bool r = side > 0.;
-          d = rotA(d, vec3(1., 0., 0.), (r ? uA.x : uA.y) * w);           // swings forward and back
-          d = rotA(d, vec3(0., 0., 1.), (r ? uB.x : uB.y) * w);           // lifts and lowers
-          transformed = piv + d;`);
-      };
-      m.material.needsUpdate = true;
-    });
-    if (L.u.length) lizards.push(L);
-  }
-}
-function lizardThink(dt) {
-  for (const L of lizards) {
-    const k = L.w ? Math.min(1, L.w.v / L.w.speed) : 0, ph = L.w ? L.w.ph * 6 : (L.ph += dt * 3);
-    L.ph += dt;
-    const swing = Math.sin(ph) * 0.55 * k + Math.sin(L.ph * 1.3) * 0.08 * (1 - k);   // with each stride; a slow sway when it stands
-    L.next -= dt; if (k < 0.2 && L.next <= 0 && !L.wave) { L.wave = 0.001; L.next = 6 + Math.random() * 8; }
-    let wave = 0;
-    if (L.wave) { L.wave += dt; const e = Math.min(1, L.wave / 0.4) * Math.min(1, Math.max(0, (2.6 - L.wave) / 0.4)); wave = e * (0.35 + Math.sin(L.wave * 11) * 0.3); if (L.wave > 2.6) L.wave = 0; }
-    if (Q.has('lizardtest')) { const v = +Q.get('lizardtest'); for (const u of L.u) { u.uA.value.set(v, -v); u.uB.value.set(-0.5, 0); } continue; }   // test: arms held
-    for (const u of L.u) {
-      u.uA.value.set(swing, -swing);
-      u.uB.value.set(-0.25 * k - wave, -0.15 * k + Math.sin(L.ph * 0.9) * 0.05);   // the raised arm comes down a little as it walks; the wave
-    }
-  }
-}
 })();
