@@ -9,6 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Eden: a walk in Bosch's garden</title>
 <script src="lang.js"></script>
+<script src="stats.js"></script>
 <meta name="description" content="Eden: walk into the left panel of Bosch's Garden of Earthly Delights, in 3D in your browser, on a computer or a phone.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Eden: walk into Bosch's Garden of Earthly Delights">
@@ -43,7 +44,7 @@ canvas:active{cursor:grabbing}
 <body>
 <canvas id="view"></canvas>
 <h1 id="title">Eden</h1>
-<div id="help"><kbd>W A S D</kbd> or arrows to walk, <kbd>Shift</kbd> to run, drag to look. <kbd>E</kbd> or click to greet whoever is near. <kbd>F</kbd> before God to pay respects. <kbd>H</kbd> hides this.</div>
+<div id="help"><kbd>W A S D</kbd> or arrows to walk, <kbd>Shift</kbd> to run, drag to look. <kbd>E</kbd> or click to greet whoever is near. <kbd>F</kbd> before God to pay respects. <kbd>H</kbd> hides this. <a href="CREDITS.txt" target="_blank" rel="noopener" style="color:inherit;opacity:.7">Sound credits</a></div>
 <div id="near" hidden></div>
 <div id="say" hidden></div>
 <div id="fade"></div>
@@ -2870,12 +2871,12 @@ function unicornSounds(dt) {                             // hooves in time with 
   }
   U.voiceIn = (U.voiceIn ?? 6) - dt;
   if (U.voiceIn <= 0) {
-    U.voiceIn = 7 + Math.random() * 12;
+    U.voiceIn = 11 + Math.random() * 17;                 // a horse is quiet most of the time
     const r = Math.random();
-    if (U.riding && !U.horse) (sp > 3 && r < 0.35 ? SOUND.whinny : SOUND.snort)(0.9);
+    if (U.riding && !U.horse) (sp > 3 && r < 0.12 ? SOUND.whinny : SOUND.snort)(0.8);
     else if (U.state === 'graze') { if (r < 0.6) SOUND.snort(0.6); }
-    else if (U.state === 'pet') (r < 0.5 ? SOUND.nicker : SOUND.snort)();
-    else if (r < 0.25) SOUND.whinny(0.7); else if (r < 0.6) SOUND.snort(0.6);
+    else if (U.state === 'pet') (r < 0.75 ? SOUND.nicker : SOUND.snort)();
+    else if (r < 0.12) SOUND.whinny(0.7); else if (r < 0.35) SOUND.nicker(0.6); else if (r < 0.65) SOUND.snort(0.6);
   }
   if (U.riding && sp > 7.5 && !U.galloped) { U.galloped = true; SOUND.whinny(); }   // a cry as it breaks into a gallop
   if (sp < 5) U.galloped = false;
@@ -3100,6 +3101,7 @@ renderer.setAnimationLoop(() => {
 <script src="sanctuary.js"></script>
 <script src="heaven.js"></script>
 <script src="soundscape.js"></script>
+<script src="horsevoice.js"></script>
 <script src="mobile.js"></script>
 </body>
 </html>

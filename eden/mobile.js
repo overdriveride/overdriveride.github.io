@@ -132,7 +132,7 @@ const start = document.createElement('div'); start.id = 'start';
 start.innerHTML = '<div class="two"><div class="l"><i></i><b>Left thumb: walk</b><span>Push the circle where you want to go. Push it to the edge to run.</span></div>' +
   '<div class="r"><i>' + HAND + '</i><b>Right thumb: look</b><span>Drag on the right side to look around and choose your way.</span></div></div>' +
   '<small>Use both at once: the left walks, the right turns. Tap someone, or Use, to greet. Pet the unicorn or a horse, then tap Ride.</small>' +
-  '<div class="go">Tap to enter</div>' + (alone || canFill && !INSIDE ? '' : '<small>' + (INSIDE ? 'For the whole screen, open this page in your browser from the menu of this app.' : 'For the whole screen on an iPhone: Share, then Add to Home Screen.') + '</small>');
+  '<div class="go">Tap to enter</div>' + (alone || canFill && !INSIDE ? '' : '<small>' + (INSIDE ? 'For the whole screen, open this page in your browser from the menu of this app.' : 'For the whole screen on an iPhone: Share, then Add to Home Screen.') + '</small>') + '<small><a href="CREDITS.txt" target="_blank" rel="noopener" style="color:inherit" onclick="event.stopPropagation()" onpointerdown="event.stopPropagation()" ontouchend="event.stopPropagation()">Sound credits</a></small>';
 if (!Q.has('shot')) document.body.appendChild(start);
 start.addEventListener('pointerdown', e => e.stopPropagation());
 start.addEventListener('click', () => { start.remove(); audio(); wide(); });

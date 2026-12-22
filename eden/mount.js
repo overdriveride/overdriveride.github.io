@@ -7,10 +7,11 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), pick = L => L[Math.floor
 let ready = false, beat = 0, voiceIn = 6;
 const PET = ['It lowers its head and breathes on your hand.', 'It leans its warm neck against you.', 'It swishes its tail and stays where it is.'];
 const WILD = ['It lets you touch its neck, and trembles.', 'It smells your hand for a long time. It is making up its mind.'];
-const hoof = v => { if (!AC) return; const t = AC.currentTime, d = out(0.3 * v), o = AC.createOscillator(), g = AC.createGain(); o.frequency.setValueAtTime(105 + Math.random() * 30, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.09); g.gain.setValueAtTime(0.9, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12); o.connect(g); g.connect(d); o.start(t); o.stop(t + 0.15); hiss(t, 0.06, 2500, 0.8, 0.2, d); };
-const nicker = () => { if (!audio()) return; const t = AC.currentTime, d = out(0.5); voice(t, 0.7, [135, [122, 0.5], [106, 1]], [11, 25], 0.5, d); hiss(t, 0.6, 400, 2, 0.15, d); };
-const snort = () => { if (!AC) return; const t = AC.currentTime, d = out(0.4); hiss(t, 0.28, 700, 1.2, 0.6, d); hiss(t + 0.2, 0.35, 500, 1.2, 0.45, d); };
-const whinny = () => { if (!audio()) return; const t = AC.currentTime, d = out(0.4); voice(t, 1.5, [480, [900, 0.18], [830, 0.4], [570, 0.75], [350, 1]], [16, 70], 0.6, d); hiss(t, 1.5, 1800, 1.5, 0.12, d); };
+const real = (k, v) => { const H = window.HORSEVOICE; if (!H || !AC || !(H.ready || k === 'hoof')) return false; const m = U.horse; H[k](v, m && m.small ? 0.7 : 1); return true; };      // recorded horses (horsevoice.js); what follows answers until they have arrived
+const hoof = v => { if (!AC || real('hoof', v)) return; const t = AC.currentTime, d = out(0.3 * v), o = AC.createOscillator(), g = AC.createGain(); o.frequency.setValueAtTime(105 + Math.random() * 30, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.09); g.gain.setValueAtTime(0.9, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12); o.connect(g); g.connect(d); o.start(t); o.stop(t + 0.15); hiss(t, 0.06, 2500, 0.8, 0.2, d); };
+const nicker = () => { if (!audio() || real('nicker', 0.9)) return; const t = AC.currentTime, d = out(0.5); voice(t, 0.7, [135, [122, 0.5], [106, 1]], [11, 25], 0.5, d); hiss(t, 0.6, 400, 2, 0.15, d); };
+const snort = () => { if (!AC || real('snort', 0.8)) return; const t = AC.currentTime, d = out(0.4); hiss(t, 0.28, 700, 1.2, 0.6, d); hiss(t + 0.2, 0.35, 500, 1.2, 0.45, d); };
+const whinny = () => { if (!audio() || real('whinny', 0.85)) return; const t = AC.currentTime, d = out(0.4); voice(t, 1.5, [480, [900, 0.18], [830, 0.4], [570, 0.75], [350, 1]], [16, 70], 0.6, d); hiss(t, 1.5, 1800, 1.5, 0.12, d); };
 
 function setup() {
   for (const h of BEASTS.herd) if (h.kind === 'steed' || h.kind === 'wild') {

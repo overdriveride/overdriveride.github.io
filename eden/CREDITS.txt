@@ -1,0 +1,9 @@
+Eden: sounds made by others
+
+Voices of the unicorn and the horses (snd/horse.js)
+  Sound examples s003 and s004 of: Lemasson A, Remeuf K, Trabalon M, Cuir F, Hausberger M (2015),
+  "Mares Prefer the Voices of Highly Fertile Stallions", PLoS ONE 10(2): e0118468.
+  https://commons.wikimedia.org/wiki/File:Mares-Prefer-the-Voices-of-Highly-Fertile-Stallions-pone.0118468.s003.oga
+  https://commons.wikimedia.org/wiki/File:Mares-Prefer-the-Voices-of-Highly-Fertile-Stallions-pone.0118468.s004.oga
+  Licence: Creative Commons Attribution 4.0, https://creativecommons.org/licenses/by/4.0/
+  Changes: cut into pieces, filtered, played at other speeds.
