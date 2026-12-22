@@ -101,7 +101,7 @@ function makeWaterfall() {
   jets.push(makeJet(new T.Vector3(x, top - 0.3, rowZ[0] + 0.3), new T.Vector3(0, 0.2, 1), 1.2, 90, 0.8, poolY));   // spray from the lip
   const mist = [];
   named.push({g: sheet, name: 'The waterfall', r: 2.5});
-  // animals come to the water: herons and egrets at the edge, ducks on the pool, ibex and a white deer nearby
+  // animals come to the water: herons and egrets at the edge, ducks on the pool, a white deer nearby (the ibex walks there by himself: beasts.js)
   const put = (k, dx, dz, h, yaw, onWater) => {
     const src = (K[k] || [])[0]; if (!src) return;
     const c = src.clone(true); c.scale.multiplyScalar(h); const px = x + dx, pz2 = pz + dz;
@@ -109,7 +109,7 @@ function makeWaterfall() {
   };
   put('heron', -3.8, 1.5, 1, 1.2); put('egret', 4.1, 0.6, 1.1, -1.8); put('egret3', 3.4, 2.8, 1, -2.4);
   put('duck', -1, 0.5, 1, 0.8, true); put('duck', 1.4, -1, 0.9, 2.6, true);
-  put('ibex', -6.5, 4.5, 1, 0.6); put('whitedeer', 6.8, 4, 1, -2.2); put('rabbit', -5, 6.5, 1, 0.3); put('frog', 2.6, 4.4, 1, 3);
+  put('whitedeer', 6.8, 4, 1, -2.2); put('rabbit', -5, 6.5, 1, 0.3); put('frog', 2.6, 4.4, 1, 3);
   return {sheet, mist, x, front, poolY, pz, top};
 }
 

@@ -1,50 +1,33 @@
 /* ---------- the life of the bay below the Socotra cliffs: a humpback whale that breathes, dives and now and then throws herself out of
-   the water, a pod of dolphins that race and leap, crabs on the white sand. No models: lofted here, and bent by their own shaders as they
+   the water, a pod of dolphins that race and leap, crabs on the white sand. Bent by their own shaders as they
    swim. Stand at the cliff's edge and call her (E). Tests: ?bay puts you there. ---------- */
 (() => {
 const BY = window.BAY = {};
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), R = (a, b) => a + Math.random() * (b - a), TAU = Math.PI * 2, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const LOOK = [116.5, 14]; let SEA = -7.4, ready = false, whale = null, pod = [], crabs = null, drops = null, D = [], rings = [];
 
-/* ---------- a body lofted along z (nose at +z): [z, half width, half height, centre height] ---------- */
-function loft(P, seg, paint) {
-  const pos = [], col = [], idx = [], c = new T.Color(), n = 56, cur = k => { const f = k * (P.length - 1), i = Math.min(P.length - 2, Math.floor(f)), t = f - i, a = P[Math.max(0, i - 1)], b = P[i], d = P[i + 1], e = P[Math.min(P.length - 1, i + 2)]; return b.map((v, j) => 0.5 * (2 * v + (d[j] - a[j]) * t + (2 * a[j] - 5 * v + 4 * d[j] - e[j]) * t * t + (3 * v - a[j] - 3 * d[j] + e[j]) * t * t * t)); };
-  for (let i = 0; i <= n; i++) { const [z, w, h, y] = cur(i / n); for (let j = 0; j <= seg; j++) { const a = j / seg * TAU, s = Math.sin(a), k = Math.cos(a); pos.push(s * Math.max(0.001, w), y + k * Math.max(0.001, h), z); paint(c, z, k, s, w); col.push(c.r, c.g, c.b); } }
-  for (let i = 0; i < n; i++) for (let j = 0; j < seg; j++) { const a = i * (seg + 1) + j, b = a + seg + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
-  return {pos, col, idx};
+/* ---------- the bodies: sculpted models (m/whale.js, m/dolphin.js), fetched when you first head for the sea; a wave runs down them as they swim ---------- */
+async function sculpt(k, len, mid) {                       // the model with its nose at +z, len metres long; mid: how far down its box the spine lies
+  await new Promise(q => { const t = document.createElement('script'); t.src = 'm/' + k + '.js'; t.onload = t.onerror = q; document.body.append(t); });
+  const d = atob(GLB[k]), b = new Uint8Array(d.length); delete GLB[k]; for (let i = 0; i < d.length; i++) b[i] = d.charCodeAt(i);
+  const gltf = await new Promise((q, e) => loader.parse(b.buffer, '', q, e)); let m = null; gltf.scene.updateMatrixWorld(true); gltf.scene.traverse(o => { if (o.isMesh && !m) m = o; });
+  const g = m.geometry, P = g.attributes.position, N = g.attributes.normal, n = P.count, p = new Float32Array(n * 3), q = new Float32Array(n * 3), v = V(), nm = new T.Matrix3().getNormalMatrix(m.matrixWorld), bx = new T.Box3();
+  for (let i = 0; i < n; i++) { v.set(comp(P, i, 0), comp(P, i, 1), comp(P, i, 2)).applyMatrix4(m.matrixWorld); bx.expandByPoint(v); v.toArray(p, i * 3); v.set(comp(N, i, 0), comp(N, i, 1), comp(N, i, 2)).applyMatrix3(nm).normalize().toArray(q, i * 3); }
+  const f = len / (bx.max.z - bx.min.z), x0 = (bx.min.x + bx.max.x) / 2, z0 = (bx.min.z + bx.max.z) / 2, y0 = bx.max.y - (bx.max.y - bx.min.y) * mid; for (let i = 0; i < n; i++) { p[i * 3] = (p[i * 3] - x0) * f; p[i * 3 + 1] = (p[i * 3 + 1] - y0) * f; p[i * 3 + 2] = (p[i * 3 + 2] - z0) * f; }
+  g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('normal', new T.BufferAttribute(q, 3)); g.computeBoundingSphere(); g.boundingSphere.radius *= 1.3; return {g, m: m.material, len};
 }
-// a fin: an outline in its own plane, thick in the middle, thin at the edge
-function fin(G, outline, m, thick, colour) { const c = new T.Color(colour), n = outline.length, o = G.pos.length / 3, mid = outline.reduce((q, p) => [q[0] + p[0] / n, q[1] + p[1] / n], [0, 0]), v = V();
-  const put = (x, y, z, k = 1) => { v.set(x, y, z).applyMatrix4(m); G.pos.push(v.x, v.y, v.z); G.col.push(c.r * k, c.g * k, c.b * k); };
-  for (const [x, z] of outline) put(x, 0, z, 0.9); for (const [x, z] of outline) put(mid[0] + (x - mid[0]) * 0.55, thick, mid[1] + (z - mid[1]) * 0.55); for (const [x, z] of outline) put(mid[0] + (x - mid[0]) * 0.55, -thick, mid[1] + (z - mid[1]) * 0.55, 1.5); put(mid[0], thick, mid[1]); put(mid[0], -thick, mid[1], 1.5);
-  const t = o + n, b = o + 2 * n, T0 = o + 3 * n; for (let i = 0; i < n; i++) { const j = (i + 1) % n; G.idx.push(o + i, o + j, t + i, o + j, t + j, t + i, t + i, t + j, T0, o + j, o + i, b + i, b + j, o + j, b + i, b + j, b + i, T0 + 1); } }
-const smoothLine = (p, n = 26) => { const c = new T.CatmullRomCurve3(p.map(([x, z]) => V(x, 0, z)), true); return c.getPoints(n).slice(0, n).map(q => [q.x, q.z]); };
-const place = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1) => new T.Matrix4().compose(V(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz, 'YXZ')), V(sx, 1, 1));
-function finish(G, len, rough, bump) {
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(G.pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(G.col.map(v => Math.pow(v, 2.1)), 3)); g.setIndex(G.idx); g.computeVertexNormals();
-  const m = new T.MeshStandardMaterial({vertexColors: true, roughness: rough, metalness: 0.05, side: T.DoubleSide}), U = {beat: {value: 0}, amp: {value: 1}, arch: {value: 0}};
-  m.onBeforeCompile = s => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float beat,amp,arch;').replace('#include <begin_vertex>', `vec3 transformed=position;float bk=clamp((${(len * 0.18).toFixed(2)}-position.z)/${(len * 0.68).toFixed(2)},0.,1.);transformed.y+=sin(beat-bk*2.2)*bk*bk*amp*${(len * 0.085).toFixed(3)}-arch*position.z*position.z*${(0.9 / len).toFixed(4)};float fo=smoothstep(${(len * 0.09).toFixed(2)},${(len * 0.3).toFixed(2)},abs(position.x));transformed.y+=sin(beat*.5)*fo*${(len * 0.02).toFixed(3)};`); };
-  m.customProgramCacheKey = () => 'bay' + len; const o = new T.Mesh(g, m); o.castShadow = true; const top = new T.Group(); top.add(o); top.visible = false; edenScene.add(top); return {g: top, U, mesh: o};
+function swimmer(B, rough) {
+  const {len} = B, m = B.m.clone(), U = {beat: {value: 0}, amp: {value: 1}, arch: {value: 0}}; m.roughness = rough; m.metalness = 0; m.side = T.FrontSide; if (m.map) m.map.anisotropy = 4;
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float beat,amp,arch;').replace('#include <begin_vertex>', `vec3 transformed=position;float bk=clamp((${(len * 0.18).toFixed(2)}-position.z)/${(len * 0.68).toFixed(2)},0.,1.);transformed.y+=sin(beat-bk*2.2)*bk*bk*amp*${(len * 0.085).toFixed(3)}-arch*position.z*position.z*${(0.9 / len).toFixed(4)};float fo=smoothstep(${(len * 0.09).toFixed(2)},${(len * 0.26).toFixed(2)},abs(position.x));transformed.y+=sin(beat*.5)*fo*${(len * 0.03).toFixed(3)};`); };
+  m.customProgramCacheKey = () => 'bay' + len; const o = new T.Mesh(B.g, m); o.castShadow = true; const top = new T.Group(); top.add(o); top.visible = false; edenScene.add(top); return {g: top, U, mesh: o};
 }
-function makeWhale() {
-  const dark = new T.Color('#27333d'), mid = new T.Color('#3d4c57'), pale = new T.Color('#dfe3e0'), groove = new T.Color('#8d9799');
-  const G = loft([[7.1, 0.05, 0.05, 0.12], [6.9, 0.5, 0.26, 0.1], [6, 0.95, 0.68, 0.02], [4.6, 1.28, 1.14, -0.08], [2.6, 1.5, 1.42, -0.12], [0.6, 1.46, 1.42, -0.05], [-1.6, 1.12, 1.14, 0.08], [-3.6, 0.66, 0.76, 0.2], [-5.4, 0.28, 0.42, 0.26], [-6.5, 0.13, 0.24, 0.26], [-7, 0.06, 0.1, 0.26]], 48, (c, z, k, s, w) => {
-    c.copy(dark).lerp(mid, 0.5 + 0.5 * Math.sin(z * 3.1 + s * 5) * Math.sin(z * 1.3)); const belly = smooth(-0.28, -0.6, k) * smooth(-2.6, 0.4, z); if (belly > 0) c.lerp(Math.sin(Math.asin(clamp(s, -1, 1)) * 34) > -0.1 ? pale : groove, belly * 0.92); if (z > 4.6 && k > 0.2 && Math.sin(z * 23) * Math.sin(s * 19) > 0.86) c.set('#9aa39f'); });
-  const flip = smoothLine([[0, 0.45], [1.4, 0.35], [3, -0.35], [4.3, -1.5], [4.5, -2], [3.9, -1.9], [2.6, -1.25], [1.2, -0.75], [0, -0.55]], 34);                    // the long white wings of a humpback
-  for (const s of [-1, 1]) fin(G, flip, place(s * 1.15, -0.62, 3.1, 0, 0, s * -0.42, s), 0.13, '#8f9da1');
-  const fluke = smoothLine([[0, 0.55], [0.9, 0.35], [2, -0.35], [2.75, -1.15], [2.2, -1.12], [1.1, -0.95], [0.12, -0.72]], 30); for (const s of [-1, 1]) fin(G, fluke, place(0, 0.26, -6.75, 0, 0, 0, s), 0.085, '#2b3740');
-  fin(G, smoothLine([[-0.8, 0.0], [0.1, 0.25], [0.75, 0.62], [1.05, 0.5], [0.95, 0.1], [0.9, -0.05]], 18), place(0, 0.98, -2.2, 0, Math.PI / 2, Math.PI / 2, 1).multiply(new T.Matrix4().makeRotationX(0)), 0.07, '#26323b');
-  whale = finish(G, 14, 0.38); for (const s of [-1, 1]) { const e = new T.Mesh(new T.SphereGeometry(0.075, 10, 8), new T.MeshStandardMaterial({color: '#0a0c0e', roughness: 0.1})); e.position.set(s * 1.12, -0.28, 4.75); whale.g.add(e); }
+async function makeWhale() {
+  whale = swimmer(await sculpt('whale', 14, 0.4), 0.42);
   Object.assign(whale, {a: 1.2, t: 0, act: 'swim', len: 10, y: -1, pitch: 0, roll: 0, n: 0, c: [183, 8], r: 13});
 }
-function makeDolphins() {
-  const top = new T.Color('#4d6272'), side = new T.Color('#93a7b3'), belly = new T.Color('#f0f1ec');
-  for (let i = 0; i < (window.MOBILE ? 4 : 6); i++) {
-    const G = loft([[1.32, 0.012, 0.012, -0.03], [1.28, 0.04, 0.03, -0.03], [1.08, 0.055, 0.05, -0.02], [0.98, 0.13, 0.14, 0.02], [0.78, 0.2, 0.215, 0.03], [0.35, 0.26, 0.275, 0.01], [-0.1, 0.24, 0.265, 0.01], [-0.55, 0.14, 0.18, 0.03], [-0.95, 0.055, 0.085, 0.04], [-1.15, 0.025, 0.04, 0.04]], 28, (c, z, k, s) => { const w = k + Math.sin(z * 3.2) * 0.14; c.copy(belly).lerp(side, smooth(-0.45, -0.1, w)).lerp(top, smooth(0.15, 0.5, w)); });
-    for (const s of [-1, 1]) { fin(G, smoothLine([[0, 0.12], [0.2, 0.05], [0.42, -0.16], [0.4, -0.22], [0.2, -0.13], [0, -0.08]], 16), place(s * 0.17, -0.12, 0.48, 0, 0, s * -0.6, s), 0.022, '#42525f'); fin(G, smoothLine([[0, 0.12], [0.18, 0.05], [0.36, -0.16], [0.26, -0.15], [0.02, -0.08]], 16), place(0, 0.04, -1.13, 0, 0, 0, s), 0.018, '#42525f'); }
-    fin(G, smoothLine([[-0.24, 0], [0, 0.14], [0.2, 0.34], [0.27, 0.32], [0.2, 0.12], [0.2, -0.02]], 16), place(0, 0.24, 0.02, 0, Math.PI / 2, Math.PI / 2, 1), 0.02, '#42525f');
-    const d = finish(G, 2.5, 0.25); for (const s of [-1, 1]) { const e = new T.Mesh(new T.SphereGeometry(0.02, 8, 6), new T.MeshStandardMaterial({color: '#0a0c0e', roughness: 0.1})); e.position.set(s * 0.165, 0.0, 0.86); d.g.add(e); }
-    d.g.scale.setScalar(R(1.05, 1.35)); Object.assign(d, {off: i * 0.13 + R(-0.03, 0.03), side: R(-2.2, 2.2), ph: R(0, 6), per: R(3.4, 4.6), high: R(1.3, 2.5), was: -1, spin: 0}); pod.push(d); }
+async function makeDolphins() {
+  const B = await sculpt('dolphin', 2.5, 0.57);
+  for (let i = 0; i < (window.MOBILE ? 4 : 6); i++) { const d = swimmer(B, 0.3); d.g.scale.setScalar(R(1.05, 1.35)); Object.assign(d, {off: i * 0.13 + R(-0.03, 0.03), side: R(-2.2, 2.2), ph: R(0, 6), per: R(3.4, 4.6), high: R(1.3, 2.5), was: -1, spin: 0}); pod.push(d); }
 }
 
 /* ---------- splashes, rings of foam, breath ---------- */
@@ -77,7 +60,7 @@ function whaleTick(dt) {
     const v0 = 13.2, g = 6.4; y = -10 + v0 * t - g * t * t / 2; const vy = v0 - g * t; pitch = -clamp(0.42 + vy * 0.075, -0.25, 1.25); roll = smooth(1.1, 3.2, t) * 1.9; amp = 0.3; arch = -0.25 * smooth(0.4, 1.6, t); sp = 0.05; const p = w.g.position; if (y > -5 && vy > -5) for (let i = 0; i < 7; i++) { const q = D[di = (di + 1) % D.length], s = V(R(-1.2, 1.2), R(-1.2, 0.6), R(-6, 5)).applyMatrix4(w.g.matrixWorld); if (s.y < SEA) continue; q.l = R(0.7, 1.6); q.g = 9; q.p.copy(s); q.v.set(R(-1, 1), vy * 0.35, R(-1, 1)); }   // the sea pouring off her
     if (w.n === 0 && y > -5) { w.n = 1; splash(p.x, p.z, 5, 110); } if (w.n === 1 && vy < 0 && y < -0.4) { w.n = 2; for (const q of [-4, 0, 4]) { const s = V(0, 0, q).applyMatrix4(w.g.matrixWorld); splash(s.x, s.z, 7.5, 110); } } if (w.n === 2 && y < -7) { next('deep', R(4, 7)); w.n = 1; w.snap = true; } }
   const leap = w.act === 'breach'; w.a += sp * dt; w.y = leap ? y : damp(w.y, y, w.act === 'rise' ? 2.6 : 1.6, dt); w.pitch = damp(w.pitch, pitch, leap ? 6 : 2, dt); w.roll = damp(w.roll, roll, leap ? 5 : 0.7, dt); w.arch = damp(w.arch || 0, arch, 2, dt); w.amp = damp(w.amp || 0.5, amp, 2, dt);
-  const x = w.c[0] + Math.cos(w.a) * w.r, z = w.c[1] + Math.sin(w.a) * w.r; w.g.position.set(x, SEA + w.y, z); w.g.rotation.set(w.pitch, -w.a, w.roll, 'YXZ'); w.U.beat.value += dt * (0.9 + w.amp * 1.5); w.U.amp.value = w.amp; w.U.arch.value = w.arch; w.g.updateMatrixWorld();
+  const x = w.c[0] + Math.cos(w.a) * w.r, z = w.c[1] + Math.sin(w.a) * w.r; w.g.position.set(x, SEA + w.y, z); w.g.rotation.set(w.pitch, -w.a, w.roll, 'YXZ'); w.U.beat.value += dt * (0.9 + w.amp * 1.5); w.U.amp.value = w.amp; w.U.arch.value = w.arch + 0.3; w.g.updateMatrixWorld();
 }
 const track = u => { const a = u * TAU; return [166 + Math.cos(a) * 8 + Math.sin(a * 2) * 2, 8 + Math.sin(a) * 16]; };
 let lap = 0;
@@ -104,12 +87,14 @@ function crabTick(dt, t) { crabs.L.forEach((c, i) => { c.w -= dt; if (c.w < 0) {
   crabs.m.setMatrixAt(i, cm.compose(V(c.x, Math.max(SEA, height(c.x, c.z)) + 0.04 + (v ? Math.abs(Math.sin(t * 26 + i)) * 0.015 : 0), c.z), cq.setFromAxisAngle(UP, -c.dir), V(c.s, c.s, c.s))); }); crabs.m.instanceMatrix.needsUpdate = true; }
 
 const LINES = ['Something as long as a house turns over in the blue, and looks up at you with an eye the size of an apple.', 'She sings, and you feel it in your ribs before you hear it. The song is older than the garden.', 'You call, and the whole sea seems to take a breath.'];
-let said = 0;
+let said = 0, sent = false;
+const fail = (f, e) => { console.warn('bay', f.name, e); (BY.err ||= []).push(f.name + ' ' + e.message); };
 BY.dbg = () => ({whale, pod, crabs, LOOK});
 BY.tick = (dt, t) => {
-  if (!ready) { if (!worldReady || !window.SOCOTRA || SOCOTRA.SEA_Y === undefined) return; ready = true; SEA = SOCOTRA.SEA_Y; { const far = z => Math.min(9, ...SOCOTRA.cliff.map(([a, b]) => Math.hypot(a - LOOK[0], b - z))); let best = 14; for (let z = 4; z <= 24; z += 0.5) if (far(z) - Math.abs(z - 14) * 0.08 > far(best) - Math.abs(best - 14) * 0.08) best = z; LOOK[1] = best; }   /* a gap between the trees */ for (const f of [makeSpray, makeWhale, makeDolphins, makeCrabs]) try { f(); } catch (e) { console.warn('bay', f.name, e); (BY.err ||= []).push(f.name + ' ' + e.message); }
-    const o = new T.Object3D(); o.position.set(LOOK[0], height(...LOOK), LOOK[1]); edenScene.add(o); named.push({g: o, name: 'Call the whale', r: 7, use: () => { BY.call = true; if (whale.act === 'swim') whale.t = 99; say('The whale', LINES[said++ % LINES.length], 6000); song(); }}); if (Q.has('bay')) { me.x = LOOK[0]; me.z = LOOK[1]; me.yaw = -Math.PI / 2; } }
-  if (BY.err || HELL.in || (window.SANCTUARY && SANCTUARY.in)) return; dt = Math.min(dt, 0.05); const near = me.x > 40; whale.g.visible = near; for (const d of pod) d.g.visible = near; crabs.m.visible = me.x > 85; if (!near) return;
-  whaleTick(dt); podTick(dt, t); sprayTick(dt); if (crabs.m.visible) crabTick(dt, t);
+  if (!ready) { if (!worldReady || !window.SOCOTRA || SOCOTRA.SEA_Y === undefined) return; ready = true; SEA = SOCOTRA.SEA_Y; { const far = z => Math.min(9, ...SOCOTRA.cliff.map(([a, b]) => Math.hypot(a - LOOK[0], b - z))); let best = 14; for (let z = 4; z <= 24; z += 0.5) if (far(z) - Math.abs(z - 14) * 0.08 > far(best) - Math.abs(best - 14) * 0.08) best = z; LOOK[1] = best; }   /* a gap between the trees */ for (const f of [makeSpray, makeCrabs]) try { f(); } catch (e) { fail(f, e); }
+    const o = new T.Object3D(); o.position.set(LOOK[0], height(...LOOK), LOOK[1]); edenScene.add(o); named.push({g: o, name: 'Call the whale', r: 7, use: () => { if (!whale) return; BY.call = true; if (whale.act === 'swim') whale.t = 99; say('The whale', LINES[said++ % LINES.length], 6000); song(); }}); if (Q.has('bay')) { me.x = LOOK[0]; me.z = LOOK[1]; me.yaw = -Math.PI / 2; } }
+  if (BY.err || HELL.in || (window.SANCTUARY && SANCTUARY.in)) return; dt = Math.min(dt, 0.05); if (!sent && me.x > 25) { sent = true; makeWhale().catch(e => fail(makeWhale, e)); makeDolphins().catch(e => fail(makeDolphins, e)); }   // on the way there
+  const near = me.x > 40; if (whale) whale.g.visible = near; for (const d of pod) d.g.visible = near; crabs.m.visible = me.x > 85; if (!near) return;
+  if (whale) whaleTick(dt); podTick(dt, t); sprayTick(dt); if (crabs.m.visible) crabTick(dt, t);
 };
 })();

@@ -351,7 +351,7 @@ function sprayTick(dt) {                                    // a shower from the
 const DAYS = {elephant: [['roam', 5, 14], ['eat', 5, 13], ['look', 2, 6], ['trumpet', 1, 5.5]], calf: [['roam', 5, 6], ['eat', 2, 8], ['romp', 3, 6], ['trumpet', 1, 4.5]],
   bear: [['roam', 5, 12], ['eat', 4, 9], ['stand', 2, 8], ['lie', 2, 16], ['scratch', 2, 8]], cub: [['roam', 4, 5], ['romp', 4, 6], ['stand', 3, 5], ['scratch', 3, 7], ['eat', 1, 5]],
   deer: [['roam', 5, 11], ['eat', 7, 13], ['look', 2, 5], ['lie', 1, 18], ['romp', 1, 5]], tame: [['roam', 4, 10], ['eat', 7, 14], ['look', 2, 6], ['lie', 1, 16]], steed: [['drink', 8, 12], ['look', 3, 6], ['roam', 3, 8], ['eat', 2, 10], ['shake', 2, 3.5]],
-  wild: [['roam', 5, 12], ['eat', 5, 12], ['look', 2, 5], ['romp', 4, 9], ['shake', 1, 3.5]], liz: [['roam', 5, 9], ['stand', 3, 8], ['lie', 3, 12]],
+  wild: [['roam', 5, 12], ['eat', 5, 12], ['look', 2, 5], ['romp', 4, 9], ['shake', 1, 3.5]], goat: [['roam', 5, 10], ['eat', 5, 10], ['look', 3, 6], ['romp', 2, 5], ['lie', 2, 15]], stag: [['roam', 5, 12], ['eat', 4, 11], ['look', 3, 6], ['lie', 1, 16]], liz: [['roam', 5, 9], ['stand', 3, 8], ['lie', 3, 12]],
   boar: [['roam', 5, 10], ['eat', 6, 12], ['romp', 1, 6], ['scratch', 1, 7], ['lie', 1, 14]]};
 function choose(h, act) {
   const it = h.it; plain(it); stop(it); if (it.trunk) it.trunk.ta = it.trunk.tc = it.trunk.tr = 0; h.t = 0; h.n = 0; h.wait = 0;
@@ -421,7 +421,16 @@ const HORSE = Object.assign({}, STEED, {root: 'tripoRoot', spine: ['tripoSpine_1
 const UNI = Object.assign({}, STEED, {root: 'tripoRoot', spine: ['tripoSpine_1'], neck: ['tripoHead_0', 'tripoHead_1', 'tripoHead_2'],
   legs: [[['bone_15', 'bone_16', 'bone_17', 'HL3'], 1, false], [[1, 2, 3].map(i => 'tripo0_Right_Limb_' + i).concat('FL3'), 1, true], [['bone_19', 'bone_20', 'bone_21', 'HR3'], -1, false], [[1, 2, 3].map(i => 'tripo0_Left_Limb_' + i).concat('FR3'), -1, true]],
   repair: S => { hoof(S, [['bone_17', 'HL3'], ['bone_21', 'HR3'], ['tripo0_Right_Limb_3', 'FL3'], ['tripo0_Left_Limb_3', 'FR3']]); return 0; }});
-const HLINES = {wild: ['Nobody has ever ridden this one. It looks at you as if you might be the wind.'], liz: ['It has stood under these trees since before they bled.'], deer: ['It lets you come this close, and no closer.'], tame: ['It goes on grazing. You are part of the garden, like the grass.'],elephant: ['She lifts her trunk, considers you, and gives you a rainbow.', 'She smells you slowly from head to foot, and will know you again in sixty years.'], calf: ['He tries to trumpet like his mother. It comes out as a squeak, and he looks round to see who did it.'],
+// the rig gave this stag no front legs at all: shoulder, elbow, knee and fetlock, and the skin of the legs handed over to them
+const foreLegs = (S, spine, root, hip) => {
+  const w = n => S.bones.find(q => q.name === n).getWorldPosition(V()), r0 = w(root), K = (w(hip).y - r0.y) / 0.363, at = (x, y, z) => V(r0.x + x * K, r0.y + (y - 0.071) * K, r0.z + z * K), P = S.bones.find(q => q.name === spine), J = [[0.42, 0.11], [0.32, 0.066], [0.193, 0.086], [0.06, 0.092]];
+  const id = [1, -1].map(s => { let p = P; return J.map(([y, z], i) => { p = addBone(S, (s > 0 ? 'FL' : 'FR') + i, p, at(s * (i ? 0.056 : 0.05), y, z)); return S.bones.indexOf(p); }); });
+  let done = 0; for (let i = 0; i < S.n; i++) {
+    const x = (S.pos[i * 3] - r0.x) / K, y = (S.pos[i * 3 + 1] - r0.y) / K + 0.071, z = (S.pos[i * 3 + 2] - r0.z) / K, k = smooth(0.41, 0.3, y) * smooth(0.075, 0.05, Math.abs(z - 0.088)) * (y < 0.29 ? 1 : smooth(0.01, 0.035, Math.abs(x))); if (k < 0.02) continue; done++;
+    const L = id[x > 0 ? 0 : 1], ks = smooth(0.35, 0.29, y), kk = smooth(0.215, 0.17, y), kf = smooth(0.075, 0.045, y), leg = [[L[0], (1 - ks)], [L[1], ks * (1 - kk)], [L[2], kk * (1 - kf)], [L[3], kf]].filter(e => e[1] > 0.001).map(e => [e[0], e[1] * k]);
+    const old = [0, 1, 2, 3].map(c => [S.idx[i * 4 + c], S.wt[i * 4 + c] * (1 - k)]).filter(e => e[1] > 0.001), all = [...leg, ...old].sort((a, c) => c[1] - a[1]).slice(0, 4), t = all.reduce((q, e) => q + e[1], 0) || 1; for (let c = 0; c < 4; c++) { S.idx[i * 4 + c] = all[c] ? all[c][0] : 0; S.wt[i * 4 + c] = all[c] ? all[c][1] / t : 0; } }
+  return done; };
+const HLINES = {goat: ['It has climbed everything there is to climb here, and is wondering about you.'], stag: ['The roots in his antlers are still looking for earth. When he sleeps, they find it.'],wild: ['Nobody has ever ridden this one. It looks at you as if you might be the wind.'], liz: ['It has stood under these trees since before they bled.'], deer: ['It lets you come this close, and no closer.'], tame: ['It goes on grazing. You are part of the garden, like the grass.'],elephant: ['She lifts her trunk, considers you, and gives you a rainbow.', 'She smells you slowly from head to foot, and will know you again in sixty years.'], calf: ['He tries to trumpet like his mother. It comes out as a squeak, and he looks round to see who did it.'],
   bear: ['She stands up to see you better. Then she sees you, and sits down again: only a person.'], cub: ['The cub falls over on purpose, and waits for you to laugh.'], boar: ['The boar has dug up half of paradise looking for one mushroom. He is perfectly happy.']};
 let hs = 0;
 function setupHerd(K, all) {
@@ -445,6 +454,8 @@ function setupHerd(K, all) {
   for (const g of K.playdeer || []) if (g !== D2?.g && far(g)) woods(g, DEER2, 'tame', 6, 0.85);
   for (const g of K.horse || []) if (far(g)) woods(g, HORSE, 'wild', 11, 1.1);
   for (const g of (K.lizardwalk || []).slice(1)) woods(g, LIZ, 'liz', 5, 0.6);
+  for (const g of K.stagwalk || []) { const h = join(g, STAG, 'stag', 8, 0.8), d = h && gardenDetail.find(q => q.mesh === h.it.sk); if (d) d.levels = d.levels.map(() => d.levels[0]); }   // simplified, his antlers take every triangle and his shins vanish
+  for (const g of K.ibexwalk || []) far(g) ? woods(g, GOAT, 'goat', 8, 0.75) : join(g, GOAT, 'goat', 5, 0.7);
   const mk = (K.monkey || [])[0]; if (mk && BS.seat) Object.assign(mk.userData, {seat: BS.seat - 0.1, face: 0});
 }
 const unseen = it => !BS.hold && !near(it, 9) && (it.x - me.x) * -Math.sin(me.yaw) + (it.z - me.z) * -Math.cos(me.yaw) < 0;   // behind you: a few poses a second are enough
@@ -474,6 +485,22 @@ const DEER2 = {root: 'tripoRoot', spine: ['tripoSpine_0', 'tripoSpine_1', 'tripo
   stride: 0.7, strideV: 0.34, duty: 0.62, dutyRun: 0.3, trot: 1.5, run: 3.4, lift: 0.12, liftRun: 0.26, push: 3, turn: 1.8, turnRun: 2.6,
   walkOff: [0, -0.25, 0.5, 0.25], trotOff: [0, 0.5, 0.5, 0], gallop: [0, 0.5, 0.92, 0.42], rock: 0.4, flex: 0.06, bow: 0.4, bowFront: 0.3, belly: 0.5, lieFront: 0.16, lieHind: 0.34,
   rear: 0.9, mid: 0.8, dip: 0.24, neckDown: 1.75, stretch: 0.3, tuck: 0.42};
+const STAG = Object.assign({}, DEER2, {root: 'tripoRoot', spine: ['tripoSpine_0', 'tripoSpine_1'], neck: ['tripoHead_0', 'tripoHead_1'], tail: ['bone_26', 'bone_27'], tailUp: 0,
+  legs: [[['bone_18', 'bone_19', 'bone_20', 'bone_21'], 1, false], [['FL0', 'FL1', 'FL2', 'FL3'], 1, true], [['bone_22', 'bone_23', 'bone_24', 'bone_25'], -1, false], [['FR0', 'FR1', 'FR2', 'FR3'], -1, true]], repair: S => { const n = foreLegs(S, 'tripoSpine_0', 'tripoRoot', 'bone_18'); const by = n => S.bones.find(q => q.name === n), at = n => by(n).getWorldPosition(V()), ix = n => S.bones.indexOf(by(n)), H = at('bone_18').y;      // the shins hung partly on joints in the back
+    const legs = [[18, 19, 20, 21], [22, 23, 24, 25]].map(l => ({x: at('bone_' + l[3]).x, z: at('bone_' + l[3]).z, i: l.map(q => ix('bone_' + q)), y: l.map(q => at('bone_' + q).y)}));
+    for (let i = 0; i < S.n; i++) { const y = S.pos[i * 3 + 1], z = S.pos[i * 3 + 2], x = S.pos[i * 3], L = Math.abs(x - legs[0].x) < Math.abs(x - legs[1].x) ? legs[0] : legs[1]; if (z > L.z * 0.55 || y > H * 0.68) continue;
+      const m = H * 0.07, h = smooth(L.y[2] + m, L.y[2] - m, y), f = smooth(L.y[3] + m, L.y[3] - m * 0.4, y), k = smooth(H * 0.68, H * 0.58, y), W = [[L.i[1], k * (1 - h)], [L.i[2], k * h * (1 - f)], [L.i[3], k * f]];
+      for (let c = 0; c < 4; c++) W.push([S.idx[i * 4 + c], S.wt[i * 4 + c] * (1 - k)]); const m2 = new Map(); for (const [q, w] of W) m2.set(q, (m2.get(q) || 0) + w); const T4 = [...m2].sort((p, q) => q[1] - p[1]).slice(0, 4), t = T4.reduce((q, e) => q + e[1], 0) || 1; for (let c = 0; c < 4; c++) { S.idx[i * 4 + c] = T4[c] ? T4[c][0] : 0; S.wt[i * 4 + c] = T4[c] ? T4[c][1] / t : 0; } }
+    tidy(S, 'tripoRoot', ['bone_18', 'bone_22'], 'tripoSpine_0', ['bone_21', 'bone_25', 'FL3', 'FR3']); return n; },
+  stride: 0.85, strideV: 0.36, girth: 0.8, push: 1.8, turn: 1.0, turnRun: 1.6, mid: 0.8, neckDown: 1.3, straight: []});
+// the rig gave the goat a second left hind leg on top of the first, and no joint between neck and head
+const GOAT = Object.assign({}, DEER2, {root: 'tripoRoot', spine: ['tripoSpine_0', 'tripoSpine_1'], neck: ['tripoHead_0', 'HD'], neckW: [1.75, -0.4], neckDown: 1.45, dip: 0.16, tail: ['bone_31', 'bone_32'], tailUp: 0, straight: [],
+  legs: [[[1, 2, 3, 4].map(i => 'tripo1_Left_Limb_' + i), 1, false], [[0, 1, 2, 3].map(i => 'tripo0_Left_Limb_' + i), 1, true], [['bone_15', 'bone_16', 'bone_17', 'bone_18'], -1, false], [[0, 1, 2, 3].map(i => 'tripo0_Right_Limb_' + i), -1, true]],
+  repair: S => { const id = n => S.bones.findIndex(q => q.name === n), to = new Map([25, 26, 27, 28].map((n, i) => [id('bone_' + n), id('tripo1_Left_Limb_' + (i + 1))])); for (let i = 0; i < S.n * 4; i++) if (to.has(S.idx[i])) S.idx[i] = to.get(S.idx[i]);
+    const nb = S.bones[id('tripoHead_0')], p = nb.getWorldPosition(V()), K = (p.y - S.bones[id('tripoRoot')].getWorldPosition(V()).y) / 0.472, d = V(0, 0.183, 0.186).multiplyScalar(K), i0 = id('tripoHead_0'); addBone(S, 'HD', nb, p.clone().add(d)); const i1 = id('HD'), LL = d.lengthSq();
+    for (let i = 0; i < S.n; i++) for (let c = 0; c < 4; c++) if (S.idx[i * 4 + c] === i0 && S.wt[i * 4 + c] > 0) { const k = smooth(0.78, 1.12, ((S.pos[i * 3 + 1] - p.y) * d.y + (S.pos[i * 3 + 2] - p.z) * d.z) / LL); if (k <= 0) continue; if (k >= 1) { S.idx[i * 4 + c] = i1; continue; } let e = 0; for (let j = 1; j < 4; j++) if (S.wt[i * 4 + j] < S.wt[i * 4 + e]) e = j; if (e === c) continue; const w = S.wt[i * 4 + c], lost = S.wt[i * 4 + e]; S.idx[i * 4 + e] = i1; S.wt[i * 4 + e] = w * k + lost; S.wt[i * 4 + c] = w * (1 - k); }
+    tidy(S, 'tripoRoot', ['tripo1_Left_Limb_1', 'bone_15'], 'tripoSpine_0', ['tripo1_Left_Limb_4', 'bone_18', 'tripo0_Left_Limb_3', 'tripo0_Right_Limb_3']); return 1; },
+  stride: 0.5, strideV: 0.3, girth: 0.55, run: 3, trot: 1.3, lift: 0.1, liftRun: 0.22, push: 2.4});
 const LIZ = {root: 'tripoRoot', spine: ['tripoSpine_1', 'tripoSpine_2'], neck: ['bone_67', 'tripoHead_0', 'tripoHead_1', 'tripoHead_2'], tail: [0, 1, 2, 3, 4, 5].map(i => 'tripoTail_' + i),
   legs: [[['bone_11', 'bone_12', 'bone_13', 'bone_17'], 1, false], [[0, 1, 2].map(i => 'tripo0_Left_Limb_' + i).concat('bone_49'), 1, true],
     [[1, 2, 3, 4].map(i => 'tripo1_Left_Limb_' + i), -1, false], [[0, 1, 2].map(i => 'tripo0_Right_Limb_' + i).concat('bone_60'), -1, true]],
