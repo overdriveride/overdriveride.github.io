@@ -311,11 +311,14 @@ function setupShy() {
   for (const k of ['blackbird', 'egret', 'egret3']) for (const g of K[k] || [])
     if (g.parent === edenScene && g.position.z < -50) shy.push({g, home: g.position.clone(), yaw: g.rotation.y, state: 'ground', t: 0,
       r: 7 + Math.random() * 7, hgt: 13 + Math.random() * 14, a: 0, w: (0.35 + Math.random() * 0.25) * (Math.random() < 0.5 ? 1 : -1), ph: Math.random() * 6, from: new T.Vector3(), c: CASTLE, near: 11, far: 24});
-  // the small birds by Adam and Eve: the hooded crow, magpie, hoopoe and kingfisher flit up and circle over their own spot
-  for (const k of ['crow', 'magpie', 'hoopoe', 'kingfisher']) for (const g of K[k] || [])
-    if (g.parent === edenScene) shy.push({g, home: g.position.clone(), yaw: g.rotation.y, state: 'ground', t: 0,
+  // the small birds by Adam and Eve (and the red-tailed bird): the hooded crow, magpie, hoopoe and kingfisher flit up and circle over their own spot
+  for (const k of ['crow', 'magpie', 'hoopoe', 'kingfisher', 'redtail']) for (const g of K[k] || [])
+    if (g.parent === edenScene) shy.push({g, home: g.position.clone(), yaw: g.rotation.y, state: 'ground', t: 0, pitch: k === 'redtail' ? 0.4 : -0.2,   // the red-tail tips forward so its long tail trails
       r: 3.5 + Math.random() * 3, hgt: 5 + Math.random() * 4, a: 0, w: (0.6 + Math.random() * 0.3) * (Math.random() < 0.5 ? 1 : -1), ph: Math.random() * 6, from: new T.Vector3(),
       c: [g.position.x, g.position.z], near: 4.5, far: 9, lone: 30});
+  // the spiny bird is made in flight, wings spread: it glides round and round over its spot and never lands
+  for (const g of K.flatbird || []) if (g.parent === edenScene) shy.push({g, home: g.position.clone(), yaw: g.rotation.y, state: 'circle', t: 0, always: true, pitch: 0.05,
+    r: 3 + Math.random() * 2, hgt: 2.6 + Math.random() * 1.5, a: Math.random() * 6.28, w: 0.45 * (Math.random() < 0.5 ? 1 : -1), ph: Math.random() * 6, from: new T.Vector3(), c: [g.position.x, g.position.z], near: 0, far: 0});
 }
 function flutter(n) { if (!audio()) return; const t = AC.currentTime, d = out(0.3); for (let i = 0; i < n; i++) hiss(t + Math.random() * 0.6, 0.12, 1800 + Math.random() * 1500, 2, 0.35, d); }
 const orbitP = new T.Vector3();
@@ -340,14 +343,14 @@ function shyThink(dt) {
       if (b.t > 3) { b.state = 'circle'; b.t = 0; }
     } else if (b.state === 'circle') {
       g.position.copy(orbitP);
-      if ((b.self && b.t > 6) || (b.t > (b.c === CASTLE ? 10 : 5) && dist > b.far)) { b.state = 'down'; b.t = 0; b.from.copy(g.position); }
+      if (!b.always && ((b.self && b.t > 6) || (b.t > (b.c === CASTLE ? 10 : 5) && dist > b.far))) { b.state = 'down'; b.t = 0; b.from.copy(g.position); }
     } else if (b.state === 'down') {                      // glide back to where it stood
       const k = smooth(0, 4, b.t); g.position.lerpVectors(b.from, b.home, k);
       if (dist < b.near) { b.state = 'up'; b.t = 0; b.self = false; b.from.copy(g.position); }
       if (b.t > 4) { b.state = 'ground'; b.self = false; g.position.copy(b.home); g.rotation.set(0, b.yaw, 0); continue; }
     }
     const yaw = Math.atan2(g.position.x - px, g.position.z - pz);
-    if (g.position.x !== px || g.position.z !== pz) g.rotation.set(-0.2, yaw, -Math.sign(b.w) * 0.3 + Math.sin(b.ph * 16) * 0.12, 'YXZ');   // banking, wings a-flutter
+    if (g.position.x !== px || g.position.z !== pz) g.rotation.set(b.pitch ?? -0.2, yaw, -Math.sign(b.w) * 0.3 + (b.always ? Math.sin(b.ph * 1.3) * 0.08 : Math.sin(b.ph * 16) * 0.12), 'YXZ');   // a glider sways, the rest flutter   // banking, wings a-flutter
   }
   if (spooked) flutter(Math.min(14, spooked * 3));
 }

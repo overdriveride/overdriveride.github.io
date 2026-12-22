@@ -2856,7 +2856,7 @@ renderer.setAnimationLoop(() => {
   if (window.GAME && GAME.tick) GAME.tick(dt, clock.elapsedTime);   // the sin of gluttony: fruit, thorns, the hunt (game.js)
   if (window.LIFE && LIFE.tick) LIFE.tick(dt, clock.elapsedTime);   // the serpent, the reading bird (life.js)
   if (window.WATER && WATER.tick) WATER.tick(dt, clock.elapsedTime);   // swimming, the drowned grotto, the owl (water.js)
-  if (window.FOUNTAINS && FOUNTAINS.tick) FOUNTAINS.tick(dt, clock.elapsedTime);   // jets, pink fountains, the waterfall (fountains.js)
+  if (window.FOUNTAINS && FOUNTAINS.tick) FOUNTAINS.tick(dt, clock.elapsedTime); if (window.SOUNDSCAPE) SOUNDSCAPE.tick(dt, clock.elapsedTime);   // jets, pink fountains, the waterfall (fountains.js)
   if (window.EARTHGATE && EARTHGATE.tick) EARTHGATE.tick(dt, clock.elapsedTime);   // the path and gate to Earth (earthgate.js)
   if (window.SOCOTRA && SOCOTRA.tick) SOCOTRA.tick(dt);   // the far Socotra forest (socotra.js)
   if (window.WADI_SCENE && WADI_SCENE.tick) WADI_SCENE.tick(dt);   // the wadi in the back hills (wadi.js)
@@ -2884,6 +2884,7 @@ renderer.setAnimationLoop(() => {
 <script src="earthgate.js"></script>
 <script src="socotra.js"></script>
 <script src="wadi.js"></script>
+<script src="soundscape.js"></script>
 <script src="mobile.js"></script>
 </body>
 </html>

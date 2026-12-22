@@ -138,6 +138,7 @@ function river(sx, sz, sy) {
   const mat = new T.MeshStandardMaterial({map: flowTex, roughness: 0.08, metalness: 0.15, transparent: true, opacity: 0.9, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2});
   const m = new T.Mesh(geo, mat); m.receiveShadow = true; edenScene.add(m);
   const pts = []; for (let i = 0; i <= 200; i++) { const u = i / 200, p = curve.getPointAt(u); pts.push([p.x, p.z, 0.6 + u * 0.5 + 0.2]); }
+  F.riverDist = (x, z) => { let b = 1e9; for (const [px, pz, h] of pts) b = Math.min(b, Math.hypot(px - x, pz - z) - h); return Math.max(0, b); };
   F.inRiver = (x, z, m = 0.4) => pts.some(([px, pz, h]) => (px - x) ** 2 + (pz - z) ** 2 < (h + m) ** 2);   // the walkers keep out of it
   // pebbles along its banks
   const peb = new T.MeshStandardMaterial({color: '#8a8f86', roughness: 0.9, flatShading: true}), pg = new T.DodecahedronGeometry(0.12, 0);
