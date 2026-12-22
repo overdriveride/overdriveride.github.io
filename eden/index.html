@@ -984,10 +984,12 @@ canvas.addEventListener('pointermove', e => {
   if (!drag) return;
   const [x, y] = at(e), dx = x - drag.x, dy = y - drag.y;
   drag.moved += Math.abs(dx) + Math.abs(dy);
-  me.yaw -= dx * 0.004; me.pitch = Math.max(-1.2, Math.min(1.2, me.pitch - dy * 0.004));
+  const k = window.MOBILE ? MOBILE.lookK : 1;            // a phone's screen is small: its swipes turn further
+  me.yaw -= dx * 0.004 * k; me.pitch = Math.max(-1.2, Math.min(1.2, me.pitch - dy * 0.004 * k * 0.75));
   drag.x = x; drag.y = y;
 });
-canvas.addEventListener('pointerup', () => { if (drag && drag.moved < 6) greet(); drag = null; });
+canvas.addEventListener('pointerup', () => { if (drag && drag.moved < (window.MOBILE ? 16 : 6)) greet(); drag = null; });   // a finger wobbles: a tap is still a tap
+canvas.addEventListener('pointercancel', () => { drag = null; });
 
 /* ---------- the unicorn: walks its meadow, stands with its head held high, grazes,
    and comes over to be petted when you are near. Tripo only gives a walk for four-legged

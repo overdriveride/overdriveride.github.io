@@ -4,7 +4,7 @@
 (() => {
 const touch = Q.has('touch') || matchMedia('(pointer: coarse)').matches || ('ontouchstart' in window && navigator.maxTouchPoints > 0);
 if (!touch) return;
-const MB = window.MOBILE = {on: true};
+const MB = window.MOBILE = {on: true, lookK: 2};
 document.documentElement.classList.add('touch');
 
 /* ---- a lighter renderer: fewer pixels, no shadows, a shorter view ---- */
@@ -19,6 +19,7 @@ if (edenScene.fog) { edenScene.fog.near = 45; edenScene.fog.far = 190; }
 const css = document.createElement('style');
 css.textContent = `
 html.touch #help{display:none}
+html.touch #sin,html.touch #title,html.touch #near,html.touch #say,html.touch #tips{pointer-events:none}   /* look-drags pass through the boxes to the view */
 html.touch #title{font-size:24px;top:max(10px,env(safe-area-inset-top));left:14px}
 html.touch #sin{transform:scale(.72);transform-origin:top right}
 html.touch #near{bottom:auto;top:20%;font-size:15px}
@@ -72,6 +73,7 @@ document.body.appendChild(pad);
 /* ---- show only the buttons that mean something right now ---- */
 let tick = 0;
 MB.tick = dt => {
+  if (!drag && (keys.KeyW || keys.KeyS) && !(U && U.riding)) me.pitch += (-0.05 - me.pitch) * Math.min(1, dt * 1.2);   // walking, the view levels itself
   tick -= dt; if (tick > 0) return; tick = 0.25;
   const n = window.nearest || (typeof nearest !== 'undefined' ? nearest : null);
   const riding = U && U.riding, nearU = U && Math.hypot(me.x - U.x, me.z - U.z) < 5 && (U.pets || 0) >= 2;
@@ -86,7 +88,7 @@ MB.tick = dt => {
 /* ---- a short first-time tip in place of the keyboard help ---- */
 const tips = document.createElement('div'); tips.id = 'tips';
 tips.innerHTML = 'Left thumb: walk (push to the edge to run). Drag anywhere to look. Tap someone, or press <b>Use</b>, to greet them or eat.';
-document.body.appendChild(tips); setTimeout(() => tips.remove(), 9000); tips.addEventListener('pointerdown', () => tips.remove());
+document.body.appendChild(tips); setTimeout(() => tips.remove(), 9000); addEventListener('pointerdown', () => tips.remove(), {once: true});
 
 /* ---- turn the phone sideways, as the bike game does: held upright, a card asks for it ("or tap here, and the game turns itself").
    A tap goes fullscreen and holds the screen sideways where the browser allows; where it cannot (iPhones), the game turns its own
