@@ -92,11 +92,14 @@ function playTune() {
     o.connect(g); o2.connect(g); g.connect(d); o.start(t); o2.start(t); o.stop(t + dur * 1.7); o2.stop(t + dur * 1.7); t += dur;
   }
 }
+let story = false;
 function readBird() {
+  if (story && window.CAVE) { story = CAVE.read(named.find(n => n.use === readBird).g); return; }      // the cave, page after page
   reads++;
+  if (reads === 4 || (reads > 4 && reads % 5 === 0)) { story = window.CAVE && CAVE.read(named.find(n => n.use === readBird).g); return; }
   if (reads < 3) { say('The reading bird', READS[reads - 1], 5000); return; }
   if (reads === 3 || reads % 4 === 0) {
-    say('The reading bird', READS[2] + '<br>It clears its throat and sings it for you.' +
+    say('The reading bird', READS[2] + '<br>It clears its throat and sings it for you.' + (reads === 3 ? '<br>Ask once more, and it will read you the story of the cave.' : '') +
       (hum.have ? '' : '<br><small>Secret found: the hell score. In hell, press M to hum it once, and the Prince will forget your smell for a while.</small>'), 9000);
     hum.have = true; playTune();
   } else say('The reading bird', MORE[reads % MORE.length], 6000);

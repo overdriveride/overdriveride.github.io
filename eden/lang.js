@@ -349,6 +349,7 @@ const PT = {
   "The path down to the beach": "O caminho para a praia",
   "The beach": "A praia",
   "White sand, and the first sea. Nobody has ever left a footprint here. Yours are the only ones.": "Areia branca, e o primeiro mar. Ninguém jamais deixou uma pegada aqui. As suas são as únicas.",
+  "Ask once more, and it will read you the story of the cave.": "Peça mais uma vez, e ele lerá para você o mito da caverna.",
   // the phone
   "Walk": "Andar",
   "Look": "Olhar",
