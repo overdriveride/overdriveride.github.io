@@ -147,9 +147,9 @@ W.tick = (dt, t) => {
     return;
   }
   if (HELL.in || (U && U.riding)) { W.speedK = 1; underwater(false); return; }
-  const floor = height(me.x, me.z), deep = WATER_Y - floor;
+  const floor = height(me.x, me.z), WL = COVE.on(me.x, me.z) ? COVE.sea : WATER_Y, deep = WL - floor;
   W.swim = deep > 0.7;
-  if (!W.swim) { W.dive = 0; W.speedK = deep > 0.2 ? 0.75 : 1; underwater(false); if (deep > 0.2) camera.position.y = Math.max(camera.position.y - deep * 0.5, WATER_Y + 1.2); return; }   // wading
+  if (!W.swim) { W.dive = 0; W.speedK = deep > 0.2 ? 0.75 : 1; underwater(false); if (deep > 0.2) camera.position.y = Math.max(camera.position.y - deep * 0.5, WL + 1.2); return; }   // wading
   const down = keys.Space || Q.has('dive');               // ?dive: test, stay down
   W.dive = Q.has('dive') ? 1 : damp(W.dive, down ? 1 : 0, down ? 1.6 : 1.1, dt);
   const surface = WATER_Y + 0.22 + Math.sin(t * 1.6) * 0.04, bottom = floor + 0.42;

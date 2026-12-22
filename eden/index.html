@@ -126,6 +126,13 @@ function wadiDist(x, z) {
   }
   return best;
 }
+/* the cove (beach.js): the Socotra cliffs step back between z -56 and -8, and a beach lies in the gap, with a fall at the back and a path down on the south side */
+const coastShore = z => 128 + 2.5 * Math.sin(z * 0.06), coastEdge = z => 120 + 2.5 * Math.sin(z * 0.06) - 18 * smooth(-57, -45, z) * smooth(-8, -20, z);
+const COVE = window.COVE = {sea: -7.4, fall: -38, PATH: [[113, -5.5], [114.5, -13], [113.5, -21], [109.5, -28]], top: null,
+  on: (x, z) => x > 92 && x < 134 && z > -58 && z < -4,
+  path(x, z) { let b = 1e9, at = 0; for (let i = 0; i < 3; i++) { const [ax, az] = COVE.PATH[i], [bx, bz] = COVE.PATH[i + 1], dx = bx - ax, dz = bz - az, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))), d = Math.hypot(x - ax - dx * u, z - az - dz * u); if (d < b) { b = d; at = (i + u) / 3; } } COVE.at = at; return b; },
+  level(x, z) { const d = coastShore(z) - x; return -7.4 + (d > 0 ? Math.min(1.7, d * 0.085) : d * 0.2); },
+  go(ox, oz, x, z) { if (!COVE.on(x, z)) return x < 118; if (x > coastShore(z) + 1.6) return false; return Math.abs(height(x, z) - height(ox, oz)) / Math.max(1e-4, Math.hypot(x - ox, z - oz)) < 1.05; }};      // you cannot walk off the cliff, only down the path
 function height(x, z) {
   let h = 0.7 * Math.sin(x * 0.07) * Math.cos(z * 0.06) + 0.45 * Math.sin(x * 0.031 + 1) * Math.sin(z * 0.045 + 2);
   h += (fbm(x * 0.12, z * 0.12) - 0.5) * 0.6;                                // small hummocks
@@ -137,8 +144,11 @@ function height(x, z) {
     const d = wadiDist(x, z), floor = Math.max(0, -z - 45) * 0.07 + 0.2;
     h = h + (floor - h) * smooth(8.5, 2.8, d) * smooth(-62, -68, z);
   }
-  const edge = 120 + 2.5 * Math.sin(z * 0.06);                               // the plateau ends in limestone cliffs over the sea
+  const edge = coastEdge(z), cove = COVE.on(x, z);                               // the plateau ends in limestone cliffs over the sea
   h -= smooth(edge, edge + 3.5, x) * (9.6 + Math.max(0, -z - 45) * 0.16 + Math.max(0, -z - 80) * 0.25) + Math.max(0, x - edge - 3.5) * 0.3;   // the back hills stop at the cliffs too
+  if (cove) { const k = smooth(-58, -54, z) * smooth(-4, -9, z);
+    h += (COVE.level(x, z) - 0.9 * smooth(4.7, 2.6, Math.hypot(x - coastEdge(COVE.fall) - 8.6, z - COVE.fall)) - h) * smooth(edge + 1, edge + 4, x) * k;
+    const d = COVE.path(x, z); if (d < 5) { const at = COVE.at; if (COVE.top === null) { COVE.top = 0; const [px, pz] = COVE.PATH[0]; COVE.top = height(px, pz - 0.01); } h += (COVE.top + (COVE.level(109.5, -28) - COVE.top) * at - h) * smooth(5, 1.7, d) * k; } }
   { const gx = Math.max(GARDEN.x0 - x, x - GARDEN.x1, 0), gz = Math.max(GARDEN.z0 - z, z - GARDEN.z1, 0);   // the French garden lies level
     const k = smooth(4, 0, Math.hypot(gx, gz)); h = h * (1 - k); }
   for (const p of PONDS) {
@@ -210,7 +220,7 @@ const clearOf = (x, z) => !inGarden(x, z, 2) && !inMassif(x, z) && !CLEAR.some((
     for (let p = -160; p <= 160; p += p < lo || p >= hi ? 4 : 1) axis.push(p);
     return axis;
   }
-  const xs = terrainAxis(-108, 64), zs = terrainAxis(-100, 44);
+  const xs = terrainAxis(-108, 132), zs = terrainAxis(-100, 44);
   const g = new T.PlaneGeometry(320, 320, xs.length - 1, zs.length - 1);
   const pos = g.attributes.position, col = [], c = new T.Color();
   // the meadow of the painting: warm yellow-green, deeper green patches, a darker foreground
@@ -227,10 +237,11 @@ const clearOf = (x, z) => !inGarden(x, z, 2) && !inMassif(x, z) && !CLEAR.some((
     let shore = 1;
     for (const p of PONDS) shore = Math.min(shore, (Math.hypot(x - p.x, z - p.z) - p.r * 1.02) / (p.r * 0.25));
     if (shore < 1) c.lerp(sand, (1 - Math.max(0, shore)) * 0.55);   // a sandy rim
-    if (y < WATER_Y + 0.15) c.lerp(mud, Math.min(1, (WATER_Y + 0.15 - y) * 2));
+    if (x > 90) { if (y < 1.2 && COVE.on(x, z)) c.lerp(sand, COVE.path(x, z) < 3 ? 1 : smooth(1.2, 0, y)).lerp(new T.Color('#f3e7cb'), COVE.path(x, z) < 3 ? 0.55 : smooth(-3, -6, y)); }      // the cove: limestone and white sand
+    else if (y < WATER_Y + 0.15) c.lerp(mud, Math.min(1, (WATER_Y + 0.15 - y) * 2));
     { const inM = smooth(-56, -63, x) * smooth(-34, -42, z); if (inM > 0) c.lerp(slate, inM * 0.85); }   // the gorge floor: slate and grit
     { const mh = massifH(x, z); if (mh > 0.3) c.lerp(fbm(x * 0.3, z * 0.3) > 0.5 ? rockLit : rock, Math.min(1, mh / 3)).multiplyScalar(1 - smooth(12, 4, Math.hypot(x - MASSIF.hollow[0], z - MASSIF.hollow[1])) * 0.45); }   // blue-grey crags, darker in the hollow
-    if (y < WATER_Y - 1.2) c.lerp(lakebed, Math.min(1, (WATER_Y - 1.2 - y) * 0.45));   // darker as the lake deepens
+    if (y < WATER_Y - 1.2 && x < 90) c.lerp(lakebed, Math.min(1, (WATER_Y - 1.2 - y) * 0.45));   // darker as the lake deepens
     col.push(c.r, c.g, c.b);
   }
   g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
@@ -946,7 +957,7 @@ function place(gltf, d) {
   world.add(g);
   if (mix) {
     (world === hellScene ? hellMixers : mixers).push(mix);
-    g.userData = {mix, idle: act, greet: pick('greet')};
+    g.userData = {mix, idle: act, greet: pick('greet'), clips};
   }
   if (d.walk) walkers.push({g, ...d.walk, t: d.walk.t0 ?? Math.random() * 6});
   if (d.walk && d.walk.ts && act) act.timeScale = d.walk.ts;      // a walk clip played fast reads as a bounding run
@@ -2694,7 +2705,7 @@ function unicornThink(dt) {
     U.yaw += U.turn * dt;
     U.speed = damp(U.speed || 0, speed, gallop ? 1.6 : 2.5, dt);
     let nx = U.x + Math.sin(U.yaw) * U.speed * dt, nz = U.z + Math.cos(U.yaw) * U.speed * dt;
-    if (onLand(nx, nz, 0.5) && nx > -60 && nx < 118 && nz > -95 && nz < 40) { U.x = nx; U.z = nz; } else U.speed *= 0.5;   // won't wade into the ponds
+    if (onLand(nx, nz, 0.5) && nx > -60 && COVE.go(U.x, U.z, nx, nz) && nz > -95 && nz < 40) { U.x = nx; U.z = nz; } else U.speed *= 0.5;   // won't wade into the ponds
     U.g.position.set(U.x, damp(U.g.position.y, height(U.x, U.z), 8, dt), U.z);
     U.g.rotation.y = U.yaw;
     U.w = damp(U.w, Math.abs(U.speed) > 0.12 ? 1 : 0, 3, dt);
@@ -2733,7 +2744,7 @@ function unicornThink(dt) {
   U.yaw += U.turn * dt;
   U.speed = damp(U.speed || 0, speed, s === 'run' ? 1.5 : 2, dt);
   U.x += Math.sin(U.yaw) * U.speed * dt; U.z += Math.cos(U.yaw) * U.speed * dt;
-  if (U.riding && !U.horse) { U.x = Math.max(-60, Math.min(118, U.x)); U.z = Math.max(-95, Math.min(40, U.z)); }   // on its back you can go beyond the garden, to the far trees
+  if (U.riding && !U.horse) { U.x = Math.max(-60, Math.min(COVE.on(U.x, U.z) ? 132 : 118, U.x)); U.z = Math.max(-95, Math.min(40, U.z)); }   // on its back you can go beyond the garden, to the far trees
   U.g.position.set(U.x, damp(U.g.position.y, height(U.x, U.z), 8, dt), U.z);
   U.g.rotation.y = U.yaw;
   U.w = damp(U.w, U.speed > 0.12 ? 1 : 0, 3, dt);
@@ -2941,10 +2952,11 @@ renderer.setAnimationLoop(() => {
     const steep = (x, z) => (height(x, z) - height(ox, oz)) / Math.max(1e-4, Math.hypot(x - ox, z - oz)) > 1.1;
     if (steep(me.x, me.z)) { if (!steep(me.x, oz)) me.z = oz; else if (!steep(ox, me.z)) me.x = ox; else { me.x = ox; me.z = oz; } }
   }
+  if (!HELL.in && COVE.on(me.x, me.z) && !COVE.go(ox, oz, me.x, me.z)) { if (COVE.go(ox, oz, ox, me.z)) me.x = ox; else if (COVE.go(ox, oz, me.x, oz)) me.z = oz; else { me.x = ox; me.z = oz; } }
   if (HELL.in) {                                       // the cavern walls
     const dx = me.x - HX, dz = me.z - HZ, r = Math.hypot(dx, dz);
     if (r > 15) { me.x = HX + dx / r * 15; me.z = HZ + dz / r * 15; }
-  } else { me.x = me.x > 61 ? Math.max(61, Math.min(118, me.x)) : Math.max(me.z < 22 ? -102 : -60, Math.min(60, me.x));   // on the left, the highland and the mountains   // on foot the ridge is a wall both ways; set down beyond it, you can walk the forest
+  } else { me.x = me.x > 61 ? Math.max(61, Math.min(COVE.on(me.x, me.z) ? 132 : 118, me.x)) : Math.max(me.z < 22 ? -102 : -60, Math.min(60, me.x));   // on the left, the highland and the mountains   // on foot the ridge is a wall both ways; set down beyond it, you can walk the forest
     me.z = Math.max(-95, Math.min(40, me.z)); }
   }
   const riding = U && U.riding;
@@ -2955,7 +2967,7 @@ renderer.setAnimationLoop(() => {
     if (!drag) me.yaw += d * Math.min(1, dt * 2.5);      // look where it is heading, unless you drag to look round
   }
   const ground = riding && U.horse ? MOUNTS.eye(dt) - 1.65 : riding ? U.g.position.y + 1.95 + Math.sin(U.t * 7) * 0.03 * Math.min(1, Math.abs(U.speed)) - 1.65
-    : HELL.in ? HY : Math.max(height(me.x, me.z), WATER_Y);
+    : HELL.in ? HY : Math.max(height(me.x, me.z), COVE.on(me.x, me.z) ? COVE.sea - 0.45 : WATER_Y);
   const kneel = respectKneel(dt);
   camera.position.set(me.x, ground + 1.65 - kneel * 0.75, me.z);
   camera.rotation.set(me.pitch - kneel * 0.45, me.yaw, 0, 'YXZ');
@@ -2989,7 +3001,7 @@ renderer.setAnimationLoop(() => {
   if (window.GAME && GAME.tick) GAME.tick(dt, clock.elapsedTime);   // the sin of gluttony: fruit, thorns, the hunt (game.js)
   if (window.LIFE && LIFE.tick) LIFE.tick(dt, clock.elapsedTime);   // the serpent, the reading bird (life.js)
   if (window.WATER && WATER.tick) WATER.tick(dt, clock.elapsedTime);   // swimming, the drowned grotto, the owl (water.js)
-  if (window.FOUNTAINS && FOUNTAINS.tick) FOUNTAINS.tick(dt, clock.elapsedTime); if (window.SOUNDSCAPE) SOUNDSCAPE.tick(dt, clock.elapsedTime); if (window.LAKES) LAKES.tick(dt, clock.elapsedTime); if (window.MUSHROOMS) MUSHROOMS.tick(); if (window.FRENCHGARDEN) FRENCHGARDEN.tick(dt); if (window.DAYNIGHT) DAYNIGHT.tick(dt, clock.elapsedTime); if (window.MOUNTAINS) MOUNTAINS.tick(dt, clock.elapsedTime); if (window.NIGHTGLOW) NIGHTGLOW.tick(dt, clock.elapsedTime); if (window.FALL) FALL.tick(dt, clock.elapsedTime); if (window.FEVER) FEVER.tick(dt, clock.elapsedTime); if (window.DUSK) DUSK.tick(dt, clock.elapsedTime); if (window.PERF) PERF.tick(dt); if (window.TEXLOD) TEXLOD.tick(dt); if (window.GAIT) GAIT.tick(dt); if (window.HAND) HAND.tick(dt, clock.elapsedTime); if (window.BEASTS) BEASTS.tick(dt); if (window.OMEN) OMEN.tick(dt, clock.elapsedTime); if (window.STRANGE) STRANGE.tick(dt, clock.elapsedTime); if (window.BAY) BAY.tick(dt, clock.elapsedTime); if (window.MOUNTS) MOUNTS.tick(); if (window.LUCID) LUCID.tick(dt); if (window.ARGAN) ARGAN.tick(dt); if (window.CONSTELLATIONS) CONSTELLATIONS.tick(dt, clock.elapsedTime); if (window.ARAUCARIA) ARAUCARIA.tick(dt, clock.elapsedTime); if (window.SANCTUARY) SANCTUARY.tick(dt, clock.elapsedTime); if (window.HEAVEN) HEAVEN.tick(dt, clock.elapsedTime);   // jets, pink fountains, the waterfall (fountains.js)
+  if (window.FOUNTAINS && FOUNTAINS.tick) FOUNTAINS.tick(dt, clock.elapsedTime); if (window.SOUNDSCAPE) SOUNDSCAPE.tick(dt, clock.elapsedTime); if (window.LAKES) LAKES.tick(dt, clock.elapsedTime); if (window.MUSHROOMS) MUSHROOMS.tick(); if (window.FRENCHGARDEN) FRENCHGARDEN.tick(dt); if (window.DAYNIGHT) DAYNIGHT.tick(dt, clock.elapsedTime); if (window.MOUNTAINS) MOUNTAINS.tick(dt, clock.elapsedTime); if (window.NIGHTGLOW) NIGHTGLOW.tick(dt, clock.elapsedTime); if (window.FALL) FALL.tick(dt, clock.elapsedTime); if (window.FEVER) FEVER.tick(dt, clock.elapsedTime); if (window.DUSK) DUSK.tick(dt, clock.elapsedTime); if (window.PERF) PERF.tick(dt); if (window.TEXLOD) TEXLOD.tick(dt); if (window.GAIT) GAIT.tick(dt); if (window.HAND) HAND.tick(dt, clock.elapsedTime); if (window.BEASTS) BEASTS.tick(dt); if (window.OMEN) OMEN.tick(dt, clock.elapsedTime); if (window.STRANGE) STRANGE.tick(dt, clock.elapsedTime); if (window.BAY) BAY.tick(dt, clock.elapsedTime); if (window.MOUNTS) MOUNTS.tick(); if (window.LUCID) LUCID.tick(dt); if (window.ARGAN) ARGAN.tick(dt); if (window.BEACH) BEACH.tick(dt, clock.elapsedTime); if (window.CONSTELLATIONS) CONSTELLATIONS.tick(dt, clock.elapsedTime); if (window.ARAUCARIA) ARAUCARIA.tick(dt, clock.elapsedTime); if (window.SANCTUARY) SANCTUARY.tick(dt, clock.elapsedTime); if (window.HEAVEN) HEAVEN.tick(dt, clock.elapsedTime);   // jets, pink fountains, the waterfall (fountains.js)
   if (window.EARTHGATE && EARTHGATE.tick) EARTHGATE.tick(dt, clock.elapsedTime);   // the path and gate to Earth (earthgate.js)
   if (window.SOCOTRA && SOCOTRA.tick) SOCOTRA.tick(dt);   // the far Socotra forest (socotra.js)
   if (window.WADI_SCENE && WADI_SCENE.tick) WADI_SCENE.tick(dt);   // the wadi in the back hills (wadi.js)
@@ -3021,6 +3033,7 @@ renderer.setAnimationLoop(() => {
 <script src="wadi.js"></script>
 <script src="lakes.js"></script>
 <script src="mushrooms.js"></script>
+<script src="boschgarden.js"></script>
 <script src="frenchgarden.js"></script>
 <script src="daynight.js"></script>
 <script src="mountains.js"></script>
@@ -3040,6 +3053,7 @@ renderer.setAnimationLoop(() => {
 <script src="lucid.js"></script>
 <script src="argan.js"></script>
 <script src="constellations.js"></script>
+<script src="beach.js"></script>
 <script src="araucaria.js"></script>
 <script src="sanctuary.js"></script>
 <script src="heaven.js"></script>

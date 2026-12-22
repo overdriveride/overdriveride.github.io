@@ -34,6 +34,33 @@ function escort(scale = 1, mat = escortM, wm = wingM) {
   g.scale.setScalar(scale); g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return g;
 }
 
+/* the blessed and their angels: real bodies (Adam's and Eve's), the angels in long robes with feathered wings */
+const featherG = (() => { const p = [], c = [], A = new T.Color('#fffaf0'), B = new T.Color('#a9bfdc'), D = new T.Color('#e7a9a4'), q = new T.Color();
+  const rows = [[11, 1.15, 0.13, B], [10, 0.72, 0.12, D], [9, 0.4, 0.11, A]];                         // long blue feathers, rose ones over them, white ones on top
+  rows.forEach(([n, len, w, tip], r) => { for (let i = 0; i < n; i++) { const u = i / (n - 1), x0 = 0.03 + u * 0.42, y0 = 0.02 + Math.sin(u * 2.3) * 0.44, z0 = -r * 0.018 - 0.004 * i, a = 0.1 - u * 0.2, L = len * (0.42 + 0.75 * Math.pow(u, 0.8)), dx = Math.sin(a), dy = -Math.cos(a);
+    const at = (t, s) => { const b = w * 0.5 * Math.pow(Math.sin(Math.min(1, t * 0.93 + 0.07) * 3.1416), 0.45) * s; return [x0 + dx * L * t - dy * b, y0 + dy * L * t + dx * b, z0 - Math.sin(t * 3.1) * 0.05 - Math.abs(s) * 0.012]; };
+    for (let k = 0; k < 5; k++) for (const s of [-1, 1]) { const t0 = k / 5, t1 = (k + 1) / 5; for (const [t, e] of [[t0, 0], [t0, s], [t1, s], [t0, 0], [t1, s], [t1, 0]]) { p.push(...at(t, e)); q.copy(A).lerp(tip, Math.min(1, t * 1.15)).multiplyScalar(e ? 0.9 : 1); c.push(q.r, q.g, q.b); } } } });
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('color', new T.Float32BufferAttribute(c, 3)); g.computeVertexNormals(); return g; })();
+const featherM = new T.MeshStandardMaterial({vertexColors: true, roughness: 0.6, side: T.DoubleSide, emissive: '#e8dfd2', emissiveIntensity: 0.38}), robeM = {};
+const crowd = [];
+// a robe that falls from the neck to the ground in folds, over arms and all
+const robeFold = (() => { const N = 96, K = 34, pr = [[0, 0.075, 0.075], [0.05, 0.14, 0.125], [0.11, 0.24, 0.175], [0.22, 0.3, 0.21], [0.45, 0.33, 0.215], [0.75, 0.36, 0.28], [1, 0.45, 0.4]], p = [], c = [], idx = [];
+  for (let k = 0; k <= K; k++) { const v = Math.pow(k / K, 1.35); let q = 1; while (q < pr.length - 1 && pr[q][0] < v) q++; const A = pr[q - 1], B = pr[q], f = (v - A[0]) / (B[0] - A[0]), e = f * f * (3 - 2 * f), rx = A[1] + (B[1] - A[1]) * e, rz = A[2] + (B[2] - A[2]) * e;
+    for (let i = 0; i <= N; i++) { const a = i / N * 6.2832, d = Math.min(1, v * 1.5) * (0.5 * Math.sin(a * 11 + Math.sin(v * 3 + a) * 1.2) + 0.3 * Math.sin(a * 17 + v * 2) + 0.2 * Math.sin(a * 5 - v * 4)), w = 1 + d * (0.05 + 0.1 * v); p.push(Math.sin(a) * rx * w, -v, Math.cos(a) * rz * w + 0.02 * v); const s = 0.72 + 0.28 * d + 0.14; c.push(s, s, s); if (k < K && i < N) { const t = k * (N + 1) + i; idx.push(t, t + N + 1, t + 1, t + 1, t + N + 1, t + N + 2); } } }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('color', new T.Float32BufferAttribute(c, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; })();
+function blessed(kind, {scale = 1, robe = null, walk = false, wings = true} = {}) {
+  const src = ((window.KIND || {})[kind] || [])[0]; if (!src || !src.userData.clips) return escort(scale);
+  const m = cloneModel({scene: src.children[0]}).scene, g = new T.Group(); g.add(m); g.scale.setScalar(scale); let head = null; const tuck = [];
+  m.traverse(o => { if (o.name === 'Head') head = o; if (robe && /^[LR]_(Clavicle|Thigh)$/.test(o.name)) tuck.push(o); if (!o.isMesh) return; o.frustumCulled = false; o.castShadow = !robe; o.receiveShadow = true; trackDetail(o, g, 1.9 * scale, gardenDetail); });
+  const mix = new T.AnimationMixer(m), clip = src.userData.clips.find(c => c.name === (walk ? 'walk' : 'idle')) || src.userData.clips[0], act = mix.clipAction(clip); act.play(); act.time = Math.random() * clip.duration; if (walk) act.timeScale = 0.62; mix.update(0);
+  let cloth = null; if (robe) { g.updateMatrixWorld(true); const n = head ? g.worldToLocal(head.getWorldPosition(new T.Vector3())) : new T.Vector3(0, 1.5, 0); robeM[robe] ||= new T.MeshStandardMaterial({vertexColors: true, color: new T.Color(robe).convertSRGBToLinear(), roughness: 0.75, side: T.DoubleSide}); cloth = new T.Mesh(robeFold, robeM[robe]); cloth.position.set(n.x, n.y - 0.03, n.z + 0.01); cloth.scale.y = n.y - 0.05; cloth.castShadow = cloth.receiveShadow = true; g.add(cloth); }
+  const w = []; if (wings) for (const s of [-1, 1]) { const f = new T.Mesh(featherG, featherM); f.position.set(s * 0.05, 1.3, -0.19); f.scale.set(s * 1.1, 1.05, 1.1); f.castShadow = true; g.add(f); w.push([f, s]); }
+  for (const b of tuck) b.scale.setScalar(0.02);              // under the robe there is nobody
+  crowd.push({g, mix, w, cloth, tuck, walk, ph: Math.random() * 6, due: 0}); return g;
+}
+function crowdThink(dt, t) { for (const c of crowd) { const p = c.g.parent === edenScene ? c.g.position : c.g.getWorldPosition(new T.Vector3()), d = Math.hypot(me.x - p.x, me.z - p.z); c.due += dt; if (d > 90 || (d > 35 && c.due < 0.09)) continue; c.mix.update(c.due); c.due = 0; for (const b of c.tuck) b.scale.setScalar(0.02); if (c.cloth) c.cloth.rotation.set(Math.sin(t * (c.walk ? 3.4 : 0.8) + c.ph) * (c.walk ? 0.035 : 0.008), Math.sin(t * (c.walk ? 1.7 : 0.6) + c.ph) * (c.walk ? 0.12 : 0.02), 0);
+  for (const [f, s] of c.w) f.rotation.set(0.1, s * (0.42 + Math.sin(t * 0.9 + c.ph) * 0.09), s * (0.1 + Math.sin(t * 0.9 + c.ph + 0.5) * 0.04)); } }
+
 /* ---- the Ascent ---- */
 const STEPS = 70, SR = 4.2, RISE = 0.5;
 let A = null;
@@ -62,25 +89,26 @@ function ascent() {
   const tun = new T.Mesh(new T.CylinderGeometry(2.2, 16, 70, 40, 1, true), tunM); tun.position.set(cx, TOP + 44, cz); edenScene.add(tun);
   const end = new T.Sprite(new T.SpriteMaterial({map: halo, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false})); end.scale.setScalar(18); end.position.set(cx, TOP + 82, cz); edenScene.add(end);
   // escorts: three climb the steps, four wait at the top, a choir at the foot faces the wrong way
-  const climbers = [0, 1, 2].map(k => { const e = escort(1); edenScene.add(e); return {e, s: k * 23}; });
-  for (let i = 0; i < 4; i++) { const a = i / 4 * 6.283 + 0.4, e = escort(1.05); e.position.set(cx + Math.sin(a) * 4.6, TOP, cz + Math.cos(a) * 4.6); e.rotation.y = a + Math.PI; edenScene.add(e); }
+  const ROBES = ['#f4efe2', '#8fb0d8', '#eab0aa', '#f0d9a0'], climbers = [];
+  for (let k = 0; k < 3; k++) for (let j = 0; j < 2; j++) { const e = j ? blessed(k % 2 ? 'eve' : 'adam', {robe: ROBES[k], walk: true, scale: 1.05}) : blessed(k % 2 ? 'adam' : 'eve', {walk: true, wings: false}); edenScene.add(e); climbers.push({e, s: k * 23 + 2.2 - j * 2.2}); }      // each soul with an angel a step behind
+  for (let i = 0; i < 4; i++) { const a = i / 4 * 6.283 + 0.4, e = blessed(i % 2 ? 'eve' : 'adam', {scale: 1.05, robe: ROBES[i]}); e.position.set(cx + Math.sin(a) * 4.6, TOP, cz + Math.cos(a) * 4.6); e.rotation.y = a + Math.PI; edenScene.add(e); }
   const choir = new T.Group();
-  for (let r = 0; r < 3; r++) for (let i = 0; i < 4 - (r === 2 ? 1 : 0); i++) { const e = escort(0.85 + r * 0.04); e.position.set((i - 1.5 + (r === 2 ? 0.5 : 0)) * 0.9, 0, r * 0.9); choir.add(e); }
+  for (let r = 0; r < 2; r++) for (let i = 0; i < 4 - r; i++) { const e = blessed((i + r) % 2 ? 'adam' : 'eve', {scale: 1 - r * 0.08, robe: ROBES[(i + r * 2) % 4]}); e.position.set((i - 1.5 + r * 0.5) * 1.15, 0, r * 1.25); choir.add(e); }
   const ca = Math.atan2(-14, -4);                        // they stand between the shaft and the garden, facing the garden, backs to the light
   choir.position.set(cx - 5.4, base, cz + 3.2); choir.rotation.y = Math.atan2(-1, 0.3); edenScene.add(choir);
   // two colossal figures far off, faint, so you cannot tell how far
   for (const [x, z, s] of [[150, -70, 26], [-160, -30, 30]]) { const m = escortM.clone(), w = wingM.clone(); m.transparent = true; m.opacity = 0.13; m.fog = false; m.depthWrite = false; w.opacity = 0.1; w.fog = false; w.depthWrite = false;
     const e = escort(s, m, w); e.position.set(x, height(Math.max(-100, Math.min(118, x)), z) - 4, z); e.lookAt(0, e.position.y, 0); edenScene.add(e); }
   mark(cx + 7.5, cz + 2, 'The Ascent', 5, () => say('The Ascent', 'A shaft of pale gold light stands on the alabaster. Step into it, or climb the floating steps with the ones who climb them. Nothing here can hurt you.', 6000));
-  const choirE = mark(cx - 5.4, cz + 5, 'A choir', 2.6, () => say('A choir', 'They stand in rows, mouths open, singing without a sound. All of them face the garden, with their backs to the light.', 5500));
+  const choirE = mark(cx - 5.4, cz + 5, 'A choir', 2.6, () => say('A choir', 'They stand in rows, wings folded, singing without a sound. All of them face the garden, with their backs to the light.', 5500));
   A = {cx, cz, base, TOP, P, beamM, tunM, climbers, steps};
 }
 function ascentThink(dt, t) {
   if (!A) return;
-  A.beamM.uniforms.t.value = t; A.tunM.uniforms.t.value = t;
+  crowdThink(dt, t); A.beamM.uniforms.t.value = t; A.tunM.uniforms.t.value = t;
   for (const c of A.climbers) {                          // slowly up the steps, and back from the start
-    c.s = (c.s + dt * 0.55) % STEPS; const i = Math.floor(c.s), f = c.s - i, p = A.P[i], q = A.P[Math.min(STEPS - 1, i + 1)];
-    c.e.position.set(p.x + (q.x - p.x) * f, p.y + (q.y - p.y) * f + 0.1, p.z + (q.z - p.z) * f); c.e.rotation.y = p.a + Math.PI / 2 + Math.PI;
+    c.s = (c.s + dt * 0.5) % (STEPS - 1); const i = Math.floor(c.s), f = c.s - i, p = A.P[i], q = A.P[Math.min(STEPS - 1, i + 1)];
+    const a = p.a + f * 0.32, up = Math.max(0, Math.min(1, (f - 0.3) / 0.4)); c.e.position.set(A.cx + Math.sin(a) * SR, p.y + (q.y - p.y) * up * up * (3 - 2 * up), A.cz + Math.cos(a) * SR); c.e.rotation.y = a + Math.PI / 2;
   }
   if (U && U.riding) { HV.y = null; return; }
   const dx = me.x - A.cx, dz = me.z - A.cz, dist = Math.hypot(dx, dz), ground = height(me.x, me.z);

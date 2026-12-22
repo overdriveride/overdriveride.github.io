@@ -48,7 +48,7 @@ MT.drive = (h, dt) => {
   const want = go && !back ? (gallop ? 10.5 : 4.6) : 0; it.tx = null; it.face = null; it.want = want; it.v = damp(it.v, want, back ? 4 : want > it.v ? (gallop ? 1.4 : 2.2) : 2, dt); if (it.v < 0.03 && !want) it.v = 0;
   m.turn = damp(m.turn, steer * (gallop ? 1.0 : 1.4), 4, dt); it.wv = m.turn; it.yaw = Math.atan2(Math.sin(it.yaw + m.turn * dt), Math.cos(it.yaw + m.turn * dt));
   const nx = it.x + Math.sin(it.yaw) * it.v * dt, nz = it.z + Math.cos(it.yaw) * it.v * dt, d = Math.max(1e-4, Math.hypot(nx - it.x, nz - it.z));
-  const ok = (x, z) => x > (z < 22 ? -102 : -60) && x < 118 && z > -95 && z < 40 && onLand(x, z, 1.02) && !(massifH(x, z) > 0.5 && (height(x, z) - height(it.x, it.z)) / d > 0.9);      // no swimming, no climbing crags
+  const ok = (x, z) => x > (z < 22 ? -102 : -60) && COVE.go(it.x, it.z, x, z) && z > -95 && z < 40 && onLand(x, z, 1.02) && !(massifH(x, z) > 0.5 && (height(x, z) - height(it.x, it.z)) / d > 0.9);      // no swimming, no climbing crags
   if (ok(nx, nz)) { it.x = nx; it.z = nz; } else if (ok(nx, it.z)) { it.x = nx; it.v *= 0.96; } else if (ok(it.x, nz)) { it.z = nz; it.v *= 0.96; } else it.v *= 0.5;
   const run = clamp((it.v - 5) / 4, 0, 1); Object.assign(it.to, {lie: 0, bow: 0, rear: 0, roll: 0, head: it.v < 0.3 ? 0.08 + Math.sin(m.t * 0.6) * 0.08 : 0.05 + run * 0.12, look: -m.turn * 0.2}); it.p.wag = 0;
   if (it.v > 0.3) { beat += dt * (it.v > 7 ? 7.5 : 2.2 + it.v * 0.9); if (beat > 1) { beat -= 1; hoof(it.v > 7 ? 1.2 : 0.8); } } voiceIn -= dt; if (voiceIn < 0) { voiceIn = 9 + Math.random() * 14; it.v > 7 && Math.random() < 0.4 ? whinny() : snort(); }

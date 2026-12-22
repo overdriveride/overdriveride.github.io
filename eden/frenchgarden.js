@@ -1,7 +1,7 @@
 /* ---------- the French garden, and planting trees.
    A formal parterre on level ground in the left foreground (GARDEN in the main script): a clipped hedge round it, gravel walks
-   crossing at a round basin with a fountain, four parterres of box hedge in scrolls and diamonds filled with flowers, yew cones,
-   clipped balls on stems, urns, benches and a rose arch at the entrance facing the meadow.
+   crossing at a round basin with a fountain, four parterres of box hedge in scrolls and diamonds filled with flowers, benches,
+   and the strange growths of boschgarden.js.
    By the arch, a basket of saplings: take three (E or Use), then plant them in the open meadow (E). They grow into young trees
    in about a minute and a half, and the garden remembers them (localStorage) for the next visit. ---------- */
 (() => {
@@ -45,7 +45,7 @@ function parterre(x0, x1, z0, z1, k) {
   const palette = [['#c8231c', '#f4f0e6', '#e86d8c'], ['#3c5bb4', '#f2d24c', '#f4f0e6'], ['#e86d8c', '#c8231c', '#f8f4ea'], ['#7b4fb0', '#f4f0e6', '#f2a03a']][k];
   for (let x = cx - hw + 0.3; x < cx + hw - 0.2; x += 0.24) for (let z = cz - hd + 0.3; z < cz + hd - 0.2; z += 0.24) {
     const u = Math.abs(x - cx) / (hw * 0.72) + Math.abs(z - cz) / (hd * 0.72);
-    if (Math.abs(u - 1) < 0.08) continue;                                                                       // keep off the diamond hedge
+    if (Math.abs(u - 1) < 0.08 || Math.hypot(x - cx, z - cz) < 0.7) continue;                                                                       // keep off the diamond hedge
     flowers.push([x + R(-0.06, 0.06), z + R(-0.06, 0.06), u < 1 ? palette[0] : (Math.floor((x + z) * 2) % 2 ? palette[1] : palette[2])]);
   }
 }
@@ -73,9 +73,7 @@ function basin() {
   const rim = new T.Mesh(new T.TorusGeometry(2.66, 0.13, 8, 48), stoneM); rim.rotation.x = Math.PI / 2; rim.position.set(CX, Y + 0.5, CZ); rim.castShadow = true; edenScene.add(rim);
   const water = new T.Mesh(new T.CircleGeometry(2.6, 40), new T.MeshStandardMaterial({color: '#5c98b4', roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.9}));
   water.rotation.x = -Math.PI / 2; water.position.set(CX, Y + 0.38, CZ); edenScene.add(water);
-  const ped = new T.Mesh(new T.LatheGeometry([[0, 0], [0.5, 0], [0.32, 0.25], [0.22, 0.8], [0.55, 1.0], [0.6, 1.1], [0.15, 1.2], [0.1, 1.6], [0, 1.65]].map(([a, b]) => new T.Vector2(a, b)), 20), stoneM);
-  ped.position.set(CX, Y + 0.3, CZ); ped.castShadow = true; edenScene.add(ped);
-  const N = 160, pos = new Float32Array(N * 3), P = [];
+  const N = 320, pos = new Float32Array(N * 3), P = [];
   for (let i = 0; i < N; i++) P.push({life: rnd() * 1.6, v: new T.Vector3()});
   const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3));
   const pts = new T.Points(geo, new T.PointsMaterial({color: '#e8f6ff', size: 0.09, transparent: true, opacity: 0.85, depthWrite: false}));
@@ -85,7 +83,7 @@ function jetThink(dt) {
   if (!jet) return;
   jet.P.forEach((p, i) => {
     p.life -= dt;
-    if (p.life <= 0 || p.y < Y + 0.38) { p.life = 1.6; p.x = CX; p.y = jet.top; p.z = CZ; const a = rnd() * 6.283, s = R(0.3, 0.9); p.v.set(Math.cos(a) * s, R(2.6, 3.4), Math.sin(a) * s); }
+    if (p.life <= 0 || p.y < Y + 0.38) { p.life = 1.6; const q = BOSCHGARDEN.spouts[i % 4]; if (!q) return; p.x = q[0]; p.y = q[1]; p.z = q[2]; p.v.set(q[3] * R(0.1, 0.35) + R(-0.08, 0.08), R(-0.4, 0.1), q[4] * R(0.1, 0.35) + R(-0.08, 0.08)); }
     p.v.y -= 9.8 * dt; p.x += p.v.x * dt; p.y += p.v.y * dt; p.z += p.v.z * dt;
     jet.pos[i * 3] = p.x; jet.pos[i * 3 + 1] = p.y; jet.pos[i * 3 + 2] = p.z;
   });
@@ -93,39 +91,12 @@ function jetThink(dt) {
 }
 /* ---- topiary, urns, benches, the rose arch ---- */
 function ornaments() {
-  const yewM = new T.MeshStandardMaterial({map: leafTex, color: '#5f7d4a', roughness: 0.9});
-  const cone = new T.ConeGeometry(0.55, 2.2, 12); cone.translate(0, 1.35, 0);
-  const ball = new T.SphereGeometry(0.5, 14, 10); ball.translate(0, 1.5, 0);
-  const stem = new T.CylinderGeometry(0.05, 0.06, 1.1, 6); stem.translate(0, 0.55, 0);
-  const cones = [], balls = [];
-  for (const [a, b] of qx) for (const [c, d] of qz) for (const [x, z] of [[a, c], [b, c], [a, d], [b, d]]) cones.push([x, z]);
-  for (const d of [-7, -4, 4, 7]) { balls.push([CX + d, CZ - PATH / 2 - 0.1]); balls.push([CX + d, CZ + PATH / 2 + 0.1]); }
-  const cm = new T.InstancedMesh(cone, yewM, cones.length); cones.forEach(([x, z], i) => { dummy.position.set(x, Y, z); dummy.rotation.set(0, rnd() * 6, 0); dummy.scale.setScalar(R(0.9, 1.1)); dummy.updateMatrix(); cm.setMatrixAt(i, dummy.matrix); });
-  const bm = new T.InstancedMesh(ball, yewM, balls.length), sm = new T.InstancedMesh(stem, new T.MeshStandardMaterial({color: '#5a4030'}), balls.length);
-  balls.forEach(([x, z], i) => { dummy.position.set(x, Y, z); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); bm.setMatrixAt(i, dummy.matrix); sm.setMatrixAt(i, dummy.matrix); });
-  for (const m of [cm, bm, sm]) { m.castShadow = true; m.receiveShadow = true; edenScene.add(m); }
-  const urn = new T.LatheGeometry([[0, 0], [0.25, 0], [0.18, 0.12], [0.12, 0.3], [0.35, 0.55], [0.42, 0.75], [0.38, 0.8], [0, 0.8]].map(([a, b]) => new T.Vector2(a, b)), 16);
-  const bloom = new T.SphereGeometry(0.36, 10, 8);
-  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4, x = CX + Math.cos(a) * 3.7, z = CZ + Math.sin(a) * 3.7;
-    const u = new T.Mesh(urn, stoneM); u.position.set(x, Y, z); u.castShadow = true; edenScene.add(u);
-    const b = new T.Mesh(bloom, new T.MeshStandardMaterial({color: ['#d03a4a', '#f0a0b8', '#d03a4a', '#f0a0b8'][k], roughness: 0.8})); b.position.set(x, Y + 0.95, z); b.scale.y = 0.75; edenScene.add(b); }
   const woodM = new T.MeshStandardMaterial({color: '#e9e2d2', roughness: 0.8});
   for (const s of [-1, 1]) { const g = new T.Group(); const seat = new T.Mesh(new T.BoxGeometry(1.6, 0.08, 0.45), woodM); seat.position.y = 0.45; g.add(seat);
     const back = new T.Mesh(new T.BoxGeometry(1.6, 0.4, 0.06), woodM); back.position.set(0, 0.7, -0.2); g.add(back);
     for (const lx of [-0.7, 0.7]) { const l = new T.Mesh(new T.BoxGeometry(0.08, 0.45, 0.4), woodM); l.position.set(lx, 0.22, 0); g.add(l); }
     g.position.set(CX, Y, CZ + s * 4.0); g.rotation.y = s > 0 ? Math.PI : 0; g.traverse(o => { if (o.isMesh) o.castShadow = true; }); edenScene.add(g); }
-  // the rose arch at the entrance from the meadow
-  const ax = GARDEN.x1, ironM = new T.MeshStandardMaterial({color: '#3a3a36', roughness: 0.6, metalness: 0.4});
-  for (const s of [-1, 1]) { const p = new T.Mesh(new T.CylinderGeometry(0.06, 0.06, 2.4, 6), ironM); p.position.set(ax, Y + 1.2, CZ + s * 1.2); edenScene.add(p); }
-  const top = new T.Mesh(new T.TorusGeometry(1.2, 0.05, 6, 24, Math.PI), ironM); top.rotation.y = Math.PI / 2; top.position.set(ax, Y + 2.4, CZ); edenScene.add(top);
-  const rose = new T.SphereGeometry(0.11, 7, 5), leaf = new T.SphereGeometry(0.16, 6, 4), roses = [], leaves = [];
-  for (let i = 0; i < 70; i++) { const t = rnd(), a = t * Math.PI; let x = ax + R(-0.15, 0.15), y, z;
-    if (i < 40) { y = Y + 2.4 + Math.sin(a) * 1.2; z = CZ + Math.cos(a) * 1.2; } else { const s = rnd() < 0.5 ? -1 : 1; y = Y + R(0.2, 2.4); z = CZ + s * 1.2; }
-    (rnd() < 0.45 ? roses : leaves).push([x, y + R(-0.1, 0.1), z + R(-0.12, 0.12)]); }
-  const rm = new T.InstancedMesh(rose, new T.MeshStandardMaterial({color: '#e2557a', roughness: 0.7}), roses.length), lm = new T.InstancedMesh(leaf, hedgeM.clone(), leaves.length);
-  roses.forEach((p, i) => { dummy.position.set(...p); dummy.scale.setScalar(R(0.8, 1.3)); dummy.updateMatrix(); rm.setMatrixAt(i, dummy.matrix); });
-  leaves.forEach((p, i) => { dummy.position.set(...p); dummy.scale.setScalar(R(0.8, 1.4)); dummy.updateMatrix(); lm.setMatrixAt(i, dummy.matrix); });
-  edenScene.add(rm, lm);
+  BOSCHGARDEN.build({CX, CZ, Y, qx, qz, PATH, x1: GARDEN.x1});
 }
 function flowerBeds() {
   const head = new T.SphereGeometry(0.075, 6, 4); head.scale(1, 0.7, 1); head.translate(0, 0.2, 0);
@@ -170,7 +141,7 @@ function plantHere() {
   if (!carrying || !here) return;
   const x = here.g.position.x, z = here.g.position.z; if (!canPlant(x, z)) return;
   carrying--; youngTree(x, z, Date.now(), rnd()); save(); chime(1);
-  say('A sapling', carrying ? 'You press it into the earth. It will grow while you walk. ' + carrying + ' left.' : 'The last one is planted. More wait in the basket by the rose arch.', 4000);
+  say('A sapling', carrying ? 'You press it into the earth. It will grow while you walk. ' + carrying + ' left.' : 'The last one is planted. More wait in the basket by the garden gate.', 4000);
 }
 const ahead = new T.Vector3();
 function plantingThink() {
@@ -204,6 +175,6 @@ function setup() {
 FG.tick = dt => {
   if (!ready) { if (!window.KIND || !window.FOUNTAINS || !FOUNTAINS.inRiver) return; ready = true; setup(); }
   if (HELL.in) return;
-  jetThink(dt); plantingThink();
+  jetThink(dt); plantingThink(); BOSCHGARDEN.tick(dt, performance.now() / 1000);
 };
 })();

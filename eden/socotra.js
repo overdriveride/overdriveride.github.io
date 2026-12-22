@@ -126,9 +126,9 @@ function groundCover() {
   const stones = new T.InstancedMesh(new T.DodecahedronGeometry(0.3, 0), new T.MeshStandardMaterial({color: '#9b9a92', roughness: 1, flatShading: true}), 260);
   const shrubs = new T.InstancedMesh(new T.IcosahedronGeometry(0.5, 1), new T.MeshStandardMaterial({color: '#ffffff', roughness: 1, flatShading: true}), 200);
   const m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler();
-  for (let i = 0; i < 260; i++) { const x = 66 + rnd() * 52, z = -54 + rnd() * 92, s = 0.3 + rnd() * 1.1;
+  for (let i = 0; i < 260; i++) { const x = 66 + rnd() * 52, z = -54 + rnd() * 92, s = x > coastEdge(z) - 1 || Math.abs(z + 39.5) < 4.5 || COVE.path(x, z) < 3 ? 0.001 : 0.3 + rnd() * 1.1;
     m.compose(new T.Vector3(x, height(x, z) + 0.02, z), q.setFromEuler(e.set(rnd() * 3, rnd() * 3, 0)), new T.Vector3(s * (1 + rnd()), s * 0.5, s)); stones.setMatrixAt(i, m); }
-  for (let i = 0; i < 200; i++) { const x = 64 + rnd() * 54, z = -54 + rnd() * 92, s = 0.4 + rnd() * 0.9;
+  for (let i = 0; i < 200; i++) { const x = 64 + rnd() * 54, z = -54 + rnd() * 92, s = x > coastEdge(z) - 1 || Math.abs(z + 39.5) < 4.5 || COVE.path(x, z) < 3 ? 0.001 : 0.4 + rnd() * 0.9;
     m.compose(new T.Vector3(x, height(x, z) + 0.1 * s, z), q.identity(), new T.Vector3(s * 1.3, s * 0.6, s * 1.3)); shrubs.setMatrixAt(i, m);
     shrubs.setColorAt(i, new T.Color('#6b8a3e').offsetHSL((rnd() - 0.5) * 0.05, 0, (rnd() - 0.5) * 0.12)); }
   stones.receiveShadow = shrubs.receiveShadow = true; shrubs.castShadow = true;
@@ -137,7 +137,7 @@ function groundCover() {
 
 /* ---- the coast beyond the forest, as at Socotra: layered limestone cliffs, a white beach and sandbar, a turquoise lagoon over
    reefs and rippled sand, a green-topped stone arch, banded brown mountains across the bay, islets, and gulls ---- */
-const SEA_Y = -7.4, edgeAt = z => 120 + 2.5 * Math.sin(z * 0.06);
+const SEA_Y = -7.4, edgeAt = coastEdge;
 const MTNS = [[192, 64, 36, 22], [218, -74, 44, 26], [172, 100, 24, 15]];          // x, z, radius, height
 const SPIT = [[128, 18], [134, 24], [141, 31], [148, 36], [154, 38]];               // the sandbar curving out into the bay
 const ISLETS = [[163, -30, 3], [170, -22, 2], [158, 52, 2.5]];
@@ -187,15 +187,15 @@ function strata(y, bands, wob) {                          // pick a band colour 
 const LIMEBANDS = ['#e0d6bf', '#cdbf9f', '#d8ccb0', '#b8a582', '#e6dcc6', '#c4b08c'].map(c => new T.Color(c));
 const MTNBANDS = ['#8c6a4c', '#a0704a', '#7a5640', '#b07e52', '#6e4c3a', '#94603f'].map(c => new T.Color(c));
 function cliffFace() {                                    // one continuous layered wall from the plateau's lip down to the sand
-  const ROWS = 10, pos = [], col = [], idx = [], Z0 = -110, Z1 = 110, STEP = 1;
+  const ROWS = 10, pos = [], col = [], idx = [], Z0 = -110, Z1 = 110, STEP = 0.5;
   const cols = Math.round((Z1 - Z0) / STEP) + 1;
   for (let j = 0; j < cols; j++) {
     const z = Z0 + j * STEP, e = edgeAt(z), top = height(e - 0.6, z), foot = height(e + 6.5, z) - 0.3;
     for (let r = 0; r <= ROWS; r++) {
       const u = r / ROWS, y = top + (foot - top) * u;
       const bulge = Math.sin(u * Math.PI) * 1.2 + vnoise(z * 0.5, y * 0.8) * 0.9 + (r === 0 ? 0 : Math.abs(vnoise(z * 1.7, y * 2.3)) * 0.4);
-      const x = e - 0.6 + u * 5.5 + Math.sqrt(u) * 3 + bulge;   // out in front of the coarse ground as it falls away
-      pos.push(x, y, z); const c = strata(y, LIMEBANDS, vnoise(z * 0.3, 0) * 0.8); c.multiplyScalar(0.88 + 0.12 * Math.sin(z * 3.1 + y * 5));
+      const k = smooth(116, 104, e), x = e - 0.6 + (u * 5.5 + Math.sqrt(u) * 3) * (1 - 0.4 * k) + bulge * (Math.abs(z - COVE.fall) < 5 ? 0.35 : 1);   // out in front of the coarse ground as it falls away
+      pos.push(x, COVE.on(x, z) && COVE.path(x, z) < 5.5 ? Math.min(y, height(x, z) - 0.15) : y, z); const c = strata(y, LIMEBANDS, vnoise(z * 0.3, 0) * 0.8); c.multiplyScalar(0.88 + 0.12 * Math.sin(z * 3.1 + y * 5));
       col.push(c.r, c.g, c.b);
     }
     if (j < cols - 1) for (let r = 0; r < ROWS; r++) { const a = j * (ROWS + 1) + r, b = a + ROWS + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
@@ -253,8 +253,8 @@ function coast() {
   const water = new T.Mesh(wg, sea); water.position.set(0, SEA_Y, 0); water.frustumCulled = false; edenScene.add(water);
   // the beach, and the sandbar curving out from it
   const N = 120, pos = [], idx = [];
-  for (let i = 0; i <= N; i++) { const z = -110 + i / N * 220, e0 = edgeAt(z) + 5.5;
-    for (const x of [e0, e0 + 3, e0 + 6, e0 + 9.5]) pos.push(x, Math.max(SEA_Y - 0.6, height(x, z) + 0.04), z);
+  for (let i = 0; i <= N; i++) { const z = -110 + i / N * 220, e0 = coastShore(z) - 2.5;
+    for (const x of [e0, e0 + 3, e0 + 6, e0 + 9.5]) pos.push(x, Math.max(SEA_Y - 0.6, height(x, z) + (COVE.on(x, z) ? -0.05 : 0.04)), z);
     if (i < N) for (let k = 0; k < 3; k++) { const a = i * 4 + k; idx.push(a, a + 4, a + 1, a + 1, a + 4, a + 5); } }
   const bg = new T.BufferGeometry(); bg.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); bg.setIndex(idx); bg.computeVertexNormals();
   const sandMat = new T.MeshStandardMaterial({color: '#f4eee0', roughness: 1}); edenScene.add(new T.Mesh(bg, sandMat));
@@ -267,7 +267,7 @@ function coast() {
   cliffFace();
   // scree at the cliff foot
   const sc = new T.InstancedMesh(lumpy(new T.DodecahedronGeometry(1, 1), 0.12, 3), lime, 140);
-  for (let i = 0; i < 140; i++) { const z = -110 + rnd() * 220, x = edgeAt(z) + 6 + rnd() * 1.5, s = 0.3 + rnd() * 0.8;
+  for (let i = 0; i < 140; i++) { const z = -110 + rnd() * 220, x = edgeAt(z) + 6 + rnd() * 1.5, s = COVE.on(x, z) && (COVE.path(x, z) < 4 || Math.abs(z - COVE.fall) < 9) ? 0.01 : 0.3 + rnd() * 0.8;
     m.compose(new T.Vector3(x, height(x, z) + s * 0.2, z), q.setFromEuler(e.set(rnd() * 3, rnd() * 3, rnd() * 3)), new T.Vector3(s * 1.3, s * 0.8, s)); sc.setMatrixAt(i, m); }
   sc.castShadow = true; edenScene.add(sc);
   // the arch, banded like the cliffs, green on top
@@ -286,9 +286,9 @@ function coast() {
     const top = new T.Mesh(lumpy(new T.IcosahedronGeometry(r * 0.6, 1), 0.2, z), new T.MeshStandardMaterial({color: '#557f36', roughness: 1, flatShading: true})); top.scale.y = 0.35; top.position.set(x, SEA_Y + r * 0.8, z); edenScene.add(top); }
   makeGulls();
   // bottle trees in bloom clinging to the cliff top
-  for (let z = -46; z <= 34; z += 9 + rnd() * 6) { const x = edgeAt(z) - 1.5 - rnd() * 2.5; bottleTree(x, z, 0.75 + rnd() * 0.35, true); SO.cliff.push([x, z]); }
+  for (let z = -46; z <= 34; z += 9 + rnd() * 6) { const x = edgeAt(z) - 1.5 - rnd() * 2.5; if (Math.abs(z - COVE.fall) < 5.5 || (COVE.on(x, z) && COVE.path(x, z) < 4)) continue; bottleTree(x, z, 0.75 + rnd() * 0.35, true); SO.cliff.push([x, z]); }
 }
-function clear(x, z) { return onLand(x, z, 2) && Math.hypot(x - 100, z + 8) > 6; }   // a clearing in the middle
+function clear(x, z) { return onLand(x, z, 2) && Math.hypot(x - 100, z + 8) > 6 && x < coastEdge(z) - 2.5 && Math.abs(z + 39.5) > 5 && COVE.path(x, z) > 4; }   // a clearing in the middle
 let ready = false;
 SO.tick = dt => { SO.walk(dt); sea.uniforms.t.value += dt; seaLight(); if (gulls.length && !HELL.in) gullThink(dt);
   if (ready || !window.KIND) return; ready = true;
