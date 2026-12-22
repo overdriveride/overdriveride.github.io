@@ -160,7 +160,8 @@ function strokeTexture(size, strokes, draw) {
 let seed = 7;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const onLand = (x, z, margin = 1.25) => !PONDS.some(p => Math.hypot(x - p.x, z - p.z) < p.r * margin);
-const CLEAR = [[-14, 5, 10], [21, -13, 10], [-32, -78, 16], [12, -40, 10], [-22, -18, 8], [0, 7, 6]];   // landmarks, paths, the three figures
+const CLEAR = [[-14, 5, 10], [21, -13, 10], [-32, -78, 16], [12, -40, 10], [-22, -18, 8], [0, 7, 6],
+  [38, 4, 9], [31, 27, 9.5], [-6, 30, 8.5]];   // and heaven.js: the Ascent, the Edenic Rim, the Feast   // landmarks, paths, the three figures
 /* the crystal mountains (mountains.js): a massif of blue-grey crags in the far left corner, a gorge winding into it, and at its end
    the dark hollow behind the peaks where crystals grow and bats roost. height() raises it; you can only climb the gentle feet. */
 const MASSIF = {peaks: [[-70, -66, 15, 6.5], [-82, -58, 19, 7.5], [-95, -64, 22, 9], [-92, -92, 26, 10], [-74, -93, 18, 8], [-100, -80, 22, 8],
@@ -2904,7 +2905,7 @@ renderer.setAnimationLoop(() => {
   if (window.GAME && GAME.tick) GAME.tick(dt, clock.elapsedTime);   // the sin of gluttony: fruit, thorns, the hunt (game.js)
   if (window.LIFE && LIFE.tick) LIFE.tick(dt, clock.elapsedTime);   // the serpent, the reading bird (life.js)
   if (window.WATER && WATER.tick) WATER.tick(dt, clock.elapsedTime);   // swimming, the drowned grotto, the owl (water.js)
-  if (window.FOUNTAINS && FOUNTAINS.tick) FOUNTAINS.tick(dt, clock.elapsedTime); if (window.SOUNDSCAPE) SOUNDSCAPE.tick(dt, clock.elapsedTime); if (window.LAKES) LAKES.tick(dt, clock.elapsedTime); if (window.MUSHROOMS) MUSHROOMS.tick(); if (window.FRENCHGARDEN) FRENCHGARDEN.tick(dt); if (window.MOUNTAINS) MOUNTAINS.tick(dt, clock.elapsedTime); if (window.ARAUCARIA) ARAUCARIA.tick(dt, clock.elapsedTime); if (window.SANCTUARY) SANCTUARY.tick(dt, clock.elapsedTime);   // jets, pink fountains, the waterfall (fountains.js)
+  if (window.FOUNTAINS && FOUNTAINS.tick) FOUNTAINS.tick(dt, clock.elapsedTime); if (window.SOUNDSCAPE) SOUNDSCAPE.tick(dt, clock.elapsedTime); if (window.LAKES) LAKES.tick(dt, clock.elapsedTime); if (window.MUSHROOMS) MUSHROOMS.tick(); if (window.FRENCHGARDEN) FRENCHGARDEN.tick(dt); if (window.MOUNTAINS) MOUNTAINS.tick(dt, clock.elapsedTime); if (window.ARAUCARIA) ARAUCARIA.tick(dt, clock.elapsedTime); if (window.SANCTUARY) SANCTUARY.tick(dt, clock.elapsedTime); if (window.HEAVEN) HEAVEN.tick(dt, clock.elapsedTime);   // jets, pink fountains, the waterfall (fountains.js)
   if (window.EARTHGATE && EARTHGATE.tick) EARTHGATE.tick(dt, clock.elapsedTime);   // the path and gate to Earth (earthgate.js)
   if (window.SOCOTRA && SOCOTRA.tick) SOCOTRA.tick(dt);   // the far Socotra forest (socotra.js)
   if (window.WADI_SCENE && WADI_SCENE.tick) WADI_SCENE.tick(dt);   // the wadi in the back hills (wadi.js)
@@ -2938,6 +2939,7 @@ renderer.setAnimationLoop(() => {
 <script src="mountains.js"></script>
 <script src="araucaria.js"></script>
 <script src="sanctuary.js"></script>
+<script src="heaven.js"></script>
 <script src="soundscape.js"></script>
 <script src="mobile.js"></script>
 </body>

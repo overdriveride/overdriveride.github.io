@@ -37,7 +37,7 @@ function place(geo, list, tint) {
     im.setColorAt(i, c.set(col || '#ffffff').offsetHSL(0, 0, R(-0.06, 0.04))); });
   im.castShadow = true; im.receiveShadow = true; edenScene.add(im);
 }
-const free = (x, z) => onLand(x, z, 1.35) && !inGarden(x, z, 1.5) && Math.abs(x) < 58 && z > -62 && z < 36 && !(window.FOUNTAINS && FOUNTAINS.inRiver && FOUNTAINS.inRiver(x, z, 0.8)) && Math.hypot(x, z - 15) > 3 && Math.hypot(x, z - 7) > 6;   // not on the start, nor among Adam, Eve and God
+const free = (x, z) => onLand(x, z, 1.35) && !inGarden(x, z, 1.5) && clearOf(x, z) && Math.abs(x) < 58 && z > -62 && z < 36 && !(window.FOUNTAINS && FOUNTAINS.inRiver && FOUNTAINS.inRiver(x, z, 0.8)) && Math.hypot(x, z - 15) > 3 && Math.hypot(x, z - 7) > 6;   // not on the start, nor among Adam, Eve and God
 function setup() {
   const fly = [], por = [], par = [], lit = [];
   const spots = (TREE_SPOTS || []).map(([x, z, s]) => [x, z, 1.2 + (s || 1) * 1.4]);
