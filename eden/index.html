@@ -2,7 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Eden">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Eden: a walk in Bosch's garden</title>
 <script src="lang.js"></script>
 <meta name="description" content="Eden: walk into the left panel of Bosch's Garden of Earthly Delights, in 3D in your browser, on a computer or a phone.">
@@ -646,6 +650,8 @@ const CAST = [
   {k: 'salamander', h: 0.2, at: [13.2, 20.2], r: 200},
   {k: 'salamander', h: 0.18, at: [5.2, 15.9], r: 120},
   {k: 'ibexwalk', name: 'The ibex', h: 1.35, at: [-6, -60], r: 40},
+  // the goats of the argan tree (argan.js)
+  {k: 'ibexwalk', h: 1.25, at: [-14.4, 26.8], r: 0}, {k: 'ibexwalk', h: 1.15, at: [-16, 27.4], r: 0}, {k: 'ibexwalk', h: 1.3, at: [-17, 29.6], r: 0}, {k: 'ibexwalk', h: 1.1, at: [-12.5, 28.4], r: 0}, {k: 'ibexwalk', h: 1.2, at: [-13.8, 25.5], r: 0}, {k: 'ibexwalk', h: 1.05, at: [-18.2, 29.1], r: 0},
   {k: 'ibexwalk', h: 1.15, at: [-3.2, -62.5], r: -20},
   {k: 'ibexwalk', h: 1.25, at: [-8.4, -63], r: 100}, {k: 'ibexwalk', h: 1.3, at: [29.5, -67], r: 35},
   {k: 'unicorn', name: 'A unicorn drinking', h: 1.8, at: [-16.2, -32.8], r: -70},
@@ -2633,7 +2639,7 @@ function unicornThink(dt) {
   }
   let speed = 0, lift = 0, look = 0, face = null;
   const s = U.state;
-  if (U.riding) {
+  if (U.riding && !U.horse) {                            // on a horse (mount.js) the unicorn goes about its own day
     const go = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 0.4 : 0);
     const steer = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
     const gallop = keys.ShiftLeft || keys.ShiftRight;
@@ -2681,7 +2687,7 @@ function unicornThink(dt) {
   U.yaw += U.turn * dt;
   U.speed = damp(U.speed || 0, speed, s === 'run' ? 1.5 : 2, dt);
   U.x += Math.sin(U.yaw) * U.speed * dt; U.z += Math.cos(U.yaw) * U.speed * dt;
-  if (U.riding) { U.x = Math.max(-60, Math.min(118, U.x)); U.z = Math.max(-95, Math.min(40, U.z)); }   // on its back you can go beyond the garden, to the far trees
+  if (U.riding && !U.horse) { U.x = Math.max(-60, Math.min(118, U.x)); U.z = Math.max(-95, Math.min(40, U.z)); }   // on its back you can go beyond the garden, to the far trees
   U.g.position.set(U.x, damp(U.g.position.y, height(U.x, U.z), 8, dt), U.z);
   U.g.rotation.y = U.yaw;
   U.w = damp(U.w, U.speed > 0.12 ? 1 : 0, 3, dt);
@@ -2772,7 +2778,7 @@ function unicornSounds(dt) {                             // hooves in time with 
   if (U.voiceIn <= 0) {
     U.voiceIn = 7 + Math.random() * 12;
     const r = Math.random();
-    if (U.riding) (sp > 3 && r < 0.35 ? SOUND.whinny : SOUND.snort)(0.9);
+    if (U.riding && !U.horse) (sp > 3 && r < 0.35 ? SOUND.whinny : SOUND.snort)(0.9);
     else if (U.state === 'graze') { if (r < 0.6) SOUND.snort(0.6); }
     else if (U.state === 'pet') (r < 0.5 ? SOUND.nicker : SOUND.snort)();
     else if (r < 0.25) SOUND.whinny(0.7); else if (r < 0.6) SOUND.snort(0.6);
@@ -2783,6 +2789,7 @@ function unicornSounds(dt) {                             // hooves in time with 
 
 function toggleRide() {
   if (!U) return;
+  if (window.MOUNTS && MOUNTS.toggle()) return;          // a horse (mount.js)
   if (U.riding) {                                        // climb down beside it
     U.riding = false; U.state = 'graze'; U.clock = 6; U.petAgain = U.t + 30;
     SOUND.snort();
@@ -2896,11 +2903,12 @@ renderer.setAnimationLoop(() => {
   }
   const riding = U && U.riding;
   if (riding) {                                          // sit on its back, a little behind the neck
-    me.x = U.x - Math.sin(U.yaw) * 0.2; me.z = U.z - Math.cos(U.yaw) * 0.2;
-    let d = U.yaw + Math.PI - me.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+    const on = U.horse ? U.horse.it : U;
+    me.x = on.x - Math.sin(on.yaw) * 0.2; me.z = on.z - Math.cos(on.yaw) * 0.2;
+    let d = on.yaw + Math.PI - me.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
     if (!drag) me.yaw += d * Math.min(1, dt * 2.5);      // look where it is heading, unless you drag to look round
   }
-  const ground = riding ? U.g.position.y + 1.95 + Math.sin(U.t * 7) * 0.03 * Math.min(1, Math.abs(U.speed)) - 1.65
+  const ground = riding && U.horse ? MOUNTS.eye(dt) - 1.65 : riding ? U.g.position.y + 1.95 + Math.sin(U.t * 7) * 0.03 * Math.min(1, Math.abs(U.speed)) - 1.65
     : HELL.in ? HY : Math.max(height(me.x, me.z), WATER_Y);
   const kneel = respectKneel(dt);
   camera.position.set(me.x, ground + 1.65 - kneel * 0.75, me.z);
@@ -2935,7 +2943,7 @@ renderer.setAnimationLoop(() => {
   if (window.GAME && GAME.tick) GAME.tick(dt, clock.elapsedTime);   // the sin of gluttony: fruit, thorns, the hunt (game.js)
   if (window.LIFE && LIFE.tick) LIFE.tick(dt, clock.elapsedTime);   // the serpent, the reading bird (life.js)
   if (window.WATER && WATER.tick) WATER.tick(dt, clock.elapsedTime);   // swimming, the drowned grotto, the owl (water.js)
-  if (window.FOUNTAINS && FOUNTAINS.tick) FOUNTAINS.tick(dt, clock.elapsedTime); if (window.SOUNDSCAPE) SOUNDSCAPE.tick(dt, clock.elapsedTime); if (window.LAKES) LAKES.tick(dt, clock.elapsedTime); if (window.MUSHROOMS) MUSHROOMS.tick(); if (window.FRENCHGARDEN) FRENCHGARDEN.tick(dt); if (window.DAYNIGHT) DAYNIGHT.tick(dt, clock.elapsedTime); if (window.MOUNTAINS) MOUNTAINS.tick(dt, clock.elapsedTime); if (window.NIGHTGLOW) NIGHTGLOW.tick(dt, clock.elapsedTime); if (window.FALL) FALL.tick(dt, clock.elapsedTime); if (window.FEVER) FEVER.tick(dt, clock.elapsedTime); if (window.DUSK) DUSK.tick(dt, clock.elapsedTime); if (window.PERF) PERF.tick(dt); if (window.TEXLOD) TEXLOD.tick(dt); if (window.GAIT) GAIT.tick(dt); if (window.HAND) HAND.tick(dt, clock.elapsedTime); if (window.BEASTS) BEASTS.tick(dt); if (window.OMEN) OMEN.tick(dt, clock.elapsedTime); if (window.STRANGE) STRANGE.tick(dt, clock.elapsedTime); if (window.BAY) BAY.tick(dt, clock.elapsedTime); if (window.ARAUCARIA) ARAUCARIA.tick(dt, clock.elapsedTime); if (window.SANCTUARY) SANCTUARY.tick(dt, clock.elapsedTime); if (window.HEAVEN) HEAVEN.tick(dt, clock.elapsedTime);   // jets, pink fountains, the waterfall (fountains.js)
+  if (window.FOUNTAINS && FOUNTAINS.tick) FOUNTAINS.tick(dt, clock.elapsedTime); if (window.SOUNDSCAPE) SOUNDSCAPE.tick(dt, clock.elapsedTime); if (window.LAKES) LAKES.tick(dt, clock.elapsedTime); if (window.MUSHROOMS) MUSHROOMS.tick(); if (window.FRENCHGARDEN) FRENCHGARDEN.tick(dt); if (window.DAYNIGHT) DAYNIGHT.tick(dt, clock.elapsedTime); if (window.MOUNTAINS) MOUNTAINS.tick(dt, clock.elapsedTime); if (window.NIGHTGLOW) NIGHTGLOW.tick(dt, clock.elapsedTime); if (window.FALL) FALL.tick(dt, clock.elapsedTime); if (window.FEVER) FEVER.tick(dt, clock.elapsedTime); if (window.DUSK) DUSK.tick(dt, clock.elapsedTime); if (window.PERF) PERF.tick(dt); if (window.TEXLOD) TEXLOD.tick(dt); if (window.GAIT) GAIT.tick(dt); if (window.HAND) HAND.tick(dt, clock.elapsedTime); if (window.BEASTS) BEASTS.tick(dt); if (window.OMEN) OMEN.tick(dt, clock.elapsedTime); if (window.STRANGE) STRANGE.tick(dt, clock.elapsedTime); if (window.BAY) BAY.tick(dt, clock.elapsedTime); if (window.MOUNTS) MOUNTS.tick(); if (window.LUCID) LUCID.tick(dt); if (window.ARGAN) ARGAN.tick(dt); if (window.ARAUCARIA) ARAUCARIA.tick(dt, clock.elapsedTime); if (window.SANCTUARY) SANCTUARY.tick(dt, clock.elapsedTime); if (window.HEAVEN) HEAVEN.tick(dt, clock.elapsedTime);   // jets, pink fountains, the waterfall (fountains.js)
   if (window.EARTHGATE && EARTHGATE.tick) EARTHGATE.tick(dt, clock.elapsedTime);   // the path and gate to Earth (earthgate.js)
   if (window.SOCOTRA && SOCOTRA.tick) SOCOTRA.tick(dt);   // the far Socotra forest (socotra.js)
   if (window.WADI_SCENE && WADI_SCENE.tick) WADI_SCENE.tick(dt);   // the wadi in the back hills (wadi.js)
@@ -2949,7 +2957,7 @@ renderer.setAnimationLoop(() => {
   const nb = $('#near');
   if (nearest) {
     const talk = people.some(p => p.g === nearest.g);
-    nb.textContent = nearest.name + (talk ? '  ·  E to greet' + (nearest.name === 'God' ? '  ·  F to pay respects' : '') : U && nearest.g === U.g ? (U.riding ? '  ·  R to climb down' : '  ·  E to pet' + ((U.pets || 0) >= 2 ? '  ·  R to ride' : '')) : '');
+    nb.textContent = nearest.name + (talk ? '  ·  E to greet' + (nearest.name === 'God' ? '  ·  F to pay respects' : '') : nearest.mount ? MOUNTS.hint(nearest) : U && nearest.g === U.g ? (U.riding ? '  ·  R to climb down' : '  ·  E to pet' + ((U.pets || 0) >= 2 ? '  ·  R to ride' : '')) : '');
     nb.hidden = false;
   } else nb.hidden = true;
   updateDetail();
@@ -2980,6 +2988,9 @@ renderer.setAnimationLoop(() => {
 <script src="omen.js"></script>
 <script src="strange.js"></script>
 <script src="bay.js"></script>
+<script src="mount.js"></script>
+<script src="lucid.js"></script>
+<script src="argan.js"></script>
 <script src="araucaria.js"></script>
 <script src="sanctuary.js"></script>
 <script src="heaven.js"></script>

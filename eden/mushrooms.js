@@ -30,6 +30,8 @@ const parasol = () => { const g = cap(0.24, 0.07, 0.52, 1.45), parts = [[stem(0.
   return merge(parts); };
 const little = () => merge([[stem(0.015, 0.012, 0.09), '#efe4cc'], [cap(0.04, 0.035, 0.09, 1.1), '#ffffff']]);
 
+MU.kit = {merge, stem, cap, under};                      // for the one mushroom in lucid.js
+
 let ready = false;
 function place(geo, list, tint) {
   const im = new T.InstancedMesh(geo, new T.MeshStandardMaterial({vertexColors: true, roughness: 0.65}), list.length), d = new T.Object3D(), c = new T.Color();

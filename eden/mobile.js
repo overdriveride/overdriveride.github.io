@@ -4,6 +4,8 @@
 (() => {
 const touch = Q.has('touch') || matchMedia('(pointer: coarse)').matches || ('ontouchstart' in window && navigator.maxTouchPoints > 0);
 if (!touch) return;
+// browsers inside other apps (a link opened in Instagram): many stay upright however the phone is held, so there the game turns its own picture, as the bike game does
+const INSIDE = /Instagram|FBAN|FBAV|FB_IAB|musical_ly|Bytedance|TikTok|Snapchat|Pinterest|LinkedInApp|\bLine\//i.test(navigator.userAgent) || Q.has('inside');
 const MB = window.MOBILE = {on: true, lookK: 2};
 document.documentElement.classList.add('touch');
 
@@ -27,19 +29,34 @@ html.touch #say{top:auto;bottom:calc(150px + env(safe-area-inset-bottom));font-s
 #stick{position:fixed;left:calc(18px + env(safe-area-inset-left));bottom:calc(18px + env(safe-area-inset-bottom));width:130px;height:130px;border-radius:50%;
   background:radial-gradient(circle,#f4ead655 0,#f4ead630 60%,#f4ead618 100%);border:2px solid #f4ead6aa;touch-action:none;z-index:50}
 #stick i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:#f4ead6e6;box-shadow:0 2px 8px #0005}
-#pad{position:fixed;right:calc(14px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(3,58px);gap:10px;z-index:50;touch-action:none}
-#pad button{width:58px;height:58px;border-radius:50%;border:2px solid #f4ead6cc;background:#2b1216b8;color:#f4ead6;font:600 13px/1.05 Grenze,serif;padding:0;touch-action:none;user-select:none;-webkit-user-select:none}
+#pad{position:fixed;right:calc(14px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(3,58px);gap:10px;z-index:50;pointer-events:none}   /* a look-drag passes between the buttons */
+#pad button{pointer-events:auto;width:58px;height:58px;border-radius:50%;border:2px solid #f4ead6cc;background:#2b1216b8;color:#f4ead6;font:600 13px/1.05 Grenze,serif;padding:0;touch-action:none;user-select:none;-webkit-user-select:none}
 #pad button.hot{box-shadow:0 0 0 3px #f4ead6,0 0 22px 6px #e9a7a0;animation:hotpulse 1.4s ease-in-out infinite}
 @keyframes hotpulse{50%{transform:scale(1.08)}}
 #pad button.big{grid-column:3;grid-row:2/4;height:126px;border-radius:30px;font-size:16px;background:#b3152ad0}
 #pad button:active,#pad button.down{background:#b3152a}
 #pad button[hidden]{visibility:hidden;display:block}
+#stick::after,#look::after{content:attr(data-t);position:absolute;left:-20px;right:-20px;bottom:100%;margin-bottom:3px;text-align:center;font:600 15px/1 Grenze,serif;color:#f4ead6;text-shadow:0 1px 3px #000a,0 0 6px #0006}
+#look{position:fixed;right:calc(84px + env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));width:122px;height:122px;border-radius:50%;border:2px dashed #f4ead6aa;background:#2b121640;color:#f4ead6;pointer-events:none;z-index:49;transition:background .2s}
+#look svg,#start svg{display:block;width:100%;height:100%}
+#look.on{background:#b3152a80}#look[hidden]{display:none}
+#start{position:fixed;inset:0;z-index:54;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:44px calc(16px + env(safe-area-inset-right)) 12px calc(16px + env(safe-area-inset-left));background:#2b1216d9;color:#f4ead6;text-align:center;touch-action:none;cursor:pointer}
+#start .two{display:flex;gap:14px;width:min(94%,700px)}
+#start .two>div{flex:1;padding:10px 12px;border:1px solid #f4ead655;border-radius:12px;background:#f4ead614;font-size:15px;line-height:1.25}
+#start .two b{display:block;font:600 21px/1.1 'Grenze Gotisch',Grenze,serif;margin:4px 0}
+#start .two i{display:block;width:84px;height:84px;margin:0 auto;border-radius:50%;border:2px solid #f4ead6aa;position:relative}
+#start .two .l i::after{content:'';position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px;border-radius:50%;background:#f4ead6;animation:walkhint 2.6s ease-in-out infinite}
+#start .two .r i{border-style:dashed;overflow:hidden}#start .two .r svg{animation:lookhint 2.6s ease-in-out infinite}
+@keyframes walkhint{0%,15%,100%{transform:none}45%,75%{transform:translateY(-22px)}}
+@keyframes lookhint{0%,100%{transform:translateX(-9px)}50%{transform:translateX(9px)}}
+#start .go{padding:9px 30px;border-radius:24px;background:#b3152a;font:600 20px/1.1 Grenze,serif;animation:hotpulse 1.4s ease-in-out infinite}
+#start small{font-size:14px;opacity:.9;max-width:46em}
 #tips{position:fixed;left:50%;top:calc(52px + env(safe-area-inset-top));transform:translateX(-50%);max-width:88vw;padding:8px 14px;background:#f4ead6ee;border-radius:8px;font-size:14px;text-align:center;z-index:51;box-shadow:0 2px 10px #0004}
 `;
 document.head.appendChild(css);
 
 /* ---- the thumbstick: maps to the walking keys; pushed to the rim, it runs (or gallops) ---- */
-const stick = document.createElement('div'); stick.id = 'stick'; stick.innerHTML = '<i></i>'; document.body.appendChild(stick);
+const stick = document.createElement('div'); stick.id = 'stick'; stick.innerHTML = '<i></i>'; stick.dataset.t = 'Walk'; document.body.appendChild(stick);
 const knob = stick.firstChild; let sid = null;
 const setDir = (dx, dy) => {                               // dx, dy in -1..1, up is -1
   const m = Math.hypot(dx, dy);
@@ -50,13 +67,19 @@ const setDir = (dx, dy) => {                               // dx, dy in -1..1, u
 const stickMove = e => {
   const r = stick.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
   let dx = (e.clientX - cx) / (r.width / 2), dy = (e.clientY - cy) / (r.height / 2);
-  if (sideways) [dx, dy] = [dy, -dx];                      // the picture is turned a quarter: so are the thumb's directions const m = Math.hypot(dx, dy); if (m > 1) { dx /= m; dy /= m; }
+  if (sideways) [dx, dy] = [dy, -dx];                      // the picture is turned a quarter: so are the thumb's directions
+  const m = Math.hypot(dx, dy); if (m > 1) { dx /= m; dy /= m; }
   setDir(dx, dy);
 };
 stick.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); sid = e.pointerId; stick.setPointerCapture(sid); stickMove(e); audio(); });
 stick.addEventListener('pointermove', e => { if (e.pointerId === sid) stickMove(e); });
 const stickUp = e => { if (e.pointerId !== sid) return; sid = null; setDir(0, 0); };
 stick.addEventListener('pointerup', stickUp); stick.addEventListener('pointercancel', stickUp);
+
+/* ---- the sign under the right thumb: drag here (or anywhere on the view) to look round. The finger goes through it to the view ---- */
+const HAND = '<svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 41l-9 9 9 9M80 41l9 9-9 9M41 20l9-9 9 9M41 80l9 9 9-9"/><path d="M27 50q23-23 46 0q-23 23-46 0z"/><circle cx="50" cy="50" r="6" fill="currentColor"/></svg>';
+const lookSign = document.createElement('div'); lookSign.id = 'look'; lookSign.innerHTML = HAND; document.body.appendChild(lookSign);
+for (const [ev, on] of [['pointerdown', true], ['pointerup', false], ['pointercancel', false]]) canvas.addEventListener(ev, () => lookSign.classList.toggle('on', on));
 
 /* ---- the buttons: each presses its key while held, so holding works where the game wants it (prying, diving) ---- */
 const press = (code, down) => document.body.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', {code, key: code, bubbles: true}));
@@ -78,14 +101,17 @@ MB.tick = dt => {
   if (!drag && (keys.KeyW || keys.KeyS) && !(U && U.riding)) me.pitch += (-0.05 - me.pitch) * Math.min(1, dt * 1.2);   // walking, the view levels itself
   tick -= dt; if (tick > 0) return; tick = 0.25;
   const n = window.nearest || (typeof nearest !== 'undefined' ? nearest : null);
-  const riding = U && U.riding, nearU = U && Math.hypot(me.x - U.x, me.z - U.z) < 5 && (U.pets || 0) >= 2;
+  const riding = U && U.riding, nearU = U && Math.hypot(me.x - U.x, me.z - U.z) < 5 && (U.pets || 0) >= 2 || (window.MOUNTS && MOUNTS.can());
   btns.KeyR.hidden = !(riding || nearU); btns.KeyR.innerHTML = riding ? 'Climb<br>down' : 'Ride';
   btns.KeyF.hidden = !(n && n.name === 'God');
   btns.Space.hidden = !(window.WATER && (WATER.swim || WATER.under || WATER.inGrotto || WATER.speedK < 1));
   btns.Escape.hidden = !document.getElementById('earthlens');
   btns.KeyM.hidden = !(window.GAME && GAME.hunt);
+  lookSign.hidden = !(btns.Escape.hidden && btns.KeyM.hidden);      // those two buttons take its place
+  const say2 = t => window.LANG ? LANG.tr(t) : t, pt = window.LANG && LANG.get() === 'pt';
+  stick.dataset.t = pt ? say2(riding ? 'Steer' : 'Walk') : riding ? 'Steer' : 'Walk'; lookSign.dataset.t = pt ? say2('Look') : 'Look';
   const atU = n && U && n.g === U.g;
-  btns.KeyE.innerHTML = riding ? 'Use' : atU ? 'Pet' : n ? (n.use ? 'Use' : 'Greet') : 'Use';
+  btns.KeyE.innerHTML = riding ? 'Use' : atU || (n && n.mount) ? 'Pet' : n ? (n.use ? 'Use' : 'Greet') : 'Use';
   btns.KeyR.classList.toggle('hot', !!nearU && !riding);      // it trusts you: the Ride button glows
 };
 
@@ -102,10 +128,16 @@ const fix = el => { for (const t of el.querySelectorAll ? [el, ...el.querySelect
   let v = c.nodeValue, w = v; for (const [a, b] of WORDS) w = w.replace(a, b); if (w !== v) c.nodeValue = w; } };
 for (const id of ['near', 'say']) { const el = document.getElementById(id); if (el) { fix(el); new MutationObserver(() => fix(el)).observe(el, {childList: true, characterData: true, subtree: true}); } }
 
-/* ---- a short first-time tip in place of the keyboard help ---- */
-const tips = document.createElement('div'); tips.id = 'tips';
-tips.innerHTML = 'Left thumb: walk (push to the edge to run). Drag anywhere to look. Tap someone, or press <b>Use</b>, to greet them or eat. Pet the unicorn twice and it lets you <b>Ride</b>.';
-document.body.appendChild(tips); setTimeout(() => tips.remove(), 9000); addEventListener('pointerdown', () => tips.remove(), {once: true});
+/* ---- the first card: how both thumbs work. A browser only gives the whole screen after a tap, so the tap that closes the card asks for it ---- */
+const canFill = !!document.documentElement.requestFullscreen, alone = navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+const start = document.createElement('div'); start.id = 'start';
+start.innerHTML = '<div class="two"><div class="l"><i></i><b>Left thumb: walk</b><span>Push the circle where you want to go. Push it to the edge to run.</span></div>' +
+  '<div class="r"><i>' + HAND + '</i><b>Right thumb: look</b><span>Drag on the right side to look around and choose your way.</span></div></div>' +
+  '<small>Use both at once: the left walks, the right turns. Tap someone, or Use, to greet. Pet the unicorn or a horse, then tap Ride.</small>' +
+  '<div class="go">Tap to enter</div>' + (alone || canFill && !INSIDE ? '' : '<small>' + (INSIDE ? 'For the whole screen, open this page in your browser from the menu of this app.' : 'For the whole screen on an iPhone: Share, then Add to Home Screen.') + '</small>');
+if (!Q.has('shot')) document.body.appendChild(start);
+start.addEventListener('pointerdown', e => e.stopPropagation());
+start.addEventListener('click', () => { start.remove(); audio(); wide(); });
 
 /* ---- turn the phone sideways, as the bike game does: held upright, a card asks for it ("or tap here, and the game turns itself").
    A tap goes fullscreen and holds the screen sideways where the browser allows; where it cannot (iPhones), the game turns its own
@@ -122,7 +154,7 @@ css2.textContent = `html.sideways body{position:fixed;left:0;top:0;width:var(--l
 #turn small{font:16px Grenze,serif;opacity:.85;max-width:22em}
 @keyframes turnleft{0%,25%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}`;
 document.head.appendChild(css2);
-let sideways = false, itself = false;
+let sideways = false, itself = INSIDE;
 const wide = () => {                                       // the whole screen, sideways, where the browser allows it
   const el = document.documentElement; if (document.fullscreenElement || !el.requestFullscreen) return;
   Promise.resolve(el.requestFullscreen({navigationUI: 'hide'})).then(() => screen.orientation.lock('landscape')).catch(() => {});
@@ -141,8 +173,5 @@ function look() {                                          // upright? turn the 
 turn.addEventListener('click', wide);                     // a tap only takes the whole screen; the player turns the phone
 if (Q.has('turned')) itself = true;                       // test: as if tapped on a phone that cannot turn its screen
 addEventListener('resize', look); addEventListener('orientationchange', look); look();
-addEventListener('pointerdown', function first(e) {       // in landscape, the first tap also takes the whole screen
-  if (e.target.closest && e.target.closest('#turn')) return;
-  removeEventListener('pointerdown', first); if (innerWidth > innerHeight) wide();
-});
+
 })();

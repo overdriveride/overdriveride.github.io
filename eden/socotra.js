@@ -334,6 +334,6 @@ SO.tick = dt => { SO.walk(dt); sea.uniforms.t.value += dt; seaLight(); if (gulls
 let told = 0;
 SO.walk = dt => {                                    // on foot the garden ends at the ridge
   told -= dt;
-  if (!HELL.in && !(U && U.riding) && me.x > 59.8 && me.x < 61 && told <= 0) { told = 12; say('Too far to walk', 'Far off on the plateau stand strange umbrella trees. The way is long, and the grass grows tall: a unicorn could carry you there.', 5000); }
+  if (!HELL.in && !(U && U.riding) && me.x > 59.8 && me.x < 61 && told <= 0) { told = 12; say('Too far to walk', 'Far off on the plateau stand strange umbrella trees. The way is long, and the grass grows tall: a unicorn or a horse could carry you there.', 5000); }
 };
 })();
