@@ -352,8 +352,8 @@ const TREE_SPOTS = [];                                   // where the modelled f
   }
   const free = (x, z, m = 1.6) => onLand(x, z, m) && clearOf(x, z) && !(Math.abs(x) < 4 && z > -9 && z < 18);
   // the orchard behind God, Adam and Eve, open in the middle so the fountain stays in view
-  for (let i = 0; i < 70; i++) {
-    const side = rnd() < 0.5 ? -1 : 1, x = side * (5 + rnd() * 14), z = -1 - rnd() * 7;
+  for (let i = 0; i < 120; i++) {                       // (the painting has a wood of round trees before the fountain)
+    const side = rnd() < 0.5 ? -1 : 1, x = side * (4.5 + rnd() * 17), z = 2 - rnd() * 13;
     if (free(x, z)) tree('orchard', x, z);
   }
   // a darker wood on the slope far behind the pond, like the band of trees at the top of the panel
@@ -884,8 +884,11 @@ function place(gltf, d) {
 async function plantTrees() {               // one Tripo tree from the painting, repeated with size, turn and tint
   const g = await fetchModel('orchardtree');
   if (!g) return;
-  const step = Math.ceil(TREE_SPOTS.length / 75);      // about 75 trees: each is a detailed model
-  for (let i = TREE_SPOTS.length - 1; i >= 0; i--) if (i % step) TREE_SPOTS.splice(i, 1);
+  // each is a detailed model, so there is a cap (lower on a phone); the wood before the fountain is spared the thinning
+  const cap = window.MOBILE ? 80 : 115, inWood = ([x, z]) => z > -13 && z < 3 && Math.abs(x) < 23;
+  const wood = TREE_SPOTS.filter(inWood).slice(0, Math.round(cap * 0.45)), rest = TREE_SPOTS.filter(s => !inWood(s));
+  const step = Math.max(1, Math.ceil(rest.length / (cap - wood.length)));
+  TREE_SPOTS.length = 0; TREE_SPOTS.push(...wood, ...rest.filter((s, i) => i % step === 0));
   console.info('trees planted', TREE_SPOTS.length);
   const src = g.scene; src.updateMatrixWorld(true);
   const box = new T.Box3().setFromObject(src), size = box.getSize(new T.Vector3());
