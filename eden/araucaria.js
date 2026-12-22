@@ -21,7 +21,7 @@ function between(geo, a, b, r0, r1) {                   // a tapered limb from a
   m.compose(a.clone().add(b).multiplyScalar(0.5), q, new T.Vector3(1, L, 1)); const c = g.clone(); c.applyMatrix4(m); return c;
 }
 const brushGeo = (() => {                               // a bottle-brush tuft of stiff needles, pointing up
-  const g = new T.CylinderGeometry(0.1, 0.2, 1, 7, 4), p = g.attributes.position, v = new T.Vector3();
+  const g = new T.CylinderGeometry(0.11, 0.21, 1, 5, 2), p = g.attributes.position, v = new T.Vector3();
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const k = 1 + 0.45 * Math.sin(i * 12.9898); p.setXYZ(i, v.x * k, v.y, v.z * k); }
   g.computeVertexNormals(); return g;
 })();

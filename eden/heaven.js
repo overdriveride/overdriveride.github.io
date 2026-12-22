@@ -209,6 +209,7 @@ function feastBuild() {
   for (let k = 0; k < 70; k++) { const yy = R(0.2, 1.8), a = rnd() * 6.283, rr = 0.86 * Math.sin(Math.min(Math.PI, yy / 2 * Math.PI) * 0.9 + 0.3); berry.add(at(new T.Mesh(new T.SphereGeometry(0.03, 4, 3), new T.MeshStandardMaterial({color: '#f4d36a'})), Math.cos(a) * rr, yy, Math.sin(a) * rr)); }
   berry.add(at(new T.Mesh(new T.ConeGeometry(0.6, 0.35, 7), new T.MeshStandardMaterial({color: '#3f7a2a', flatShading: true})), 0, 2.05, 0));
   STARE.push({o: berry, k: 1, base: 1});
+  if (window.PERF && PERF.merge) { PERF.merge(berry); g.children.forEach(c => { if (c.isGroup) PERF.merge(c, new Set(fruitParts)); }); }   // fewer draw calls: the fruit that grows stays apart
   for (const [x, z] of [[5.6, -3.6], [6.3, -2.7]]) { const c = new T.Mesh(new T.SphereGeometry(0.75, 20, 14), new T.MeshStandardMaterial({color: '#8e0f1c', roughness: 0.15})); c.position.set(x, 0.72, z); c.castShadow = true; g.add(c); }
   const cs = new T.CatmullRomCurve3([new T.Vector3(5.6, 1.4, -3.6), new T.Vector3(5.9, 3.2, -3.5), new T.Vector3(6.3, 1.4, -2.7)]); g.add(new T.Mesh(new T.TubeGeometry(cs, 20, 0.06, 6), new T.MeshStandardMaterial({color: '#4f6b2a'})));
   const P0 = -0.175 * Math.PI, PL = 1.35 * Math.PI;      // a shell, its open side towards the tables

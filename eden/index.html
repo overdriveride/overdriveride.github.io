@@ -561,6 +561,12 @@ const CAST = [
   {k: 'dragontree', name: 'The dragon tree', h: 13, at: [-14, 5], r: 20},
   {k: 'fountain', name: 'The Fountain of Life', h: 20, at: [0, -24], r: 0, y: WATER_Y - 0.6},
   {k: 'owl',    name: 'The owl',  h: 0.6, at: [0.2, -21.4], r: 0, y: 2.2},
+  // creatures of the dusk (dusk.js): they rise only after dark
+  {k: 'crowntoad', name: 'The crowned toad', h: 0.9, at: [-12.2, -13.6], r: 130},
+  {k: 'mothserpent', name: 'The moth-winged serpent', h: 1.0, at: [-3, -7.5], r: 0},
+  {k: 'eyecat', name: 'A cat with many eyes', h: 0.8, at: [9.3, 9.0], r: -57},
+  {k: 'doubletree', name: 'The double tree', h: 7, at: [-8.5, 4.5], r: 30},
+  {k: 'rootstag', name: 'The stag with root antlers', h: 1.9, at: [-44, -48], r: 60},
   // seven hidden owls (fall.js): their eyes shine only in the dark
   {k: 'owl', name: 'A hidden owl', h: 0.34, at: [24.6, -15.8], r: 200}, {k: 'owl', name: 'A hidden owl', h: 0.32, at: [-20.4, -41.2], r: 30},
   {k: 'owl', name: 'A hidden owl', h: 0.33, at: [-9.2, -6.4], r: 120}, {k: 'owl', name: 'A hidden owl', h: 0.36, at: [-91.5, -22.5], r: 60},
@@ -819,8 +825,8 @@ function trackDetail(mesh, root, h, list) {
 // Use separate approach and retreat distances so a small step doesn't flicker between levels.
 function chooseLevel(item, distance) {
   const d = distance / item.h;
-  if (d < (item.level === 0 ? 4.2 : 3.7)) return 0;
-  return d < (item.level === 2 ? 10 : 11) ? 1 : 2;
+  if (d < (item.level === 0 ? 3.0 : 2.6)) return 0;
+  return d < (item.level === 2 ? 6.8 : 7.5) ? 1 : 2;
 }
 const treeView = new T.Frustum(), clip = new T.Matrix4(), detailPoint = new T.Vector3();
 function updateDetail() {
@@ -2910,7 +2916,7 @@ renderer.setAnimationLoop(() => {
   if (window.GAME && GAME.tick) GAME.tick(dt, clock.elapsedTime);   // the sin of gluttony: fruit, thorns, the hunt (game.js)
   if (window.LIFE && LIFE.tick) LIFE.tick(dt, clock.elapsedTime);   // the serpent, the reading bird (life.js)
   if (window.WATER && WATER.tick) WATER.tick(dt, clock.elapsedTime);   // swimming, the drowned grotto, the owl (water.js)
-  if (window.FOUNTAINS && FOUNTAINS.tick) FOUNTAINS.tick(dt, clock.elapsedTime); if (window.SOUNDSCAPE) SOUNDSCAPE.tick(dt, clock.elapsedTime); if (window.LAKES) LAKES.tick(dt, clock.elapsedTime); if (window.MUSHROOMS) MUSHROOMS.tick(); if (window.FRENCHGARDEN) FRENCHGARDEN.tick(dt); if (window.DAYNIGHT) DAYNIGHT.tick(dt, clock.elapsedTime); if (window.MOUNTAINS) MOUNTAINS.tick(dt, clock.elapsedTime); if (window.NIGHTGLOW) NIGHTGLOW.tick(dt, clock.elapsedTime); if (window.FALL) FALL.tick(dt, clock.elapsedTime); if (window.FEVER) FEVER.tick(dt, clock.elapsedTime); if (window.ARAUCARIA) ARAUCARIA.tick(dt, clock.elapsedTime); if (window.SANCTUARY) SANCTUARY.tick(dt, clock.elapsedTime); if (window.HEAVEN) HEAVEN.tick(dt, clock.elapsedTime);   // jets, pink fountains, the waterfall (fountains.js)
+  if (window.FOUNTAINS && FOUNTAINS.tick) FOUNTAINS.tick(dt, clock.elapsedTime); if (window.SOUNDSCAPE) SOUNDSCAPE.tick(dt, clock.elapsedTime); if (window.LAKES) LAKES.tick(dt, clock.elapsedTime); if (window.MUSHROOMS) MUSHROOMS.tick(); if (window.FRENCHGARDEN) FRENCHGARDEN.tick(dt); if (window.DAYNIGHT) DAYNIGHT.tick(dt, clock.elapsedTime); if (window.MOUNTAINS) MOUNTAINS.tick(dt, clock.elapsedTime); if (window.NIGHTGLOW) NIGHTGLOW.tick(dt, clock.elapsedTime); if (window.FALL) FALL.tick(dt, clock.elapsedTime); if (window.FEVER) FEVER.tick(dt, clock.elapsedTime); if (window.DUSK) DUSK.tick(dt, clock.elapsedTime); if (window.PERF) PERF.tick(dt); if (window.ARAUCARIA) ARAUCARIA.tick(dt, clock.elapsedTime); if (window.SANCTUARY) SANCTUARY.tick(dt, clock.elapsedTime); if (window.HEAVEN) HEAVEN.tick(dt, clock.elapsedTime);   // jets, pink fountains, the waterfall (fountains.js)
   if (window.EARTHGATE && EARTHGATE.tick) EARTHGATE.tick(dt, clock.elapsedTime);   // the path and gate to Earth (earthgate.js)
   if (window.SOCOTRA && SOCOTRA.tick) SOCOTRA.tick(dt);   // the far Socotra forest (socotra.js)
   if (window.WADI_SCENE && WADI_SCENE.tick) WADI_SCENE.tick(dt);   // the wadi in the back hills (wadi.js)
@@ -2946,6 +2952,8 @@ renderer.setAnimationLoop(() => {
 <script src="nightglow.js"></script>
 <script src="fall.js"></script>
 <script src="fever.js"></script>
+<script src="dusk.js"></script>
+<script src="perf.js"></script>
 <script src="araucaria.js"></script>
 <script src="sanctuary.js"></script>
 <script src="heaven.js"></script>

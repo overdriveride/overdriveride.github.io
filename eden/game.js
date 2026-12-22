@@ -203,6 +203,7 @@ function makeBramble(door) {
       th.position.copy(p); th.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6); g.add(th);
       if (k % 3 === 0) { const l = new T.Mesh(new T.CircleGeometry(0.09, 6), leaf); l.scale.y = 1.8; l.position.copy(p); l.rotation.set(Math.random() * 3, Math.random() * 3, 0); g.add(l); } }
   }
+  if (window.PERF && PERF.merge) PERF.merge(g);           // 400 sticks, thorns and leaves drawn as three meshes
   g.position.copy(door.g.position); g.rotation.y = door.g.rotation.y; g.translateZ(0.25); edenScene.add(g);
   return {g, t: -1};
 }
