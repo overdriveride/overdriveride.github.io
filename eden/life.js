@@ -134,7 +134,7 @@ function setupHerds() {
     }
   for (const k of ['ibex', 'monkey']) for (const g of K[k] || []) breathers.push({g, s: g.scale.y, yaw: g.rotation.y, ph: Math.random() * 9, k});
 }
-const idlers = [];
+const idlers = window.IDLERS = [];
 const IDLE = {blackbird: 'bird', crow: 'bird', hoopoe: 'bird', curltail: 'bird', curlbird: 'bird', flatbird: 'bird', frogbird: 'bird',
   kingfisher: 'bird', magpie: 'bird', redtail: 'bird', whitecrest: 'bird', egret: 'bird', egret3: 'bird', heron: 'wader',
   longtail: 'perch', smallking: 'perch', bluebird: 'perch', reader: 'perch', owl: 'perch', deer: 'grazer', whitedeer: 'grazer', giraffe: 'none'};
@@ -151,11 +151,11 @@ function idleThink(dt) {
     let pitch = 0, lift = 0;
     if (b.style === 'bird') { const p = b.ph % 5; if (p < 1.1) pitch = Math.abs(Math.sin(p * Math.PI * 3)) * 0.35; }    // pecking
     if (b.hop >= 0) { b.hop += dt; lift = Math.sin(Math.min(1, b.hop / 0.3) * Math.PI) * 0.12; if (b.hop > 0.3) b.hop = -1; }
-    if (b.style === 'perch') { g.rotation.set(0, b.yaw + b.look, 0, 'YXZ'); continue; }   // perched: only the head turns (and the owl keeps the seat water.js gives it)
+    if (b.style === 'perch') { g.rotation.set(0, b.yaw + b.look * (b.supple ? 0.15 : 1), 0, 'YXZ'); continue; }   // perched: only the head turns (and the owl keeps the seat water.js gives it)
     if (b.style === 'wader') { const p = b.ph % 10; pitch = p < 2.4 ? Math.sin(p / 2.4 * Math.PI) ** 2 * 0.4 : Math.sin(b.ph * 0.5) * 0.015; lift = Math.sin(b.ph * 0.8) * 0.008; }   // a slow, patient stab at a fish
     if (b.style === 'grazer') { pitch = (b.ph % 12) < 7 ? 0.12 + Math.sin(b.ph * 3) * 0.02 : 0; }
     b.pitch = damp(b.pitch || 0, pitch, b.style === 'bird' ? 12 : 5, dt);
-    g.position.y = b.y + lift; g.rotation.set(b.pitch, b.yaw + b.look, 0, 'YXZ');
+    g.position.y = b.y + lift; g.rotation.set(b.pitch * (b.supple ? 0.45 : 1), b.yaw + b.look * (b.supple ? 0.4 : 1), 0, 'YXZ');      // supple.js bends the neck for the rest
   }
 }
 const walkers2 = window.WANDER = [], breathers = [], TURN = {piglet: Math.PI / 2, swan: Math.PI / 2};   // models whose head is not toward +z

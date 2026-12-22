@@ -27,7 +27,7 @@ function strawberry(b, x, y, z, s, seeds) { b.add(turned([[0, 0], [0.24, 0.1], [
   calyx(b, x, y + 1.36 * s, z, 0.42 * s, 8, 0.25); }
 function bramble(b, x, y, z, s, paint = PLUM) { for (let i = 0; i < 46; i++) { const u = 1 - 2 * (i + 0.5) / 46, a = i * 2.4, q = Math.sqrt(1 - u * u); b.add(ball(0.17, 9, 7), M4(x + Math.cos(a) * q * 0.45 * s, y + u * 0.55 * s, z + Math.sin(a) * q * 0.45 * s, s), paint); } calyx(b, x, y + 0.62 * s, z, 0.34 * s, 6, 0.1); }
 // a round window: a rim, and dark behind it
-function eye(b, dir, at, r, rim) { b.add(new T.TorusGeometry(r, r * 0.2, 9, 26), new T.Matrix4().compose(at, new T.Quaternion().setFromUnitVectors(V(0, 0, 1), dir), V(1, 1, 1)), rim); const d = ball(r, 16, 10); b.add(d, new T.Matrix4().compose(at.clone().addScaledVector(dir, -r * 0.12), new T.Quaternion().setFromUnitVectors(V(0, 0, 1), dir), V(1, 1, 0.16)), DARK); }
+function eye(b, dir, at, r, rim) { b.add(new T.TorusGeometry(r, r * 0.2, 9, 26), new T.Matrix4().compose(at, new T.Quaternion().setFromUnitVectors(V(0, 0, 1), dir), V(1, 1, 1)), rim); const d = ball(r, 16, 10); b.add(d, new T.Matrix4().compose(at.clone().addScaledVector(dir, r * 0.06), new T.Quaternion().setFromUnitVectors(V(0, 0, 1), dir), V(1, 1, 0.2)), DARK); }
 
 BG.build = ({CX, CZ, Y, qx, qz, PATH, x1}) => { try {
   const b = bag(), gl = bag(), gold = bag(), W = Y + 0.3;
@@ -69,7 +69,7 @@ BG.build = ({CX, CZ, Y, qx, qz, PATH, x1}) => { try {
   /* birds as tall as people, and the owl in the fountain's window */
   const bird = (kind, x, y, z, yaw, tall, name) => { const src = ((window.KIND || {})[kind] || [])[0]; if (!src) return; const body = src.children[0], m = cloneModel({scene: body}).scene, box = posedBox(m), w = V(), h = new T.Group(); box.getSize(w); const s = tall / w.y; const c = box.getCenter(V()), inn = new T.Group(); m.position.set(m.position.x - c.x, m.position.y - box.min.y, m.position.z - c.z); inn.add(m); inn.scale.setScalar(s); h.add(inn); h.position.set(x, y, z); h.rotation.y = yaw; edenScene.add(h);
     m.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; trackDetail(o, h, tall, gardenDetail); } }); BG.birds.push({h, yaw, ph: rnd() * 9, still: kind === 'owl'}); if (name) named.push({g: h, name, r: 2}); };
-  bird('owl', CX + 0.98, W + 1.45, CZ, Math.PI / 2, 0.68); bird('hoopoe', CX - 6, Y, CZ - 0.2, 1.2, 1.9, 'A hoopoe, as tall as you'); bird('kingfisher', CX + 0.2, Y, CZ + 7.2, 2.6, 1.7, 'A kingfisher, as tall as you'); bird('duck', CX + 0.3, Y, CZ - 7, 0.5, 1.6, 'A duck, as tall as you');
+  bird('owl', CX + 1.3, W + 1.46, CZ, Math.PI / 2 - 0.65, 0.66); bird('hoopoe', CX - 6, Y, CZ - 0.2, 1.2, 1.9, 'A hoopoe, as tall as you'); bird('kingfisher', CX + 0.2, Y, CZ + 7.2, 2.6, 1.7, 'A kingfisher, as tall as you'); bird('duck', CX + 0.3, Y, CZ - 7, 0.5, 1.6, 'A duck, as tall as you');
 } catch (e) { BG.err = e.stack; } };
 BG.tick = (dt, t) => { for (const b of BG.birds) { if (b.still) continue; const q = Math.sin(t * 0.31 + b.ph), d = Math.hypot(me.x - b.h.position.x, me.z - b.h.position.z); let want = b.yaw + Math.sign(q) * Math.pow(Math.abs(q), 0.3) * 0.35; if (d < 6) want = Math.atan2(me.x - b.h.position.x, me.z - b.h.position.z); let a = want - b.h.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); b.h.rotation.y += a * Math.min(1, dt * 1.6); b.h.rotation.x = Math.max(0, Math.sin(t * 0.8 + b.ph * 2) - 0.75) * 0.5; } };
 })();
