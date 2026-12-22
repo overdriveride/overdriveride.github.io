@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Eden: a walk in Bosch's garden</title>
+<meta name="description" content="Eden: walk into the left panel of Bosch's Garden of Earthly Delights, in 3D in your browser, on a computer or a phone.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Eden: walk into Bosch's Garden of Earthly Delights">
+<meta property="og:description" content="Pet the unicorn and ride it, meet Adam, Eve and God, eat the fruit, peek into hell. Free, on a phone or a computer.">
+<meta property="og:url" content="https://overdriveride.github.io/eden/">
+<meta property="og:image" content="https://overdriveride.github.io/eden/preview.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@600&family=Grenze:wght@400;600&display=swap">
 <style>
 :root{--ink:#2b1216;--paper:#f4ead6;--rose:#e9a7a0}
@@ -961,6 +970,7 @@ let worldReady = false;
   worldReady = true;
   $('#bar i').style.width = '100%';
   if (Q.has('shot')) $('#load').hidden = true;      // ?shot: no fade, for screenshots
+  if (Q.has('clean')) document.head.insertAdjacentHTML('beforeend', '<style>body>*:not(canvas){display:none!important}</style>');   // ?clean: the picture alone (the share preview)
   $('#load').style.opacity = 0;
   setTimeout(() => $('#load').hidden = true, 800);
 })();

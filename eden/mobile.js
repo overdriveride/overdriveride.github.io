@@ -29,6 +29,8 @@ html.touch #say{top:auto;bottom:calc(150px + env(safe-area-inset-bottom));font-s
 #stick i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:#f4ead6e6;box-shadow:0 2px 8px #0005}
 #pad{position:fixed;right:calc(14px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(3,58px);gap:10px;z-index:50;touch-action:none}
 #pad button{width:58px;height:58px;border-radius:50%;border:2px solid #f4ead6cc;background:#2b1216b8;color:#f4ead6;font:600 13px/1.05 Grenze,serif;padding:0;touch-action:none;user-select:none;-webkit-user-select:none}
+#pad button.hot{box-shadow:0 0 0 3px #f4ead6,0 0 22px 6px #e9a7a0;animation:hotpulse 1.4s ease-in-out infinite}
+@keyframes hotpulse{50%{transform:scale(1.08)}}
 #pad button.big{grid-column:3;grid-row:2/4;height:126px;border-radius:30px;font-size:16px;background:#b3152ad0}
 #pad button:active,#pad button.down{background:#b3152a}
 #pad button[hidden]{visibility:hidden;display:block}
@@ -82,12 +84,24 @@ MB.tick = dt => {
   btns.Space.hidden = !(window.WATER && (WATER.swim || WATER.under || WATER.inGrotto || WATER.speedK < 1));
   btns.Escape.hidden = !document.getElementById('earthlens');
   btns.KeyM.hidden = !(window.GAME && GAME.hunt);
-  btns.KeyE.innerHTML = riding ? 'Use' : n ? (n.use ? 'Use' : 'Greet') : 'Use';
+  const atU = n && U && n.g === U.g;
+  btns.KeyE.innerHTML = riding ? 'Use' : atU ? 'Pet' : n ? (n.use ? 'Use' : 'Greet') : 'Use';
+  btns.KeyR.classList.toggle('hot', !!nearU && !riding);      // it trusts you: the Ride button glows
 };
+
+/* ---- the hints name keyboard keys: on a phone, name its buttons instead (as the bike game's words()) ---- */
+const WORDS = [
+  [/W to go, A and D to turn, Shift to gallop, R to climb down\./, 'Push the thumbstick to go and turn, to its edge to gallop; Climb down to get off.'],
+  [/Press R to climb on\./, 'Tap Ride to climb on.'], [/E to pet/, 'Pet'], [/R to ride/, 'Ride'], [/R to climb down/, 'Climb down'],
+  [/E to greet/, 'tap to greet'], [/F to pay respects/, 'Pay respects'], [/hold E to/, 'hold Use to'], [/\bE to /, 'Use to '],
+  [/\bPress E\b/, 'Press Use'], [/\bE again\b/, 'Use again']];
+const fix = el => { for (const t of el.querySelectorAll ? [el, ...el.querySelectorAll('*')] : [el]) for (const c of t.childNodes) if (c.nodeType === 3) {
+  let v = c.nodeValue, w = v; for (const [a, b] of WORDS) w = w.replace(a, b); if (w !== v) c.nodeValue = w; } };
+for (const id of ['near', 'say']) { const el = document.getElementById(id); if (el) { fix(el); new MutationObserver(() => fix(el)).observe(el, {childList: true, characterData: true, subtree: true}); } }
 
 /* ---- a short first-time tip in place of the keyboard help ---- */
 const tips = document.createElement('div'); tips.id = 'tips';
-tips.innerHTML = 'Left thumb: walk (push to the edge to run). Drag anywhere to look. Tap someone, or press <b>Use</b>, to greet them or eat.';
+tips.innerHTML = 'Left thumb: walk (push to the edge to run). Drag anywhere to look. Tap someone, or press <b>Use</b>, to greet them or eat. Pet the unicorn twice and it lets you <b>Ride</b>.';
 document.body.appendChild(tips); setTimeout(() => tips.remove(), 9000); addEventListener('pointerdown', () => tips.remove(), {once: true});
 
 /* ---- turn the phone sideways, as the bike game does: held upright, a card asks for it ("or tap here, and the game turns itself").
