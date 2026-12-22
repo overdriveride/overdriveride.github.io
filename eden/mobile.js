@@ -93,6 +93,8 @@ MB.tick = dt => {
 const WORDS = [
   [/W to go, A and D to turn, Shift to gallop, R to climb down\./, 'Push the thumbstick to go and turn, to its edge to gallop; Climb down to get off.'],
   [/Press R to climb on\./, 'Tap Ride to climb on.'], [/E to pet/, 'Pet'], [/R to ride/, 'Ride'], [/R to climb down/, 'Climb down'],
+  [/[Pp]ress F to pay respects/, 'press Pay respects'], [/[Pp]ress M to hum/, 'press Hum to hum'], [/[Hh]old Space to dive/, 'hold Dive to dive'],
+  [/\bEsc to /, 'Back to '],
   [/E to greet/, 'tap to greet'], [/F to pay respects/, 'Pay respects'], [/hold E to/, 'hold Use to'], [/\bE to /, 'Use to '],
   [/\bPress E\b/, 'Press Use'], [/\bE again\b/, 'Use again']];
 const fix = el => { for (const t of el.querySelectorAll ? [el, ...el.querySelectorAll('*')] : [el]) for (const c of t.childNodes) if (c.nodeType === 3) {

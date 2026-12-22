@@ -114,7 +114,7 @@ function gaze() {
           : '<iframe src="earth/index.html" title="Earth" style="position:absolute;left:-30%;top:-30%;width:160%;height:160%;border:0;pointer-events:none"></iframe>') +
     '<div style="position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 35% 28%,#fff8 0,#fff0 22%),radial-gradient(circle,#0000 55%,#0005 100%)"></div></div>' +
     '<div style="position:absolute;left:50%;transform:translateX(-50%);top:' + (DEMO ? '-8px' : '-62px') + ';white-space:nowrap;text-align:center;font:15px Georgia,serif;color:#fff6dc;background:#1d1712e6;padding:6px 14px;border-radius:16px">' +
-    (DEMO ? '<b>Earth</b> · a glimpse of the garden of earthly delights<br><small>This is just a demo: you can join Earth in the full game.</small><br>' : '<b>Earth</b> · the garden of earthly delights, as it is now<br>') + '<kbd style="border:1px solid #fff8;padding:1px 6px;border-radius:4px">E</kbd> join it &nbsp; <kbd style="border:1px solid #fff8;padding:1px 6px;border-radius:4px">Esc</kbd> step back</div>';
+    (DEMO ? '<b>Earth</b> · a glimpse of the garden of earthly delights<br><small>This is just a demo: you can join Earth in the full game.</small><br>' : '<b>Earth</b> · the garden of earthly delights, as it is now<br>') + (window.MOBILE ? '<b>Use</b> join it &nbsp; <b>Back</b> step back</div>' : '<kbd style="border:1px solid #fff8;padding:1px 6px;border-radius:4px">E</kbd> join it &nbsp; <kbd style="border:1px solid #fff8;padding:1px 6px;border-radius:4px">Esc</kbd> step back</div>');
   lens.id = 'earthlens'; document.body.appendChild(lens);
   if (DEMO) earthGlimpse(lens.querySelector('canvas'));
   requestAnimationFrame(() => { lens.style.transform = 'translate(-50%,-50%) scale(1)'; lens.style.opacity = 1; });
