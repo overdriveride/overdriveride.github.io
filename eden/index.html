@@ -66,7 +66,7 @@ if (new URLSearchParams(location.search).has('hell')) {
 // Ask for the models straight away, the nearest first; the rest of this script takes seconds on a slow device and they can travel meanwhile.
 if (/^http/.test(location.protocol)) { const T0 = document.currentScript.textContent, far = /github\.io$/.test(location.hostname) || /[?&]closed\b/.test(location.search), seen = {}, phone = /[?&]touch\b/.test(location.search) || matchMedia('(pointer: coarse)').matches || /gfx=light/.test(location.search) || (() => { try { return localStorage.getItem('eden-gfx') === 'light'; } catch { return false; } })();      // QUALITY does not exist yet up here
   for (const m of T0.slice(T0.indexOf('\nconst CAST')).split('\n];')[0].matchAll(/\{k: '(\w+)'([^\n]*)/g)) { const a = m[2].match(/at: \[(-?[\d.]+), (-?[\d.]+)\]/), z = a ? +a[2] : 0; if (far && (z > 200 || /HZ/.test(m[2]))) continue; const d = a ? Math.hypot(a[1], z - 15) : 30; if (!(seen[m[1]] <= d)) seen[m[1]] = d; }
-  for (const k of Object.keys(seen).sort((a, b) => seen[a] - seen[b])) { const l = document.createElement('link'), v = window.LITE && LITE[k]; l.rel = 'preload'; l.as = 'script'; l.href = (v === 2 && phone ? 'p/' : v ? 's/' : 'm/') + k + '.js'; document.head.append(l); } }
+  for (const k of Object.keys(seen).sort((a, b) => seen[a] - seen[b])) { const l = document.createElement('link'), v = window.LITE && LITE[k]; l.rel = 'preload'; l.as = 'script'; l.href = (v === 2 && (phone || !/^(god|adam|eve)$/.test(k)) ? 'p/' : v ? 's/' : 'm/') + k + '.js'; document.head.append(l); } }
 
 const T = THREE, $ = s => document.querySelector(s);
 const canvas = $('#view');
@@ -763,7 +763,7 @@ async function fetchModel(k) {
     const tag = document.createElement('script');
     // a starter file: the same model with a light picture (on a phone, big scenery with fewer triangles too); the fine picture comes when you are near (texlod.js)
     const lite = window.LITE?.[k];
-    tag.src = (lite === 2 && (ON_PHONE || QUALITY.low) ? 'p/' : lite ? 's/' : 'm/') + k + '.js';
+    tag.src = (lite === 2 && (ON_PHONE || QUALITY.low || !/^(god|adam|eve)$/.test(k)) ? 'p/' : lite ? 's/' : 'm/') + k + '.js';
     await new Promise(resolve => {
       tag.onload = tag.onerror = resolve;
       document.body.append(tag);
@@ -1081,9 +1081,19 @@ async function warmUp() {
   warming = true; $('#lt').textContent = 'Mixing the colours…'; $('#bar i').style.width = '66%'; await new Promise(r => setTimeout(r, 30));
   const all = [], seen = new Set(), walk = edenScene.traverse, look = edenScene.traverseVisible, lamps = []; edenScene.traverseVisible(o => { if (o.isLight) lamps.push(o); });      // the lamps are looked up once, not again for every single thing
   edenScene.traverseVisible(o => { if (!o.material || o.isLight) return; const key = m => m.uuid + !!o.isSkinnedMesh + !!o.isInstancedMesh, L = [].concat(o.material); if (L.every(m => seen.has(key(m)))) return; L.forEach(m => seen.add(key(m))); all.push(o); });
+  // Ask the graphics driver for every material first and only then wait, so that it can work on several at a time. three.js asks for the list of
+  // inputs of each one at once, which would make it wait for them one by one: for a moment that list is answered as empty, and filled in below.
+  const gl = renderer.getContext(), many = gl.getExtension('KHR_parallel_shader_compile'), ask = gl.getProgramParameter;
+  if (many) { renderer.debug.checkShaderErrors = false; gl.getProgramParameter = (p, q) => q === gl.ACTIVE_UNIFORMS ? 0 : ask.call(gl, p, q); }
   for (let n = 0; n < all.length;) {
     const t = performance.now(); do { const o = all[n++]; edenScene.traverse = f => f(o); edenScene.traverseVisible = f => lamps.forEach(f); try { renderer.compile(edenScene, camera); } catch { /* the first frame will do it */ } finally { edenScene.traverse = walk; edenScene.traverseVisible = look; } } while (n < all.length && performance.now() - t < 60);
-    $('#bar i').style.width = (66 + 33 * n / all.length) + '%'; await new Promise(r => setTimeout(r, 0));
+    $('#bar i').style.width = (66 + (many ? 8 : 33) * n / all.length) + '%'; await new Promise(r => setTimeout(r, 0));
+  }
+  if (many) {
+    gl.getProgramParameter = ask; renderer.debug.checkShaderErrors = true; const P = renderer.info.programs, t0 = performance.now();
+    for (let left = 1; left && performance.now() - t0 < 25000;) { left = P.filter(p => !gl.getProgramParameter(p.program, many.COMPLETION_STATUS_KHR)).length; $('#bar i').style.width = (74 + 25 * (1 - left / P.length)) + '%'; if (left) await new Promise(r => setTimeout(r, 30)); }
+    for (const p of P) { const u = p.getUniforms(); if (u.seq.length) continue; const f = new u.constructor(gl, p.program); u.seq.push(...f.seq); Object.assign(u.map, f.map); }
+    for (const o of all) for (const m of [].concat(o.material)) { const k = renderer.properties.get(m); if (k.currentProgram) k.uniformsList = k.currentProgram.getUniforms().seq.filter(u => u.id in k.uniforms); }
   }
   warming = false;
 }
