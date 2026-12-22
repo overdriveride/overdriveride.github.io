@@ -326,7 +326,7 @@ G.tick = (dt, t) => {
         else say('The thorns', `Thick brambles have grown over the door. You are not strong enough to tear them away.<br><small>Eat ${G.need - G.sin} more fruit.</small>`, 4500);
         return;
       }
-      down(); startHunt();
+      down(); if (!window.CLOSED) startHunt();
     };
     const up = hellDoor.door;
     hellDoor.door = () => { if (G.hunt) say('The door', 'It has sealed itself behind you. There must be another way out.', 3500); else up(); };

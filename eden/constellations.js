@@ -1,0 +1,60 @@
+/* ---------- the constellations: twelve real ones over Eden at night, from the true places and brightness of their stars, set round the sky
+   so that each can be found. Faint until you look at one; then its lines brighten and it tells you its name. And the Milky Way.
+   Follows DAYNIGHT.night. Test: ?tod=0.9&sky=Orion looks straight at one ---------- */
+(() => {
+const CO = window.CONSTELLATIONS = {k: 0, seen: null}, D2R = Math.PI / 180, R = 440;
+// name, Portuguese name, a line, its line in Portuguese, azimuth (0 = ahead when you wake, clockwise), height, size in degrees, stars [right ascension h, declination, magnitude], lines
+const SKY = [
+  ['The Unicorn', 'O Unicórnio', 'It was up there before it was down here.', 'Estava lá em cima antes de estar aqui embaixo.', -14, 44, 27, [[6.25, -6.27, 3.6], [6.48, -7.03, 3.3], [7.2, -0.49, 3.6], [8.14, -2.98, 3.8], [7.69, -9.55, 3.5], [6.8, 2.41, 3.8], [6.4, 4.59, 3.8]], '0-1 1-2 2-3 3-4 2-5 5-6'],
+  ['Orion', 'Órion', 'The hunter. In a garden with nothing to hunt.', 'O caçador. Num jardim sem nada para caçar.', 22, 52, 25, [[5.92, 7.41, 0.5], [5.59, 9.93, 3.4], [5.42, 6.35, 1.6], [5.53, -0.3, 2.2], [5.6, -1.2, 1.7], [5.68, -1.94, 1.8], [5.24, -8.2, 0.1], [5.8, -9.67, 2.1]], '0-1 1-2 2-3 3-4 4-5 5-0 3-6 6-7 7-5'],
+  ['The Bull', 'O Touro', 'Follow his eye, the red one.', 'Siga o olho dele, o vermelho.', 56, 36, 25, [[4.6, 16.51, 0.9], [5.44, 28.61, 1.7], [5.63, 21.14, 3], [4.48, 19.18, 3.5], [4.33, 15.63, 3.6], [4.38, 17.54, 3.7], [4.01, 12.49, 3.4], [3.79, 24.1, 2.9]], '0-2 3-1 3-5 5-4 4-0 4-6 5-7'],
+  ['The Twins', 'Os Gêmeos', 'Two who asked never to be parted.', 'Dois que pediram para nunca se separar.', 84, 58, 22, [[7.58, 31.89, 1.6], [7.76, 28.03, 1.1], [6.73, 25.13, 3], [6.38, 22.51, 2.9], [6.25, 22.5, 3.3], [7.34, 21.98, 3.5], [7.07, 20.57, 3.7], [6.63, 16.4, 1.9]], '0-1 0-2 2-3 3-4 1-5 5-6 6-7'],
+  ['The Lion', 'O Leão', 'He lies down there too, beside no deer.', 'Ele também se deita lá, sem nenhuma corça ao lado.', 116, 38, 27, [[10.14, 11.97, 1.4], [10.12, 16.76, 3.4], [10.33, 19.84, 2], [10.28, 23.42, 3.4], [9.88, 26, 3.7], [9.76, 23.77, 3], [11.24, 20.52, 2.6], [11.82, 14.57, 2.1], [11.24, 15.43, 3.3]], '0-1 1-2 2-3 3-4 4-5 2-6 6-7 7-8 8-0 8-6'],
+  ['The Great Bear', 'A Ursa Maior', 'Follow the edge of the cup and you find north.', 'Siga a borda da concha e você encontra o norte.', 148, 58, 27, [[11.06, 61.75, 1.8], [11.03, 56.38, 2.4], [11.9, 53.69, 2.4], [12.26, 57.03, 3.2], [12.9, 55.96, 1.8], [13.4, 54.93, 2.2], [13.79, 49.31, 1.9]], '0-1 1-2 2-3 3-0 3-4 4-5 5-6'],
+  ['The Southern Cross', 'O Cruzeiro do Sul', 'It points south. In paradise it pointed there before anyone was lost.', 'Aponta para o sul. No paraíso já apontava, antes de alguém se perder.', 180, 40, 15, [[12.44, -63.1, 0.8], [12.8, -59.69, 1.3], [12.52, -57.11, 1.6], [12.25, -58.75, 2.8], [12.36, -60.4, 3.6]], '0-2 1-3'],
+  ['The Scorpion', 'O Escorpião', 'It rises when the hunter sets. They have never met again.', 'Nasce quando o caçador se põe. Nunca mais se encontraram.', 214, 44, 30, [[16.09, -19.8, 2.6], [16.005, -22.62, 2.3], [15.98, -26.1, 2.9], [16.35, -25.59, 2.9], [16.49, -26.43, 1], [16.6, -28.2, 2.8], [16.84, -34.29, 2.3], [16.87, -38.05, 3], [16.91, -42.36, 3.4], [17.2, -43.24, 3.3], [17.62, -43, 1.9], [17.79, -40.13, 3], [17.71, -39.03, 2.4], [17.56, -37.1, 1.6]], '0-1 1-2 1-3 3-4 4-5 5-6 6-7 7-8 8-9 9-10 10-11 11-12 12-13'],
+  ['The Lyre', 'A Lira', 'The harp that made the stones weep. You may meet it again, lower down.', 'A harpa que fez as pedras chorarem. Talvez você a reencontre, mais embaixo.', 244, 62, 13, [[18.62, 38.78, 0], [18.75, 37.6, 3.6], [18.83, 33.36, 3.4], [18.98, 32.69, 3.2], [18.91, 36.9, 3.6]], '0-1 1-2 2-3 3-4 4-1'],
+  ['The Swan', 'O Cisne', 'It flies along the river of milk.', 'Ele voa ao longo do rio de leite.', 272, 42, 25, [[20.69, 45.28, 1.2], [20.37, 40.26, 2.2], [20.77, 33.97, 2.5], [19.75, 45.13, 2.9], [19.94, 35.08, 3.6], [19.51, 27.96, 3.1]], '0-1 1-4 4-5 2-1 1-3'],
+  ['Pegasus', 'Pégaso', 'A horse nobody has ever managed to pet twice.', 'Um cavalo que ninguém conseguiu acariciar duas vezes.', 304, 54, 29, [[23.08, 15.21, 2.5], [23.06, 28.08, 2.4], [0.22, 15.18, 2.8], [0.14, 29.09, 2.1], [22.69, 10.83, 3.4], [22.17, 6.2, 3.5], [21.74, 9.88, 2.4], [22.72, 30.22, 2.9]], '0-1 1-3 3-2 2-0 0-4 4-5 5-6 1-7'],
+  ['Cassiopeia', 'Cassiopeia', 'A queen on her chair, half the night upside down.', 'Uma rainha em sua cadeira, metade da noite de cabeça para baixo.', 331, 36, 17, [[0.15, 59.15, 2.3], [0.675, 56.54, 2.2], [0.945, 60.72, 2.4], [1.43, 60.24, 2.7], [1.91, 63.67, 3.3]], '0-1 1-2 2-3 3-4']];
+const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), UP = V(0, 1, 0), smooth01 = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+let ready = false, g = null, sm = null, lm = null, label = null, told = false, dirs = [], glow = SKY.map(() => 0), drawn = '';
+
+function setup() {
+  g = new T.Group(); const P = [], S = [], C = [], lp = [], lw = [], tint = new T.Color();
+  SKY.forEach((c, w) => {
+    const [, , , , az, alt, size, st, ln] = c; let sx = 0, sy = 0, sz = 0; const eq = st.map(([ra, de]) => { const a = ra * 15 * D2R, d = de * D2R, v = V(Math.cos(d) * Math.cos(a), Math.cos(d) * Math.sin(a), Math.sin(d)); sx += v.x; sy += v.y; sz += v.z; return v; });
+    const mid = V(sx, sy, sz).normalize(), north = V(0, 0, 1).addScaledVector(mid, -mid.z).normalize(), west = V().crossVectors(mid, north);           // seen from inside the sphere, east is to the left
+    const flat = eq.map(v => { const k = v.dot(mid); return [v.dot(west) / k, v.dot(north) / k]; }), xs = flat.map(f => f[0]), ys = flat.map(f => f[1]), cx = (Math.max(...xs) + Math.min(...xs)) / 2, cy = (Math.max(...ys) + Math.min(...ys)) / 2, ext = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)), k = size * D2R / ext;
+    const a = az * D2R, h = alt * D2R, dir = V(Math.sin(a) * Math.cos(h), Math.sin(h), -Math.cos(a) * Math.cos(h)), right = V().crossVectors(dir, UP).normalize(), up = V().crossVectors(right, dir); dirs.push(dir);
+    const at = flat.map(([x, y]) => dir.clone().addScaledVector(right, (x - cx) * k).addScaledVector(up, (y - cy) * k).normalize());
+    at.forEach((v, i) => { P.push(v.x * R, v.y * R, v.z * R); S.push(25 - st[i][2] * 3.6); tint.set(['#ffffff', '#cfe0ff', '#fff1d0'][i % 3]); if ((c[0] === 'Orion' && i === 0) || (c[0] === 'The Bull' && i === 0) || (c[0] === 'The Scorpion' && i === 4)) tint.set('#ff9a6a'); C.push(tint.r, tint.g, tint.b, w); });      // Betelgeuse, Aldebaran and Antares are red
+    for (const s of ln.split(' ')) { const [i, j] = s.split('-').map(Number), A = at[i], B = at[j], len = A.distanceTo(B), gap = Math.min(0.018, len * 0.2), t = B.clone().sub(A).normalize(), p = A.clone().addScaledVector(t, gap), q = B.clone().addScaledVector(t, -gap), n = V().crossVectors(t, A).normalize().multiplyScalar(0.0017), v = [p.clone().add(n), p.clone().sub(n), q.clone().add(n), q.clone().sub(n)];
+      for (const u of [0, 1, 2, 2, 1, 3]) { lp.push(v[u].x * R, v[u].y * R, v[u].z * R); lw.push(w); } }
+  });
+  // the Milky Way, a river of small stars from the Swan over the top to the Cross
+  const pole = V().crossVectors(dirs[9], V(0.25, 1, 0.1).normalize()).normalize(), e1 = dirs[9].clone(), e2 = V().crossVectors(pole, e1); let sd = 9; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647;
+  for (let i = 0; i < 2600; i++) { const a = rnd() * 6.283, off = (rnd() + rnd() + rnd() - 1.5) * 0.3, v = e1.clone().multiplyScalar(Math.cos(a)).addScaledVector(e2, Math.sin(a)).addScaledVector(pole, off).normalize(); if (v.y < 0.03) continue; P.push(v.x * R, v.y * R, v.z * R); S.push(2 + rnd() * 2); C.push(0.75, 0.8, 1, 99); }
+  const uni = {night: {value: 0}, t: {value: 0}, px: {value: renderer.getPixelRatio()}, glow: {value: glow}};
+  const pg = new T.BufferGeometry(); pg.setAttribute('position', new T.Float32BufferAttribute(P, 3)); pg.setAttribute('size', new T.Float32BufferAttribute(S, 1)); pg.setAttribute('tint', new T.Float32BufferAttribute(C, 4));
+  sm = new T.ShaderMaterial({uniforms: uni, transparent: true, depthWrite: false, fog: false, blending: T.AdditiveBlending, vertexShader: `attribute float size;attribute vec4 tint;uniform float px,t,night;uniform float glow[12];varying vec4 c;
+    void main(){float g=0.;for(int i=0;i<12;i++)if(abs(tint.w-float(i))<.5)g=glow[i];float tw=.82+.18*sin(t*(1.3+fract(position.x)*2.5)+position.z);bool dust=tint.w>50.;c=vec4(tint.rgb,(dust?.38:.95)*tw*night);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_PointSize=size*px*(1.+g*.45);}`,
+    fragmentShader: 'varying vec4 c;void main(){float d=length(gl_PointCoord-.5)*2.;float a=smoothstep(.34,.12,d)+.42*pow(max(0.,1.-d),2.2);gl_FragColor=vec4(c.rgb,c.a*a);}'});
+  const lg = new T.BufferGeometry(); lg.setAttribute('position', new T.Float32BufferAttribute(lp, 3)); lg.setAttribute('who', new T.Float32BufferAttribute(lw, 1));
+  lm = new T.ShaderMaterial({uniforms: uni, transparent: true, depthWrite: false, fog: false, side: T.DoubleSide, blending: T.AdditiveBlending, vertexShader: 'attribute float who;uniform float night;uniform float glow[12];varying float a;void main(){float g=0.;for(int i=0;i<12;i++)if(abs(who-float(i))<.5)g=glow[i];a=night*(.26+.7*g);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying float a;void main(){gl_FragColor=vec4(.72,.82,1.,a);}'});
+  const pts = new T.Points(pg, sm), lines = new T.Mesh(lg, lm); for (const o of [pts, lines]) { o.frustumCulled = false; o.renderOrder = -1; g.add(o); }
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 200; label = new T.Sprite(new T.SpriteMaterial({map: new T.CanvasTexture(cv), transparent: true, depthWrite: false, fog: false, opacity: 0})); label.cv = cv; label.scale.set(360, 70, 1); label.renderOrder = -1; g.add(label); g.visible = false; edenScene.add(g);
+}
+function write(i) { const pt = window.LANG && LANG.get() === 'pt', key = i + (pt ? 'p' : 'e'); if (drawn === key) return; drawn = key; const c = SKY[i], x = label.cv.getContext('2d'); x.clearRect(0, 0, 1024, 200); x.textAlign = 'center'; x.shadowColor = '#0a1030'; x.shadowBlur = 10; x.fillStyle = '#f3eedd'; x.font = "600 74px 'Grenze Gotisch',Georgia,serif"; x.fillText(c[pt ? 1 : 0], 512, 78); x.font = 'italic 34px Grenze,Georgia,serif'; x.fillStyle = '#cfd8f2'; x.fillText(c[pt ? 3 : 2], 512, 138, 1000); label.material.map.needsUpdate = true; }
+const look = V(), d = V();
+CO.tick = (dt, t) => {
+  if (!ready) { if (!worldReady || !window.DAYNIGHT) return; ready = true; setup(); if (Q.has('sky')) { const i = SKY.findIndex(c => c[0].includes(Q.get('sky'))); if (i >= 0) { me.yaw = -SKY[i][4] * D2R; me.pitch = Math.min(1.15, SKY[i][5] * D2R); } } }
+  const k = CO.k = smooth01(0.25, 0.9, DAYNIGHT.night) * (HELL.in || (window.SANCTUARY && SANCTUARY.in) ? 0 : 1); g.visible = k > 0.01; if (!g.visible) return;
+  g.position.copy(camera.position); g.rotation.y = 0; sm.uniforms.night.value = k; sm.uniforms.t.value = t;
+  camera.getWorldDirection(look); let best = -1, bd = 0.965; dirs.forEach((v, i) => { const q = look.dot(v); if (q > bd) { bd = q; best = i; } });                     // within about 15 degrees of where you look
+  glow.forEach((q, i) => { glow[i] += ((i === best ? 1 : 0) - q) * Math.min(1, dt * 3); });
+  if (best >= 0 && (CO.seen === best || label.material.opacity < 0.03)) { CO.seen = best; write(best); const c = SKY[best]; d.copy(dirs[best]); const low = (c[5] + c[6] * 0.42 + 6) * D2R, a = c[4] * D2R; label.position.set(Math.sin(a) * Math.cos(low) * R * 0.98, Math.sin(low) * R * 0.98, -Math.cos(a) * Math.cos(low) * R * 0.98); }
+  label.material.opacity += ((best >= 0 && CO.seen === best ? k : 0) - label.material.opacity) * Math.min(1, dt * 3.5);
+  if (!told && k > 0.9 && !cover) { told = true; say('The night sky', 'Twelve figures of stars are awake above the garden. Look up at one, and it tells you its name.', 7000); }
+};
+})();

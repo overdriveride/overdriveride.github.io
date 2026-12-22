@@ -66,7 +66,7 @@ function makeOrb() {
   named.push({g, name: 'The orb of the world below  ·  E to look into it', r: 2.4, use: gaze});
 }
 /* the demo (the public copy, or ?demo): the Earth panel is not out yet, so the orb shows a painted glimpse of it, moving, and says so */
-const DEMO = Q.has('demo') || /github\.io$/.test(location.hostname);
+const DEMO = Q.has('demo') || window.CLOSED || /github\.io$/.test(location.hostname);
 function earthGlimpse(cv) {
   const x = cv.getContext('2d'), W = cv.width, H = cv.height, t0 = performance.now();
   const bathers = Array.from({length: 26}, (_, i) => ({a: i / 26 * 6.28, r: 0.55 + Math.random() * 0.4, c: ['#f3d9c4', '#e8c2a8', '#3a2a24', '#f6e4d4'][i % 4]}));
@@ -106,7 +106,7 @@ function earthGlimpse(cv) {
 }
 function gaze() {
   if (leaving) return;
-  if (lens) { join(); return; }
+  if (lens) { if (DEMO) { unGaze(); say('The orb', 'The glass is as far as you can go. Earth is closed for now.', 4000); } else join(); return; }
   lens = document.createElement('div');
   lens.style.cssText = 'position:fixed;left:50%;top:46%;width:min(74vmin,640px);aspect-ratio:1;transform:translate(-50%,-50%) scale(.2);opacity:0;transition:transform .9s cubic-bezier(.2,.8,.2,1),opacity .6s;z-index:60;pointer-events:none;';
   lens.innerHTML = '<div style="position:absolute;inset:0;border-radius:50%;overflow:hidden;box-shadow:0 0 0 6px #e7a9a5,0 0 0 12px #b86f6c,0 20px 70px #0008;background:#cfe0ea">' +
@@ -114,10 +114,10 @@ function gaze() {
           : '<iframe src="earth/index.html" title="Earth" style="position:absolute;left:-30%;top:-30%;width:160%;height:160%;border:0;pointer-events:none"></iframe>') +
     '<div style="position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 35% 28%,#fff8 0,#fff0 22%),radial-gradient(circle,#0000 55%,#0005 100%)"></div></div>' +
     '<div style="position:absolute;left:50%;transform:translateX(-50%);top:' + (DEMO ? '-8px' : '-62px') + ';white-space:nowrap;text-align:center;font:15px Georgia,serif;color:#fff6dc;background:#1d1712e6;padding:6px 14px;border-radius:16px">' +
-    (DEMO ? '<b>Earth</b> · a glimpse of the garden of earthly delights<br><small>This is just a demo: you can join Earth in the full game.</small><br>' : '<b>Earth</b> · the garden of earthly delights, as it is now<br>') + (window.MOBILE ? '<b>Use</b> join it &nbsp; <b>Back</b> step back</div>' : '<kbd style="border:1px solid #fff8;padding:1px 6px;border-radius:4px">E</kbd> join it &nbsp; <kbd style="border:1px solid #fff8;padding:1px 6px;border-radius:4px">Esc</kbd> step back</div>');
+    (DEMO ? '<b>Earth</b> · a glimpse of the garden of earthly delights<br><small>Earth is closed for now: you can only look.</small><br>' : '<b>Earth</b> · the garden of earthly delights, as it is now<br>') + (DEMO ? (window.MOBILE ? '<b>Back</b> step back</div>' : '<kbd style="border:1px solid #fff8;padding:1px 6px;border-radius:4px">Esc</kbd> step back</div>') : window.MOBILE ? '<b>Use</b> join it &nbsp; <b>Back</b> step back</div>' : '<kbd style="border:1px solid #fff8;padding:1px 6px;border-radius:4px">E</kbd> join it &nbsp; <kbd style="border:1px solid #fff8;padding:1px 6px;border-radius:4px">Esc</kbd> step back</div>');
   lens.id = 'earthlens'; document.body.appendChild(lens);
   if (DEMO) earthGlimpse(lens.querySelector('canvas'));
-  requestAnimationFrame(() => { lens.style.transform = 'translate(-50%,-50%) scale(1)'; lens.style.opacity = 1; });
+  requestAnimationFrame(() => { if (!lens) return; lens.style.transform = 'translate(-50%,-50%) scale(1)'; lens.style.opacity = 1; });
   if (audio()) { const t = AC.currentTime, d = out(0.3); voice(t, 1.6, [520, [660, 0.5], [780, 1]], [3, 5], 0.15, d); }
 }
 function unGaze() { if (!lens) return; const l = lens; lens = null; l.style.opacity = 0; l.style.transform = 'translate(-50%,-50%) scale(.2)'; setTimeout(() => l.remove(), 700); }

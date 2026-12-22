@@ -11,6 +11,15 @@ let sized = false;                                           // mobile.js loads 
 // called by fetchModel: the texture, its light image, and the encoded full image
 TL.add = (k, map, blob, low) => { TL.items.set(map, {k, map, blob, low, hi: null, uses: [], score: 0}); };
 
+for (const q of window.SKINQ || []) TL.add(...q);            // models that arrived before this script
+// a starter model's full skin is a file of its own, fetched the first time you come near
+async function fetchSkin(it) {
+  const k = it.blob.skin, tag = document.createElement('script'); tag.src = 'skin/' + k + '.js';
+  await new Promise(r => { tag.onload = tag.onerror = r; document.body.append(tag); }); tag.remove();
+  const [type, b64] = SKIN[k]; delete SKIN[k]; const d = atob(b64), u = new Uint8Array(d.length); for (let i = 0; i < d.length; i++) u[i] = d.charCodeAt(i);
+  for (const o of TL.items.values()) if (o !== it && o.blob.skin === k) o.blob = new Blob([u], {type}); it.blob = new Blob([u], {type});
+}
+
 const wp = new T.Vector3(), sc = new T.Vector3(), m4 = new T.Matrix4();
 function scan() {                                            // who wears which skin (clones share the texture itself)
   for (const it of TL.items.values()) it.uses.length = 0;
@@ -46,6 +55,7 @@ let busy = false;
 async function raise(it) {
   busy = true;
   try {
+    if (it.blob.skin) await fetchSkin(it);
     const img = await createImageBitmap(it.blob, Object.assign({colorSpaceConversion: 'none'}, SIZE < 2048 ? {resizeWidth: SIZE, resizeHeight: SIZE, resizeQuality: 'high'} : {}));
     it.hi = img; it.map.image = img; it.map.needsUpdate = true; TL.full++;
   } catch { it.bad = true; }

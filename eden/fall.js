@@ -28,9 +28,13 @@ function expel() {
   say('God', 'Eight. Go. Out of my garden.', 4000);
   setTimeout(() => { flash.style.background = '#fff8e6'; flash.style.opacity = 1; rumble(1); }, 2600);
   setTimeout(() => { $('#fade').style.transition = 'none'; $('#fade').style.opacity = 1; flash.style.opacity = 0;
-    say('The gates of Eden', 'The light goes out. Behind you the gates of Eden close, and there is no handle on this side.', 5000); }, 3400);
+    if (window.CLOSED) say('The gates of Eden', 'The light goes out.', 4500); else say('The gates of Eden', 'The light goes out. Behind you the gates of Eden close, and there is no handle on this side.', 5000); }, 3400);
   setTimeout(() => {
     if (god && god.saved) { god.g.position.copy(god.saved.p); god.g.rotation.y = god.saved.r; }
+    if (window.CLOSED) {                                  // hell is closed: God gives the morning back, and you begin again
+      GAME.setSin(0); lastSin = 0; warned = {}; me.x = 0; me.z = 15; me.yaw = 0; me.pitch = -0.04; if (U && U.riding) toggleRide();
+      $('#fade').style.transition = ''; $('#fade').style.opacity = 0; seq = null;
+      setTimeout(() => say('God', 'Even hell is shut tonight. So I give you back the morning, and your hunger with it. Do better.', 8000), 900); return; }
     FL.expelled = true; goHell(true, true); if (window.GAME && GAME.startHunt) GAME.startHunt();
     $('#fade').style.opacity = 1; setTimeout(() => { $('#fade').style.transition = ''; $('#fade').style.opacity = 0; }, 400);
     setTimeout(() => say('Hell', 'You were thrown out of paradise, heavy with everything you ate. The Prince has smelled you already. Find the crack of daylight.', 7000), 1200);

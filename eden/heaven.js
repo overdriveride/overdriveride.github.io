@@ -104,7 +104,7 @@ function rim() {
   const [cx, cz] = RC, y0 = Math.max(height(cx, cz), height(cx + 5, cz), height(cx - 5, cz), height(cx, cz + 5), height(cx, cz - 5)) + 0.25;
   const basin = new T.Mesh(new T.CylinderGeometry(5.1, 5.4, 0.55, 48), alab); basin.position.set(cx, y0 - 0.2, cz); edenScene.add(basin);
   const lip = new T.Mesh(new T.TorusGeometry(4.6, 0.16, 8, 64), alab); lip.rotation.x = Math.PI / 2; lip.position.set(cx, y0 + 0.1, cz); edenScene.add(lip);
-  const rt = new T.WebGLCubeRenderTarget(window.MOBILE ? 128 : 256, {format: T.RGBFormat, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter});
+  const rt = new T.WebGLCubeRenderTarget(window.MOBILE ? 128 : 256, {format: T.RGBFormat, encoding: renderer.outputEncoding, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter});
   cubeCam = new T.CubeCamera(0.3, 400, rt); cubeCam.position.set(cx, y0 + 0.4, cz); edenScene.add(cubeCam);
   mirror = new T.Mesh(new T.CircleGeometry(4.5, 64), new T.MeshStandardMaterial({color: '#e8eef2', metalness: 1, roughness: 0.02, envMap: rt.texture}));
   mirror.rotation.x = -Math.PI / 2; mirror.position.set(cx, y0 + 0.08, cz); edenScene.add(mirror);
@@ -170,7 +170,7 @@ function rimThink(dt, t) {
   if (!mirror) return;
   const d = Math.hypot(me.x - RC[0], me.z - RC[1]);
   cubeT -= dt;
-  if (cubeT <= 0 && d < 45 && !HV.aloft) { cubeT = window.MOBILE ? 1e9 : 8; mirror.visible = false; cubeCam.update(renderer, edenScene); mirror.visible = true; }
+  if (cubeT <= 0 && !cover && d < 45 && !HV.aloft) { cubeT = window.MOBILE ? 1e9 : 20; mirror.visible = false; cubeCam.update(renderer, edenScene); mirror.visible = true; }
   for (const w of watchers) {                             // turn, slowly, to keep you in sight
     const wp = new T.Vector3(); w.head.getWorldPosition(wp);
     const dx = me.x - wp.x, dz = me.z - wp.z, dy = camera.position.y - wp.y, dd = Math.hypot(dx, dz);
