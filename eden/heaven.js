@@ -127,7 +127,7 @@ function ascentThink(dt, t) {
 }
 
 /* ---- the Edenic Rim ---- */
-let mirror = null, cubeCam = null, cubeT = 0, watchers = [], orb = null;
+let mirror = null, cubeCam = null, cubeT = 5, side = 0, watchers = [], orb = null;
 function rim() {
   const [cx, cz] = RC, y0 = Math.max(height(cx, cz), height(cx + 5, cz), height(cx - 5, cz), height(cx, cz + 5), height(cx, cz - 5)) + 0.25;
   const basin = new T.Mesh(new T.CylinderGeometry(5.1, 5.4, 0.55, 48), alab); basin.position.set(cx, y0 - 0.2, cz); edenScene.add(basin);
@@ -198,7 +198,10 @@ function rimThink(dt, t) {
   if (!mirror) return;
   const d = Math.hypot(me.x - RC[0], me.z - RC[1]);
   cubeT -= dt;
-  if (cubeT <= 0 && !cover && d < 45 && !HV.aloft) { cubeT = window.MOBILE ? 1e9 : 20; mirror.visible = false; cubeCam.update(renderer, edenScene); mirror.visible = true; }
+  if (cubeT <= 0 && !cover && d < (side || !(window.QUALITY && (QUALITY.touch || QUALITY.low)) ? 45 : 16) && !HV.aloft) {
+    const rt = cubeCam.renderTarget, was = renderer.getRenderTarget(); cubeT = 0.12; mirror.visible = false; rt.texture.generateMipmaps = side === 5; renderer.setRenderTarget(rt, side); renderer.render(edenScene, cubeCam.children[side]); renderer.setRenderTarget(was); mirror.visible = true;
+    if (++side > 5) { side = 0; cubeT = window.MOBILE || QUALITY.low ? 1e9 : 20; }
+  }
   for (const w of watchers) {                             // turn, slowly, to keep you in sight
     const wp = new T.Vector3(); w.head.getWorldPosition(wp);
     const dx = me.x - wp.x, dz = me.z - wp.z, dy = camera.position.y - wp.y, dd = Math.hypot(dx, dz);

@@ -81,15 +81,21 @@ function tidy(S, root, hips, trunk, feet) {
 }
 // where neighbouring skin hangs on very different joints it tears into spikes: blend the weights there, and only there
 function blend(S, passes = 10, rings = 3) {
-  const item = gardenDetail.find(d => d.mesh === S.sk), ix = (item ? item.levels[0] : S.sk.geometry).index, weld = new Map(), id = new Int32Array(S.n), first = [];
-  for (let i = 0; i < S.n; i++) { const k = Math.round(S.pos[i * 3] * 2e3) + ',' + Math.round(S.pos[i * 3 + 1] * 2e3) + ',' + Math.round(S.pos[i * 3 + 2] * 2e3); let w = weld.get(k); if (w === undefined) { w = first.length; weld.set(k, w); first.push(i); } id[i] = w; }
-  const nb = first.map(() => new Set()); for (let k = 0; k < ix.count; k += 3) { const a = id[ix.getX(k)], b = id[ix.getX(k + 1)], c = id[ix.getX(k + 2)]; nb[a].add(b).add(c); nb[b].add(a).add(c); nb[c].add(a).add(b); }
-  let W = first.map(i => { const m = new Map(); for (let c = 0; c < 4; c++) if (S.wt[i * 4 + c] > 0) m.set(S.idx[i * 4 + c], (m.get(S.idx[i * 4 + c]) || 0) + S.wt[i * 4 + c]); return m; });
-  const diff = (a, b) => { let d = 0; for (const [k, w] of a) d += Math.abs(w - (b.get(k) || 0)); for (const [k, w] of b) if (!a.has(k)) d += w; return d; };
-  let set = new Set(); nb.forEach((q, a) => { for (const b of q) if (b > a && diff(W[a], W[b]) > 0.55) { set.add(a); set.add(b); } });
-  for (let i = 0; i < rings; i++) { const more = new Set(set); for (const a of set) for (const b of nb[a]) more.add(b); set = more; }
-  for (let p = 0; p < passes; p++) { const next = new Map(); for (const a of set) { const m = new Map(), k = 0.6 / (nb[a].size || 1); for (const [b, w] of W[a]) m.set(b, w * 0.4); for (const j of nb[a]) for (const [b, w] of W[j]) m.set(b, (m.get(b) || 0) + w * k); next.set(a, m); } for (const [a, m] of next) W[a] = m; }
-  for (let i = 0; i < S.n; i++) if (set.has(id[i])) { const top = [...W[id[i]]].sort((a, b) => b[1] - a[1]).slice(0, 4), t = top.reduce((q, e) => q + e[1], 0) || 1; for (let c = 0; c < 4; c++) { S.idx[i * 4 + c] = top[c] ? top[c][0] : 0; S.wt[i * 4 + c] = top[c] ? top[c][1] / t : 0; } }
+  const item = gardenDetail.find(d => d.mesh === S.sk), ix = (item ? item.levels[0] : S.sk.geometry).index.array, weld = new Map(), id = new Int32Array(S.n), first = [], {idx, wt} = S;
+  for (let i = 0; i < S.n; i++) { const k = (Math.round(S.pos[i * 3] * 2e3) + 65536) * 17179869184 + (Math.round(S.pos[i * 3 + 1] * 2e3) + 65536) * 131072 + Math.round(S.pos[i * 3 + 2] * 2e3) + 65536; let w = weld.get(k); if (w === undefined) { w = first.length; weld.set(k, w); first.push(i); } id[i] = w; }
+  // the neighbours of every point, in one flat list
+  const N = first.length, from = new Uint32Array(N + 1); for (let k = 0; k < ix.length; k++) from[id[ix[k]] + 1] += 2; for (let i = 0; i < N; i++) from[i + 1] += from[i];
+  const to = new Uint32Array(from[N]), end = from.slice(0, N); for (let k = 0; k < ix.length; k += 3) { const a = id[ix[k]], b = id[ix[k + 1]], c = id[ix[k + 2]]; to[end[a]++] = b; to[end[a]++] = c; to[end[b]++] = a; to[end[b]++] = c; to[end[c]++] = a; to[end[c]++] = b; }
+  const near = a => new Set(to.subarray(from[a], from[a + 1])), of = (i, j) => { let s = 0; for (let c = 0; c < 4; c++) if (idx[i * 4 + c] === j) s += wt[i * 4 + c]; return s; };
+  const diff = (p, q) => { let d = 0; for (let c = 0; c < 4; c++) { const j = idx[p * 4 + c]; let seen = false; for (let e = 0; e < c; e++) if (idx[p * 4 + e] === j) seen = true; if (!seen) d += Math.abs(of(p, j) - of(q, j)); } for (let c = 0; c < 4; c++) { const j = idx[q * 4 + c]; let seen = false; for (let e = 0; e < c; e++) if (idx[q * 4 + e] === j) seen = true; if (!seen && !of(p, j)) d += of(q, j); } return d; };
+  let set = new Set(); for (let a = 0; a < N; a++) for (let k = from[a]; k < from[a + 1]; k++) { const b = to[k]; if (b > a && diff(first[a], first[b]) > 0.55) { set.add(a); set.add(b); } }
+  for (let i = 0; i < rings; i++) { const more = new Set(set); for (const a of set) for (let k = from[a]; k < from[a + 1]; k++) more.add(to[k]); set = more; }
+  // the weights as one flat table, a row for each point near a seam (those outside it are only read), a column for each bone
+  const row = new Map(), rows = [], put = w => { if (!row.has(w)) { row.set(w, rows.length); rows.push(w); } }; for (const a of set) put(a); const M = rows.length, nb = []; for (let i = 0; i < M; i++) { const q = near(rows[i]); for (const j of q) put(j); nb.push(Uint32Array.from(q, j => row.get(j))); }
+  const B = S.bones.length; let W = new Float64Array(rows.length * B); rows.forEach((w, r) => { const i = first[w] * 4; for (let c = 0; c < 4; c++) W[r * B + idx[i + c]] += wt[i + c]; }); let X = W.slice();
+  for (let p = 0; p < passes; p++) { for (let r = 0; r < M; r++) { const q = nb[r], k = 0.6 / (q.length || 1), o = r * B; for (let c = 0; c < B; c++) X[o + c] = W[o + c] * 0.4; for (let e = 0; e < q.length; e++) { const f = q[e] * B; for (let c = 0; c < B; c++) X[o + c] += W[f + c] * k; } } const t = W; W = X; X = t; }
+  const best = new Map(); for (let r = 0; r < M; r++) { const top = []; for (let c = 0; c < B; c++) if (W[r * B + c] > 0) top.push([c, W[r * B + c]]); top.sort((x, y) => y[1] - x[1]); top.length = Math.min(4, top.length); best.set(rows[r], [top, top.reduce((q, e) => q + e[1], 0) || 1]); }
+  for (let i = 0; i < S.n; i++) { const e = best.get(id[i]); if (e) for (let c = 0; c < 4; c++) { idx[i * 4 + c] = e[0][c] ? e[0][c][0] : 0; wt[i * 4 + c] = e[0][c] ? e[0][c][1] / e[1] : 0; } }
   return set.size;
 }
 /* ---------- the body ---------- */

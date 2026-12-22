@@ -68,7 +68,7 @@ function lower(it) {
 }
 let t = 0, n = 0;
 TL.tick = dt => {
-  if (!worldReady || !TL.items.size) return;
+  if (!worldReady || cover || !TL.items.size) return;        // the fine skins wait until the garden is open: before that they would only hold up the models
   if (!sized) { sized = true; if (window.MOBILE && MOBILE.on) { SIZE = 1024; TL.cap = 4; } if (QUALITY.low) { SIZE = 512; TL.cap = 2; } }
   t += dt; if (t < 0.4 || busy) return; t = 0;
   if (n++ % 15 === 0) scan();

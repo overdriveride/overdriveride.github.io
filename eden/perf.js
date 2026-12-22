@@ -137,6 +137,7 @@ PF.tick = (dt) => {
   }
   // adaptive resolution
   const now = performance.now(); acc += now - last; last = now; n++;
+  if (!worldReady || cover) { acc = 0; n = 0; }
   if (acc > 2000 && !Q.has('shot')) {
     const ms = acc / n, was = n; acc = 0; n = 0;
     PF.slow = ms > 30;                                     // texlod.js then keeps fewer full skins

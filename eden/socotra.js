@@ -200,6 +200,9 @@ function cliffFace() {                                    // one continuous laye
     }
     if (j < cols - 1) for (let r = 0; r < ROWS; r++) { const a = j * (ROWS + 1) + r, b = a + ROWS + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
   }
+  // how far out the rock really stands at every step along the coast: nobody walks into it (COVE.go)
+  const wall = []; for (let j = 0; j < cols; j++) { const z = Z0 + j * STEP; let far = -1e9; if (COVE.on(110, z)) for (let r = 0; r <= ROWS; r++) { const i = (j * (ROWS + 1) + r) * 3; if (pos[i] > far && pos[i + 1] > height(pos[i], z) + 0.3) far = pos[i]; } wall.push([edgeAt(z) - 0.8, far + 0.65]); }
+  COVE.rock = (x, z) => { if (!COVE.on(x, z) || COVE.path(x, z) < 2.6) return false; const j = Math.round((z - Z0) / STEP); for (let i = j - 1; i <= j + 1; i++) if (wall[i] && x > wall[i][0] && x < wall[i][1]) return true; return (COVE.things || []).some(t => Math.hypot(x - t[0], z - t[1]) < t[2]); };
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
   const m = new T.Mesh(g, new T.MeshStandardMaterial({vertexColors: true, roughness: 1, flatShading: true, side: T.DoubleSide})); m.receiveShadow = m.castShadow = true; edenScene.add(m);
 }

@@ -63,6 +63,11 @@ if (new URLSearchParams(location.search).has('hell')) {
 <script src="s/list.js"></script>
 <script src="hell-motion.js"></script>
 <script>
+// Ask for the models straight away, the nearest first; the rest of this script takes seconds on a slow device and they can travel meanwhile.
+if (/^http/.test(location.protocol)) { const T0 = document.currentScript.textContent, far = /github\.io$/.test(location.hostname) || /[?&]closed\b/.test(location.search), seen = {}, phone = /[?&]touch\b/.test(location.search) || matchMedia('(pointer: coarse)').matches || QUALITY.low;
+  for (const m of T0.slice(T0.indexOf('\nconst CAST')).split('\n];')[0].matchAll(/\{k: '(\w+)'([^\n]*)/g)) { const a = m[2].match(/at: \[(-?[\d.]+), (-?[\d.]+)\]/), z = a ? +a[2] : 0; if (far && (z > 200 || /HZ/.test(m[2]))) continue; const d = a ? Math.hypot(a[1], z - 15) : 30; if (!(seen[m[1]] <= d)) seen[m[1]] = d; }
+  for (const k of Object.keys(seen).sort((a, b) => seen[a] - seen[b])) { const l = document.createElement('link'), v = window.LITE && LITE[k]; l.rel = 'preload'; l.as = 'script'; l.href = (v === 2 && phone ? 'p/' : v ? 's/' : 'm/') + k + '.js'; document.head.append(l); } }
+
 const T = THREE, $ = s => document.querySelector(s);
 const canvas = $('#view');
 // how much this device can carry (quality.js): a touch screen gets less far-off detail, a slow or old one the light picture
@@ -139,7 +144,7 @@ const COVE = window.COVE = {sea: -7.4, fall: -38, PATH: [[113, -5.5], [114.5, -1
   on: (x, z) => x > 92 && x < 134 && z > -58 && z < -4,
   path(x, z) { let b = 1e9, at = 0; for (let i = 0; i < 3; i++) { const [ax, az] = COVE.PATH[i], [bx, bz] = COVE.PATH[i + 1], dx = bx - ax, dz = bz - az, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))), d = Math.hypot(x - ax - dx * u, z - az - dz * u); if (d < b) { b = d; at = (i + u) / 3; } } COVE.at = at; return b; },
   level(x, z) { const d = coastShore(z) - x; return -7.4 + (d > 0 ? Math.min(1.7, d * 0.085) : d * 0.2); },
-  go(ox, oz, x, z) { if (!COVE.on(x, z)) return x < 118; if (x > coastShore(z) + 1.6) return false; return Math.abs(height(x, z) - height(ox, oz)) / Math.max(1e-4, Math.hypot(x - ox, z - oz)) < 1.05; }};      // you cannot walk off the cliff, only down the path
+  go(ox, oz, x, z) { if (!COVE.on(x, z)) return x < 118; if (x > coastShore(z) + 1.6 || (COVE.rock && COVE.rock(x, z) && !COVE.rock(ox, oz))) return false; return Math.abs(height(x, z) - height(ox, oz)) / Math.max(1e-4, Math.hypot(x - ox, z - oz)) < 1.05; }};      // you cannot walk off the cliff, only down the path
 function height(x, z) {
   let h = 0.7 * Math.sin(x * 0.07) * Math.cos(z * 0.06) + 0.45 * Math.sin(x * 0.031 + 1) * Math.sin(z * 0.045 + 2);
   h += (fbm(x * 0.12, z * 0.12) - 0.5) * 0.6;                                // small hummocks
@@ -235,7 +240,8 @@ const clearOf = (x, z) => !inGarden(x, z, 2) && !inMassif(x, z) && !CLEAR.some((
   const mud = new T.Color('#6e6038'), sand = new T.Color('#b9a86a'), lakebed = new T.Color('#223c3a'), rock = new T.Color('#1c2838'), rockLit = new T.Color('#33465c'), slate = new T.Color('#1e2229');
   for (let i = 0; i < pos.count; i++) {
     const x = xs[i % xs.length], z = zs[Math.floor(i / xs.length)], y = height(x, z);
-    pos.setXYZ(i, x, y, z);
+    const under = z > -54.5 && z < -9.5 && x > coastEdge(z) + 5.8 && x > coastEdge(z - 1.5) + 5.8 && x > coastEdge(z + 1.5) + 5.8 && x < coastShore(z) + 2;   // the beach has its own fine sand (beach.js): keep the coarse ground well below it
+    pos.setXYZ(i, x, under ? y - 0.7 : y, z);
     g.attributes.uv.setXY(i, (160+x)/320, (160-z)/320);
     const n = fbm(x * 0.05, z * 0.05), m = fbm(x * 0.21 + 3, z * 0.21 + 1);
     c.copy(light).lerp(mid, smooth(0.35, 0.6, n)).lerp(deep, smooth(0.55, 0.8, n) * 0.8);
@@ -756,7 +762,7 @@ async function fetchModel(k) {
     const tag = document.createElement('script');
     // a starter file: the same model with a light picture (on a phone, big scenery with fewer triangles too); the fine picture comes when you are near (texlod.js)
     const lite = window.LITE?.[k];
-    tag.src = (lite === 2 && ON_PHONE ? 'p/' : lite ? 's/' : 'm/') + k + '.js';
+    tag.src = (lite === 2 && (ON_PHONE || QUALITY.low) ? 'p/' : lite ? 's/' : 'm/') + k + '.js';
     await new Promise(resolve => {
       tag.onload = tag.onerror = resolve;
       document.body.append(tag);
