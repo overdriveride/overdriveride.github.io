@@ -64,7 +64,7 @@ if (new URLSearchParams(location.search).has('hell')) {
 <script src="hell-motion.js"></script>
 <script>
 // Ask for the models straight away, the nearest first; the rest of this script takes seconds on a slow device and they can travel meanwhile.
-if (/^http/.test(location.protocol)) { const T0 = document.currentScript.textContent, far = /github\.io$/.test(location.hostname) || /[?&]closed\b/.test(location.search), seen = {}, phone = /[?&]touch\b/.test(location.search) || matchMedia('(pointer: coarse)').matches || QUALITY.low;
+if (/^http/.test(location.protocol)) { const T0 = document.currentScript.textContent, far = /github\.io$/.test(location.hostname) || /[?&]closed\b/.test(location.search), seen = {}, phone = /[?&]touch\b/.test(location.search) || matchMedia('(pointer: coarse)').matches || /gfx=light/.test(location.search) || (() => { try { return localStorage.getItem('eden-gfx') === 'light'; } catch { return false; } })();      // QUALITY does not exist yet up here
   for (const m of T0.slice(T0.indexOf('\nconst CAST')).split('\n];')[0].matchAll(/\{k: '(\w+)'([^\n]*)/g)) { const a = m[2].match(/at: \[(-?[\d.]+), (-?[\d.]+)\]/), z = a ? +a[2] : 0; if (far && (z > 200 || /HZ/.test(m[2]))) continue; const d = a ? Math.hypot(a[1], z - 15) : 30; if (!(seen[m[1]] <= d)) seen[m[1]] = d; }
   for (const k of Object.keys(seen).sort((a, b) => seen[a] - seen[b])) { const l = document.createElement('link'), v = window.LITE && LITE[k]; l.rel = 'preload'; l.as = 'script'; l.href = (v === 2 && phone ? 'p/' : v ? 's/' : 'm/') + k + '.js'; document.head.append(l); } }
 
