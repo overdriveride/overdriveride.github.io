@@ -34,6 +34,7 @@ function closeSkin(S) {
   const I = new T.BufferAttribute(S.idx, 4), W = new T.BufferAttribute(S.wt, 4);
   const item = gardenDetail.find(d => d.mesh === S.sk), geos = new Set([S.sk.geometry, ...(item ? item.levels : [])]);
   for (const g of geos) { g.setAttribute('skinIndex', I); g.setAttribute('skinWeight', W); }
+  const G = S.sk.geometry.userData; if (G.skins) G.skins.push(I, W);        // to be sent to the picture again once mended
   S.sk.bind(new T.Skeleton(S.bones, S.inv), S.sk.bindMatrix);
 }
 // a leg the rig forgot: copy the joints and the skin of the other side's leg, mirrored
@@ -80,8 +81,8 @@ function tidy(S, root, hips, trunk, feet) {
     else for (const [b, hy] of hp) if (y > hy - 0.06) for (let c = 0; c < 4; c++) if (S.idx[i * 4 + c] === b && S.wt[i * 4 + c] > 0) give(i, c, smooth(hy - 0.06, hy + 0.1, y), Tk); }
 }
 // where neighbouring skin hangs on very different joints it tears into spikes: blend the weights there, and only there
-function blend(S, passes = 10, rings = 3) {
-  const item = gardenDetail.find(d => d.mesh === S.sk), ix = (item ? item.levels[0] : S.sk.geometry).index.array, weld = new Map(), id = new Int32Array(S.n), first = [], {idx, wt} = S;
+function mend(S, ix, passes = 10, rings = 3) {              // stands alone: it also runs on a thread of its own
+  const weld = new Map(), id = new Int32Array(S.n), first = [], {idx, wt} = S;
   for (let i = 0; i < S.n; i++) { const k = (Math.round(S.pos[i * 3] * 2e3) + 65536) * 17179869184 + (Math.round(S.pos[i * 3 + 1] * 2e3) + 65536) * 131072 + Math.round(S.pos[i * 3 + 2] * 2e3) + 65536; let w = weld.get(k); if (w === undefined) { w = first.length; weld.set(k, w); first.push(i); } id[i] = w; }
   // the neighbours of every point, in one flat list
   const N = first.length, from = new Uint32Array(N + 1); for (let k = 0; k < ix.length; k++) from[id[ix[k]] + 1] += 2; for (let i = 0; i < N; i++) from[i + 1] += from[i];
@@ -92,11 +93,22 @@ function blend(S, passes = 10, rings = 3) {
   for (let i = 0; i < rings; i++) { const more = new Set(set); for (const a of set) for (let k = from[a]; k < from[a + 1]; k++) more.add(to[k]); set = more; }
   // the weights as one flat table, a row for each point near a seam (those outside it are only read), a column for each bone
   const row = new Map(), rows = [], put = w => { if (!row.has(w)) { row.set(w, rows.length); rows.push(w); } }; for (const a of set) put(a); const M = rows.length, nb = []; for (let i = 0; i < M; i++) { const q = near(rows[i]); for (const j of q) put(j); nb.push(Uint32Array.from(q, j => row.get(j))); }
-  const B = S.bones.length; let W = new Float64Array(rows.length * B); rows.forEach((w, r) => { const i = first[w] * 4; for (let c = 0; c < 4; c++) W[r * B + idx[i + c]] += wt[i + c]; }); let X = W.slice();
+  const B = S.B; let W = new Float64Array(rows.length * B); rows.forEach((w, r) => { const i = first[w] * 4; for (let c = 0; c < 4; c++) W[r * B + idx[i + c]] += wt[i + c]; }); let X = W.slice();
   for (let p = 0; p < passes; p++) { for (let r = 0; r < M; r++) { const q = nb[r], k = 0.6 / (q.length || 1), o = r * B; for (let c = 0; c < B; c++) X[o + c] = W[o + c] * 0.4; for (let e = 0; e < q.length; e++) { const f = q[e] * B; for (let c = 0; c < B; c++) X[o + c] += W[f + c] * k; } } const t = W; W = X; X = t; }
   const best = new Map(); for (let r = 0; r < M; r++) { const top = []; for (let c = 0; c < B; c++) if (W[r * B + c] > 0) top.push([c, W[r * B + c]]); top.sort((x, y) => y[1] - x[1]); top.length = Math.min(4, top.length); best.set(rows[r], [top, top.reduce((q, e) => q + e[1], 0) || 1]); }
   for (let i = 0; i < S.n; i++) { const e = best.get(id[i]); if (e) for (let c = 0; c < 4; c++) { idx[i * 4 + c] = e[0][c] ? e[0][c][0] : 0; wt[i * 4 + c] = e[0][c] ? e[0][c][1] / e[1] : 0; } }
   return set.size;
+}
+let menders = null; const waiting = new Map(); let ticket = 0;
+function blend(S, G) {                                      // the animal walks about at once; its smoother joints arrive a moment later
+  const item = gardenDetail.find(d => d.mesh === S.sk), ix = (item ? item.levels[0] : S.sk.geometry).index.array, job = {n: S.n, B: S.bones.length, idx: S.idx, wt: S.wt, pos: S.pos};
+  const here = () => { const k = mend(job, ix); for (const a of G.skins || []) a.needsUpdate = true; return k; };
+  if (menders === null) try { menders = []; const url = URL.createObjectURL(new Blob([mend.toString() + ';onmessage = e => { const {id, job, ix} = e.data; mend(job, ix); postMessage({id, idx: job.idx, wt: job.wt}, [job.idx.buffer, job.wt.buffer]); };'], {type: 'text/javascript'}));
+    for (let i = 0; i < Math.min(2, Math.max(1, (navigator.hardwareConcurrency || 2) - 1)); i++) { const w = new Worker(url); w.onmessage = e => { const f = waiting.get(e.data.id); waiting.delete(e.data.id); if (f) f.done(e.data); }; w.onerror = () => { menders = []; for (const f of waiting.values()) f.here(); waiting.clear(); }; menders.push(w); }
+  } catch { menders = []; }
+  if (!menders.length) return here();
+  const id = ++ticket; waiting.set(id, {here, done: r => { S.idx.set(r.idx); S.wt.set(r.wt); for (const a of G.skins || []) a.needsUpdate = true; BS.mended = (BS.mended || 0) + 1; }});
+  menders[id % menders.length].postMessage({id, ix, job: {...job, idx: S.idx.slice(), wt: S.wt.slice()}}); return -1;
 }
 /* ---------- the body ---------- */
 function make(g, o) {
@@ -104,7 +116,7 @@ function make(g, o) {
   const mi = mixers.findIndex(m => { let hit = false; m.getRoot().traverse(x => { if (x === sk) hit = true; }); return hit; });
   if (mi >= 0) { mixers[mi].stopAllAction(); mixers.splice(mi, 1); }
   const yaw = g.rotation.y, at = g.position.clone(); g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); g.updateMatrixWorld(true);
-  if (o.repair) { const S = openSkin(sk); const t0 = performance.now(), G = sk.geometry.userData; if (G.skinned) S.n = 0; const n = o.repair(S); let k = 0; /* a copy only needs the bones: its skin is already mended */ if (G.skinned) { S.idx = G.skinned[0]; S.wt = G.skinned[1]; } else { k = blend(S); G.skinned = [S.idx, S.wt]; } (BS.fixed ||= []).push([n, k, Math.round(performance.now() - t0) + 'ms']); closeSkin(S); g.updateMatrixWorld(true); }
+  if (o.repair) { const S = openSkin(sk); const t0 = performance.now(), G = sk.geometry.userData; if (G.skinned) S.n = 0; const n = o.repair(S); let k = 0; /* a copy only needs the bones: its skin is already mended */ if (G.skinned) { S.idx = G.skinned[0]; S.wt = G.skinned[1]; } else { G.skinned = [S.idx, S.wt]; G.skins = []; k = blend(S, G); } (BS.fixed ||= []).push([n, k, Math.round(performance.now() - t0) + 'ms']); closeSkin(S); g.updateMatrixWorld(true); }
   const bones = sk.skeleton.bones, B = n => bones.find(b => b.name === n), W = b => b.getWorldPosition(V());
   const it = {g, o, sk, bones, x: at.x, z: at.z, yaw, v: 0, want: 0, wv: 0, beat: Math.random(), ph: Math.random() * 9, y: 0, vy: 0, tx: null, tz: null, face: null,
     p: {lie: 0, bow: 0, rear: 0, roll: 0, head: 0, look: 0, loose: 0, wag: 0}, to: {lie: 0, bow: 0, rear: 0, roll: 0, head: 0, look: 0}, gal: 0, lean: 0, slope: 0};
@@ -553,19 +565,23 @@ const LINES = ['The lion bends his great head into your hand. Nobody has told hi
   'He rolls over like a kitten. The deer waits, stamping: it knows whose turn it is to be chased.', 'In this garden the lion hunts only so that he may be caught.'];
 const ZLINES = ['It gets up on two legs, looks you over, and decides that walking like you is not worth the trouble.', 'Low on four legs it is a lizard. On two, for a moment, it might be anybody.'];
 let ready = false, said = 0, zs = 0;
+const LAND = new Map(), PLAIN = new WeakMap(), SPOTS = [0.33, 0.33, 0.5, 0, 0, 0.5, 0.5, 0.5, 0, 0];
 function solids(x0, x1, z0, z1) {                         // what stands in the meadow at knee to shoulder height, read from the surfaces themselves
   const cell = 0.7, hit = new Map(), p = V(), a = V(), b = V(), m = new T.Matrix4(), S = new T.Sphere();
-  const mark = (x, z) => { if (x > x0 && x < x1 && z > z0 && z < z1) { const k = Math.floor(x / cell) + ',' + Math.floor(z / cell); hit.set(k, (hit.get(k) || 0) + 1); } };
+  const mark = (x, z, w) => { if (x > x0 && x < x1 && z > z0 && z < z1) { const k = (Math.floor(x / cell) + 500) * 1000 + Math.floor(z / cell) + 500; hit.set(k, (hit.get(k) || 0) + w); } };
+  const tall = (x, z) => { const k = (Math.round(x * 3) + 600) * 1200 + Math.round(z * 3) + 600; let h = LAND.get(k); if (h === undefined) LAND.set(k, h = height(Math.round(x * 3) / 3, Math.round(z * 3) / 3)); return h; };
+  const plainPos = P => { let q = PLAIN.get(P); if (!q) { q = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) for (let c = 0; c < 3; c++) q[i * 3 + c] = comp(P, i, c); PLAIN.set(P, q); } return q; };
   const scan = (o, M) => {
     const P = o.geometry.attributes.position, I = o.geometry.index; if (!P) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
     S.copy(o.geometry.boundingSphere).applyMatrix4(M); if (!(S.radius > 0.3) || S.center.x + S.radius < x0 || S.center.x - S.radius > x1 || S.center.z + S.radius < z0 || S.center.z - S.radius > z1) return;
-    const n = I ? I.count : P.count, at = (i, v) => { const q = I ? I.getX(i) : i; return v.set(comp(P, q, 0), comp(P, q, 1), comp(P, q, 2)).applyMatrix4(M); };
-    for (let i = 0; i + 2 < n; i += 3) { at(i, p); if (p.x < x0 - 3 || p.x > x1 + 3 || p.z < z0 - 3 || p.z > z1 + 3) continue; at(i + 1, a); at(i + 2, b); if (p.distanceToSquared(a) > 36) continue;      // the ground itself
-      for (const [u, v] of [[0.33, 0.33], [0.5, 0], [0, 0.5], [0.5, 0.5], [0, 0]]) { const x = p.x + (a.x - p.x) * u + (b.x - p.x) * v, y = p.y + (a.y - p.y) * u + (b.y - p.y) * v, z = p.z + (a.z - p.z) * u + (b.z - p.z) * v, h = y - height(x, z); if (h > 0.45 && h < 1.5) mark(x, z); } }
+    const n = I ? I.count : P.count, q = plainPos(P), e = M.elements, ix = I && I.array, step = 3 * Math.max(1, Math.floor(n / 3 / 9000));      // a finely carved rock is known well enough from nine thousand of its faces, each counting for those skipped
+    const at = (i, v) => { const k = (ix ? ix[i] : i) * 3, x = q[k], y = q[k + 1], z = q[k + 2]; v.x = e[0] * x + e[4] * y + e[8] * z + e[12]; v.y = e[1] * x + e[5] * y + e[9] * z + e[13]; v.z = e[2] * x + e[6] * y + e[10] * z + e[14]; };
+    for (let i = 0; i + 2 < n; i += step) { at(i, p); if (p.x < x0 - 3 || p.x > x1 + 3 || p.z < z0 - 3 || p.z > z1 + 3) continue; at(i + 1, a); at(i + 2, b); if (p.distanceToSquared(a) > 36) continue;      // the ground itself
+      for (let j = 0; j < 5; j++) { const u = SPOTS[j * 2], v = SPOTS[j * 2 + 1], x = p.x + (a.x - p.x) * u + (b.x - p.x) * v, z = p.z + (a.z - p.z) * u + (b.z - p.z) * v; if (x < x0 || x > x1 || z < z0 || z > z1) continue; const h = p.y + (a.y - p.y) * u + (b.y - p.y) * v - tall(x, z); if (h > 0.45 && h < 1.5) mark(x, z, step / 3); } }
   };
   edenScene.traverse(o => { if (!o.isMesh || o.isSkinnedMesh || !o.visible || o.material.transparent) return; for (let q = o; q; q = q.parent) if (q === Z?.g || walkerSet.has(q)) return;
     if (o.isInstancedMesh) for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); scan(o, m.premultiply(o.matrixWorld).clone()); } else scan(o, o.matrixWorld); });
-  return [...hit].filter(([, n]) => n > 1).map(([k]) => { const [i, j] = k.split(',').map(Number); return [(i + 0.5) * cell, (j + 0.5) * cell, 0.45]; });
+  return [...hit].filter(([, n]) => n > 1).map(([k]) => { const i = Math.floor(k / 1000) - 500, j = k % 1000 - 500; return [(i + 0.5) * cell, (j + 0.5) * cell, 0.45]; });
 }
 let walkerSet = new Set();
 function setup() {

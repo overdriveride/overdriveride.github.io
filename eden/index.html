@@ -120,7 +120,8 @@ const PONDS = [
 const WATER_Y = -0.35;
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // smooth value noise, for the patchy colour of the meadow and its small bumps
-const hash = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); };
+const HASHED = new Float64Array(1024 * 1024).fill(-1);       // the same few thousand numbers are asked for millions of times: kept once worked out
+const hash = (i, j) => { const k = i > -513 && i < 512 && j > -513 && j < 512 ? (i + 512) * 1024 + j + 512 : -1; if (k >= 0 && HASHED[k] >= 0) return HASHED[k]; const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453, v = s - Math.floor(s); if (k >= 0) HASHED[k] = v; return v; };
 function noise(x, z) {
   const i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j;
   const u = fx * fx * (3 - 2 * fx), w = fz * fz * (3 - 2 * fz);
@@ -825,7 +826,7 @@ function cloneModel(model) {
 // The models are stored compressed (normalized integers); three r128's getters return the raw integers,
 // so unpack them here before doing the skinning by hand.
 function comp(a, i, c) {
-  const raw = [a.getX, a.getY, a.getZ, a.getW][c].call(a, i);
+  const raw = c === 0 ? a.getX(i) : c === 1 ? a.getY(i) : c === 2 ? a.getZ(i) : a.getW(i);
   if (!a.normalized) return raw;
   const A = a.array || a.data.array;
   return A instanceof Int8Array ? Math.max(raw / 127, -1) : A instanceof Uint8Array ? raw / 255
@@ -833,13 +834,13 @@ function comp(a, i, c) {
 }
 function posedBox(root) {
   root.updateMatrixWorld(true);
-  const box = new T.Box3(), base = new T.Vector3(), acc = new T.Vector3(), tmp = new T.Vector3(), mtx = new T.Matrix4();
+  const box = new T.Box3(), base = new T.Vector3(), acc = new T.Vector3(), tmp = new T.Vector3();
   let skinned = false;
   root.traverse(o => {
     if (!o.isSkinnedMesh) return;
     skinned = true;
     const g = o.geometry, pos = g.attributes.position, si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
-    const bones = o.skeleton.bones, inv = o.skeleton.boneInverses, step = Math.max(1, Math.floor(pos.count / 4000));
+    const bones = o.skeleton.bones, inv = o.skeleton.boneInverses, step = Math.max(1, Math.floor(pos.count / 4000)), posed = bones.map((b, i) => new T.Matrix4().multiplyMatrices(b.matrixWorld, inv[i]));
     for (let i = 0; i < pos.count; i += step) {
       base.set(comp(pos, i, 0), comp(pos, i, 1), comp(pos, i, 2)).applyMatrix4(o.bindMatrix);
       acc.set(0, 0, 0);
@@ -847,8 +848,7 @@ function posedBox(root) {
         const w = comp(sw, i, c);
         if (!w) continue;
         const b = si[['getX', 'getY', 'getZ', 'getW'][c]](i);
-        mtx.multiplyMatrices(bones[b].matrixWorld, inv[b]);
-        acc.addScaledVector(tmp.copy(base).applyMatrix4(mtx), w);
+        acc.addScaledVector(tmp.copy(base).applyMatrix4(posed[b]), w);
       }
       box.expandByPoint(acc);                         // bones are already in world space
     }
@@ -1079,10 +1079,10 @@ let worldReady = false, cover = 0, warming = false;
 // at a time so the bar keeps moving. All at once, in the first frame, it looks as if the page had frozen.
 async function warmUp() {
   warming = true; $('#lt').textContent = 'Mixing the colours…'; $('#bar i').style.width = '66%'; await new Promise(r => setTimeout(r, 30));
-  const all = [], seen = new Set(), walk = edenScene.traverse;
+  const all = [], seen = new Set(), walk = edenScene.traverse, look = edenScene.traverseVisible, lamps = []; edenScene.traverseVisible(o => { if (o.isLight) lamps.push(o); });      // the lamps are looked up once, not again for every single thing
   edenScene.traverseVisible(o => { if (!o.material || o.isLight) return; const key = m => m.uuid + !!o.isSkinnedMesh + !!o.isInstancedMesh, L = [].concat(o.material); if (L.every(m => seen.has(key(m)))) return; L.forEach(m => seen.add(key(m))); all.push(o); });
   for (let n = 0; n < all.length;) {
-    const t = performance.now(); do { const o = all[n++]; edenScene.traverse = f => f(o); try { renderer.compile(edenScene, camera); } catch { /* the first frame will do it */ } finally { edenScene.traverse = walk; } } while (n < all.length && performance.now() - t < 60);
+    const t = performance.now(); do { const o = all[n++]; edenScene.traverse = f => f(o); edenScene.traverseVisible = f => lamps.forEach(f); try { renderer.compile(edenScene, camera); } catch { /* the first frame will do it */ } finally { edenScene.traverse = walk; edenScene.traverseVisible = look; } } while (n < all.length && performance.now() - t < 60);
     $('#bar i').style.width = (66 + 33 * n / all.length) + '%'; await new Promise(r => setTimeout(r, 0));
   }
   warming = false;

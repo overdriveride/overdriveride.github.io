@@ -8,8 +8,9 @@ const n3 = (x, y, z) => (Math.sin(x * 2.1 + Math.sin(y * 1.7 + z) * 1.3) + Math.
 const M4 = (x, y, z, s = 1, ry = 0, rx = 0, rz = 0) => new T.Matrix4().compose(V(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz, 'YXZ')), typeof s === 'number' ? V(s, s, s) : V(...s));
 /* everything of one material goes into one mesh, coloured vertex by vertex */
 function bag() { const p = [], n = [], c = [], a = V(), b = V(), col = new T.Color();
-  return {add(geo, m, paint) { const g = geo.index ? geo.toNonIndexed() : geo, P = g.attributes.position, N = g.attributes.normal, nm = new T.Matrix3().getNormalMatrix(m);
-    for (let i = 0; i < P.count; i++) { a.fromBufferAttribute(P, i); b.fromBufferAttribute(N, i); paint(a, col, b); col.convertSRGBToLinear(); a.applyMatrix4(m); b.applyMatrix3(nm).normalize(); p.push(a.x, a.y, a.z); n.push(b.x, b.y, b.z); c.push(col.r, col.g, col.b); } },
+  return {add(geo, m, paint) { const ix = geo.index && geo.index.array, P = geo.attributes.position, N = geo.attributes.normal, nm = new T.Matrix3().getNormalMatrix(m), v = new Float32Array(P.count * 9);
+    for (let i = 0; i < P.count; i++) { a.fromBufferAttribute(P, i); b.fromBufferAttribute(N, i); paint(a, col, b); col.convertSRGBToLinear(); a.applyMatrix4(m).toArray(v, i * 9); b.applyMatrix3(nm).normalize().toArray(v, i * 9 + 3); col.toArray(v, i * 9 + 6); }
+    for (let j = 0, k = ix ? ix.length : P.count; j < k; j++) { const i = (ix ? ix[j] : j) * 9; p.push(v[i], v[i + 1], v[i + 2]); n.push(v[i + 3], v[i + 4], v[i + 5]); c.push(v[i + 6], v[i + 7], v[i + 8]); } },
     mesh(mat) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); g.setAttribute('color', new T.Float32BufferAttribute(c, 3)); const o = new T.Mesh(g, mat); o.castShadow = o.receiveShadow = true; edenScene.add(o); return o; }}; }
 const turned = (pts, seg = 28, k = 48) => new T.LatheGeometry(new T.SplineCurve(pts.map(([a, b]) => new T.Vector2(a, b))).getPoints(k).map(q => (q.x = Math.max(0, q.x), q)), seg);
 function horn(pts, r0, r1, seg = 26) { const cv = new T.CatmullRomCurve3(pts.map(q => V(...q))), g = new T.TubeGeometry(cv, seg, 1, 10), P = g.attributes.position, c = V(), v = V();
