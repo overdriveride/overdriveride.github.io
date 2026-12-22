@@ -6,7 +6,7 @@ function unroll() {
   for (const k in HORSETAPE) { const s = atob(HORSETAPE[k]), b = AC.createBuffer(1, s.length, 22050), d = b.getChannelData(0); for (let i = 0; i < s.length; i++) { const m = s.charCodeAt(i) / 127.5 - 1; d[i] = Math.sign(m) * (Math.pow(256, Math.abs(m)) - 1) / 255; } tape[k] = b; }
   HV.ready = true; window.HORSETAPE = null;
 }
-HV.load = () => { if (asked) return; asked = true; const s = document.createElement('script'); s.src = 'snd/horse.js'; s.onload = () => { if (window.HORSETAPE && AC) unroll(); }; document.body.append(s); };
+HV.load = () => { if (asked) return; asked = true; const s = document.createElement('script'); s.src = FILED('snd/horse.js'); s.onload = () => { if (window.HORSETAPE && AC) unroll(); }; document.body.append(s); };
 // v: how loud (already lessened by distance), size: 1 a grown horse, below 1 smaller and higher
 function play(k, v, rate, top, shape) {
   const t = AC.currentTime + 0.01, n = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(), dur = tape[k].duration / rate;

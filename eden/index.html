@@ -10,6 +10,7 @@
 <title>Eden: a walk in Bosch's garden</title>
 <script src="lang.js"></script>
 <script src="stats.js"></script>
+<script src="s/list.js"></script>
 <meta name="description" content="Eden: walk into the left panel of Bosch's Garden of Earthly Delights, in 3D in your browser, on a computer or a phone.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Eden: walk into Bosch's Garden of Earthly Delights">
@@ -19,7 +20,7 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@600&family=Grenze:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@600&family=Grenze:wght@400;600&display=swap" media="print" onload="this.media='all'">
 <style>
 :root{--ink:#2b1216;--paper:#f4ead6;--rose:#e9a7a0}
 *{box-sizing:border-box}
@@ -57,17 +58,12 @@ if (new URLSearchParams(location.search).has('hell')) {
 }
 </script>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="lib/three.min.js?v=7a7802bf"></script>
+<script src="lib/GLTFLoader.js?v=bb74c52a"></script>
 <script src="meshopt_decoder.js"></script>
 <script src="meshopt_simplifier.js"></script>
-<script src="s/list.js"></script>
 <script src="hell-motion.js"></script>
 <script>
-// Ask for the models straight away, the nearest first; the rest of this script takes seconds on a slow device and they can travel meanwhile.
-if (/^http/.test(location.protocol)) { const T0 = document.currentScript.textContent, far = /github\.io$/.test(location.hostname) || /[?&]closed\b/.test(location.search), seen = {}, phone = /[?&]touch\b/.test(location.search) || matchMedia('(pointer: coarse)').matches || /gfx=light/.test(location.search) || (() => { try { return localStorage.getItem('eden-gfx') === 'light'; } catch { return false; } })();      // QUALITY does not exist yet up here
-  for (const m of T0.slice(T0.indexOf('\nconst CAST')).split('\n];')[0].matchAll(/\{k: '(\w+)'([^\n]*)/g)) { const a = m[2].match(/at: \[(-?[\d.]+), (-?[\d.]+)\]/), z = a ? +a[2] : 0; if (far && (z > 200 || /HZ/.test(m[2]))) continue; const d = a ? Math.hypot(a[1], z - 15) : 30; if (!(seen[m[1]] <= d)) seen[m[1]] = d; }
-  for (const k of Object.keys(seen).sort((a, b) => seen[a] - seen[b])) { const l = document.createElement('link'), v = window.LITE && LITE[k]; l.rel = 'preload'; l.as = 'script'; l.href = (v === 2 && (phone || !/^(god|adam|eve)$/.test(k)) ? 'p/' : v ? 's/' : 'm/') + k + '.js'; document.head.append(l); } }
 
 const T = THREE, $ = s => document.querySelector(s);
 const canvas = $('#view');
@@ -764,7 +760,7 @@ async function fetchModel(k) {
     const tag = document.createElement('script');
     // a starter file: the same model with a light picture (on a phone, big scenery with fewer triangles too); the fine picture comes when you are near (texlod.js)
     const lite = window.LITE?.[k];
-    tag.src = (lite === 2 && (ON_PHONE || QUALITY.low || !/^(god|adam|eve)$/.test(k)) ? 'p/' : lite ? 's/' : 'm/') + k + '.js';
+    tag.src = FILED((lite === 2 ? 'p/' : lite ? 's/' : 'm/') + k + '.js');
     await new Promise(resolve => {
       tag.onload = tag.onerror = resolve;
       document.body.append(tag);
@@ -3102,6 +3098,7 @@ renderer.setAnimationLoop(() => {
 <script src="heaven.js"></script>
 <script src="soundscape.js"></script>
 <script src="horsevoice.js"></script>
+<script src="keep.js"></script>
 <script src="mobile.js"></script>
 </body>
 </html>

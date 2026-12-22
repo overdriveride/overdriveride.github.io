@@ -14,7 +14,7 @@ TL.add = (k, map, blob, low) => { TL.items.set(map, {k, map, blob, low, hi: null
 for (const q of window.SKINQ || []) TL.add(...q);            // models that arrived before this script
 // a starter model's full skin is a file of its own, fetched the first time you come near
 async function fetchSkin(it) {
-  const k = it.blob.skin, tag = document.createElement('script'); tag.src = 'skin/' + k + '.js';
+  const k = it.blob.skin, tag = document.createElement('script'); tag.src = FILED('skin/' + k + '.js');
   await new Promise(r => { tag.onload = tag.onerror = r; document.body.append(tag); }); tag.remove();
   const [type, b64] = SKIN[k]; delete SKIN[k]; const d = atob(b64), u = new Uint8Array(d.length); for (let i = 0; i < d.length; i++) u[i] = d.charCodeAt(i);
   for (const o of TL.items.values()) if (o !== it && o.blob.skin === k) o.blob = new Blob([u], {type}); it.blob = new Blob([u], {type});
