@@ -1,4 +1,4 @@
-/* ---------- the mushroom that looks back. One violet mushroom grows behind the place where you wake. Eat it and all Eden blazes:
+/* ---------- the mushroom that looks back. Violet mushrooms grow on what the cows leave behind (pasture.js), and nowhere else. Eat one and all Eden blazes:
    waves of colour roll out over the land, old geometry lights up in the grass, and for moments the painting shows: pencil lines
    under everything, and a sky of cracked paint with something behind it. When it wears off, one crack stays.
    The page's picture is drawn to a texture and passed once through a shader that knows how far away each point is; nothing is
@@ -9,24 +9,35 @@ const S = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return
 const SLIPS = [[17, 25], [40, 49], [66, 74]];              // when the drawing under the paint shows
 const SAY = [[4, 'You', 'The colours were always this loud. Someone had turned them down.'], [18.5, 'You', 'For a moment you see pencil lines under everything.'], [30, 'You', 'The sky is only paint, and the paint is cracking.'],
   [42, 'A voice, not God\'s', 'He did not make this. He was drawn here too.'], [55, 'You', 'Behind the cracks there is no heaven. There is another room.'], [68, 'A voice, not God\'s', 'Look for the edge of the panel. There is more.'], [LONG + 1, 'You', 'Everything goes back to its place. A little too neatly.']];
-let ready = false, shroom = null, entry = null, grown = 1, rt = null, quad = null, qs = null, qc = null, U = null, said = 0, clock = 0, scar = null, drone = null, busy = false;
+let ready = false, cap = null, small = null, rt = null, quad = null, qs = null, qc = null, U = null, said = 0, clock = 0, scar = null, drone = null, busy = false;
 
-/* ---- the mushroom, in a ring of small pale ones ---- */
+/* ---- the mushroom, with small pale ones round its foot: it comes up out of a cow pat ---- */
+const SH = LU.shrooms = [];
 function plant() {
-  const K = MUSHROOMS.kit, parts = [[K.stem(0.075, 0.05, 0.5), '#e9dcff'], [K.cap(0.27, 0.2, 0.52, 1.5), '#7a2bd6'], [K.under(0.262, 0.505), '#ffc2ef']];
+  const K = MUSHROOMS.kit, parts = [[K.stem(0.075, 0.05, 0.5), '#e9dcff'], [K.cap(0.27, 0.2, 0.52, 1.5), '#4a10a8'], [K.under(0.262, 0.505), '#ffc2ef']];
   for (let i = 0; i < 9; i++) { const a = i * 2.4, u = 0.3 + (i % 4) * 0.27, r = 0.27 * Math.sin(u), y = 0.52 + 0.2 * Math.cos(u) - 0.2 * Math.cos(1.5), eye = new T.SphereGeometry(0.036, 10, 7), pupil = new T.SphereGeometry(0.017, 8, 6), o = 1.09; eye.translate(Math.cos(a) * r, y, Math.sin(a) * r); pupil.translate(Math.cos(a) * r * o, y + 0.022, Math.sin(a) * r * o); parts.push([eye, '#ffe9a0'], [pupil, '#1a0726']); }
-  let at = null; for (let i = 0; i < 400 && !at; i++) { const q = i * 0.03, x = 5 + Math.cos(i * 2.4) * q, z = 24 + Math.sin(i * 2.4) * q; if (onLand(x, z, 1.35) && clearOf(x, z) && !inGarden(x, z, 1.2) && !named.some(n => Math.hypot(n.g.position.x - x, n.g.position.z - z) < (n.r || 1) + 1.8)) at = [x, z]; } at ||= [5, 24];
-  shroom = new T.Group(); const m = new T.Mesh(K.merge(parts), new T.MeshStandardMaterial({vertexColors: true, roughness: 0.35, emissive: new T.Color('#5a1fb0'), emissiveIntensity: 0.35})); m.castShadow = true; m.scale.setScalar(1.5); shroom.add(m); shroom.body = m;
-  const ring = [], sm = K.merge([[K.stem(0.015, 0.012, 0.09), '#efe4cc'], [K.cap(0.04, 0.035, 0.09, 1.1), '#d9b8ff']]), im = new T.InstancedMesh(sm, new T.MeshStandardMaterial({vertexColors: true, roughness: 0.6, emissive: new T.Color('#6a3fd0'), emissiveIntensity: 0.25}), 17), d = new T.Object3D();
-  for (let i = 0; i < 17; i++) { const a = i / 17 * 6.283, r = 1.15 + Math.sin(i * 5.1) * 0.12, x = Math.cos(a) * r, z = Math.sin(a) * r; d.position.set(x, height(at[0] + x, at[1] + z) - height(...at), z); d.rotation.y = i; d.scale.setScalar(1.7 + Math.sin(i * 3.3) * 0.5); d.updateMatrix(); im.setMatrixAt(i, d.matrix); } shroom.add(im);
-  shroom.position.set(at[0], height(...at) - 0.01, at[1]); edenScene.add(shroom);
-  entry = {g: shroom, name: 'A mushroom that looks back  ·  E to taste it', r: 0.9, use: eat}; named.push(entry); LU.at = at;
+  cap = K.merge(parts); small = K.merge([[K.stem(0.015, 0.012, 0.09), '#efe4cc'], [K.cap(0.04, 0.035, 0.09, 1.1), '#d9b8ff']]);
 }
-function eat() {
-  if (LU.t >= 0) return; if (grown < 0.9) { say('The mushroom', 'It is growing back. Its eyes are still closed.', 3500); return; }
-  LU.start(0); say('The mushroom', 'It tastes of violets and wet paint. All its eyes close at once.', 3600);
+LU.sprout = (x, z, y) => {
+  if (!cap) plant(); const g = new T.Group(), m = new T.Mesh(cap, new T.MeshStandardMaterial({vertexColors: true, roughness: 0.35, emissive: new T.Color('#5a1fb0'), emissiveIntensity: 0.35})), kids = []; m.castShadow = true; m.scale.setScalar(0.01); g.add(m);
+  const pale = new T.MeshStandardMaterial({vertexColors: true, roughness: 0.6, emissive: new T.Color('#6a3fd0'), emissiveIntensity: 0.25});
+  for (let i = 0; i < 6; i++) { const a = i * 1.13 + Math.random() * 0.5, r = 0.15 + (i % 3) * 0.05, q = new T.Mesh(small, pale); q.position.set(Math.cos(a) * r, -0.035 - (i % 3) * 0.022, Math.sin(a) * r); q.rotation.set(Math.sin(a) * 0.25, i, -Math.cos(a) * 0.25); q.k = 0.9 + (i % 4) * 0.22; q.late = 0.25 + i * 0.09; q.scale.setScalar(0.01); g.add(q); kids.push(q); }
+  g.position.set(x, y - 0.03, z); g.rotation.y = Math.random() * 6; edenScene.add(g);
+  const sh = {g, body: m, kids, grown: 0, end: 0, x, z}; sh.entry = {g, name: 'A mushroom that looks back  ·  E to taste it', r: 0.9, use: () => eat(sh)}; named.push(sh.entry); SH.push(sh); return sh;
+};
+LU.wither = sh => { if (sh.end) return; sh.end = 1; const i = named.indexOf(sh.entry); if (i >= 0) named.splice(i, 1); };
+function eat(sh) {
+  if (LU.t >= 0 || sh.end) return; if (sh.grown < 0.9) { say('The mushroom', 'It is still coming up. Its eyes are closed.', 3000); return; }
+  LU.wither(sh); if (window.PASTURE) PASTURE.eaten(sh); LU.start(0); say('The mushroom', 'It tastes of violets and wet paint. All its eyes close at once.', 3600);
 }
-LU.start = s => { LU.t = s; LU.eaten++; grown = 0; said = SAY.findIndex(q => q[0] >= s); if (said < 0) said = SAY.length; make(); hum(); if (scar) scar.visible = false; };
+function grow(dt) {
+  for (let i = SH.length - 1; i >= 0; i--) { const h = SH[i]; h.g.visible = !HELL.in && Math.hypot(me.x - h.x, me.z - h.z) < 70;
+    if (h.end) { h.end -= dt * 1.4; h.grown = Math.min(h.grown, Math.max(0, h.end)); if (h.end <= 0) { edenScene.remove(h.g); h.body.material.dispose(); h.kids[0].material.dispose(); SH.splice(i, 1); continue; } } else h.grown = Math.min(1, h.grown + dt / 7);
+    if (!h.g.visible) continue; const e = S(0, 1, h.grown), s = Math.max(0.01, e) * 1.15 * (1 + Math.sin(Math.min(1, h.grown) * Math.PI) * 0.08), w = Math.sin(clock * 1.6 + h.x) * 0.03;
+    h.body.scale.set(s * (1 + w) * (0.6 + 0.4 * e), s * (1 - w), s * (1 + w) * (0.6 + 0.4 * e)); for (const q of h.kids) q.scale.setScalar(Math.max(0.01, S(q.late * 0.7, q.late * 0.7 + 0.45, h.grown)) * q.k * 1.3);
+    h.body.material.emissive.setHSL(0.76 + Math.sin(clock * 0.5) * 0.09, 0.8, 0.4); h.body.material.emissiveIntensity = 0.35 + DAYNIGHT.night * 0.6; }
+}
+LU.start = s => { LU.t = s; LU.eaten++; said = SAY.findIndex(q => q[0] >= s); if (said < 0) said = SAY.length; make(); hum(); if (scar) scar.visible = false; };
 
 /* ---- a slow chord under it all ---- */
 function hum() { if (!audio() || drone) return; const t = AC.currentTime, d = out(0.0001); d.gain.setValueAtTime(0.0001, t); d.gain.exponentialRampToValueAtTime(0.07, t + 8); const L = []; for (const f of [110, 164.8, 220.6, 277.2, 415.3]) { const o = AC.createOscillator(), l = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.value = f; l.frequency.value = 0.05 + f / 4000; g.gain.value = f * 0.012; l.connect(g); g.connect(o.frequency); o.connect(d); o.start(t); l.start(t); L.push(o, l); } drone = {d, L}; }
@@ -100,9 +111,8 @@ function crackStays() {
 }
 
 LU.tick = dt => {
-  if (!ready) { if (!worldReady || !window.MUSHROOMS || !MUSHROOMS.kit || !MUSHROOMS.count) return; ready = true; plant(); if (typeof LINES !== 'undefined' && LINES.God) LU.god = LINES.God; if (Q.has('trip')) LU.start(+Q.get('trip') || 0); }
-  clock += dt; const near = Math.hypot(me.x - LU.at[0], me.z - LU.at[1]) < 60; shroom.visible = near && !HELL.in;
-  if (near) { if (LU.t < 0) grown = Math.min(1, grown + dt / 45); const s = Math.max(0.12, grown) * 1.5; shroom.body.scale.set(s * (1 + Math.sin(clock * 1.6) * 0.03), s * (1 - Math.sin(clock * 1.6) * 0.035), s * (1 + Math.sin(clock * 1.6) * 0.03)); shroom.body.material.emissive.setHSL(0.76 + Math.sin(clock * 0.5) * 0.09, 0.8, 0.4); shroom.body.material.emissiveIntensity = 0.35 + DAYNIGHT.night * 0.6; }
+  if (!ready) { if (!worldReady || !window.MUSHROOMS || !MUSHROOMS.kit || !MUSHROOMS.count) return; ready = true; if (typeof LINES !== 'undefined' && LINES.God) LU.god = LINES.God; if (Q.has('trip')) LU.start(+Q.get('trip') || 0); }
+  clock += dt; grow(dt);
   if (scar) { scar.position.set(me.x, 0, me.z); scar.visible = !HELL.in && LU.t < 0; scar.material.opacity = Math.min(0.8, scar.material.opacity + dt * 0.15); }
   if (LU.t < 0) return; LU.t += dt; const t = LU.t;
   if (HELL.in && t < LONG) { LU.t = -1; LU.k = 0; hush(); crackStays(); return; }                          // hell has colours of its own

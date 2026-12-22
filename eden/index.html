@@ -646,11 +646,24 @@ const CAST = [
   // the grey beast at the dark pool and what swims in it, salamanders crawling from the water, ibex resting far off,
   // and unicorns drinking at the inlet
   {k: 'monkey', name: 'The monkey on the elephant', h: 0.75, at: [-13, -44]},
-  {k: 'piglet', name: 'The piglets', h: 0.42, at: [29.5, -46], r: -120},
-  {k: 'piglet', h: 0.38, at: [30.6, -48.6], r: -150},
-  {k: 'piglet', h: 0.4, at: [28.6, -50.4], r: -95},
-  {k: 'piglet', h: 0.36, at: [31.6, -46.8], r: -170},
-  {k: 'piglet', h: 0.4, at: [32.2, -49.8], r: -130},
+  {k: 'pigwalk', name: 'A piglet', h: 0.4, at: [29.5, -46], r: -120},
+  {k: 'pigwalk', name: 'A piglet', h: 0.36, at: [30.6, -48.6], r: -150},
+  {k: 'pigwalk', name: 'A piglet', h: 0.38, at: [28.6, -50.4], r: -95},
+  // the pasture behind the place where you wake (pasture.js, beasts.js)
+  {k: 'cowwalk', name: 'A cow', h: 1.55, at: [-5, 41], r: 70},
+  {k: 'cowwalk', name: 'A cow', h: 1.5, at: [-13, 45], r: -140},
+  {k: 'cowwalk', name: 'A cow', h: 1.6, at: [1, 48], r: 20},
+  {k: 'cowwalk', name: 'A calf', h: 0.85, at: [-7, 43], r: 30},
+  {k: 'sheepwalk', name: 'A sheep', h: 0.95, at: [-26, 43], r: 60},
+  {k: 'sheepwalk', name: 'A sheep', h: 0.9, at: [-31, 46], r: -60},
+  {k: 'sheepwalk', name: 'A sheep', h: 0.98, at: [-23, 49], r: 150},
+  {k: 'sheepwalk', name: 'A sheep', h: 0.92, at: [-34, 41], r: 100},
+  {k: 'sheepwalk', name: 'A lamb', h: 0.52, at: [-27, 45], r: 0},
+  {k: 'sheepwalk', name: 'A lamb', h: 0.48, at: [-32, 43], r: 90},
+  {k: 'pigwalk', name: 'A pig', h: 0.85, at: [27, 45], r: -60},
+  {k: 'pigwalk', name: 'A pig', h: 0.8, at: [32, 49], r: 120},
+  {k: 'pigwalk', name: 'A piglet', h: 0.38, at: [29, 46], r: 10},
+  {k: 'pigwalk', name: 'A piglet', h: 0.35, at: [33, 47], r: -30},
   {k: 'hound', name: 'The long-eared hound', h: 0.85, at: [8, -35.5], r: 150},
   {k: 'lizardwalk', name: 'The walking lizard', h: 1.05, at: [21.4, -47.6], r: -140},
   {k: 'sealbeast', name: 'The grey beast at the pool', h: 1.15, at: [3.9, 18.6], r: 95},
@@ -965,6 +978,7 @@ function place(gltf, d) {
   if (d.herd && mix) DEER.push({g, act, home: d.herd.c, roam: d.herd.r, x, z, yaw: Math.random() * 6.28, speed: 0, w: 0,
     state: 'graze', clock: Math.random() * 6, target: null});
   if (d.who) people.push({g, name: d.name});
+  g.userData.h = d.h;
   ((window.KIND ||= {})[d.k] ||= []).push(g);            // every placed model by kind, for life.js (ducks, piglets …)
   if (d.prince) HELL.prince = {g, src, h: d.h};
   if (['treeman','harp','ears'].includes(d.k)) {
@@ -2957,7 +2971,7 @@ renderer.setAnimationLoop(() => {
     const dx = me.x - HX, dz = me.z - HZ, r = Math.hypot(dx, dz);
     if (r > 15) { me.x = HX + dx / r * 15; me.z = HZ + dz / r * 15; }
   } else { me.x = me.x > 61 ? Math.max(61, Math.min(COVE.on(me.x, me.z) ? 132 : 118, me.x)) : Math.max(me.z < 22 ? -102 : -60, Math.min(60, me.x));   // on the left, the highland and the mountains   // on foot the ridge is a wall both ways; set down beyond it, you can walk the forest
-    me.z = Math.max(-95, Math.min(40, me.z)); }
+    me.z = Math.max(-95, Math.min(me.x > 61 ? 40 : 60, me.z)); }
   }
   const riding = U && U.riding;
   if (riding) {                                          // sit on its back, a little behind the neck
@@ -3001,7 +3015,7 @@ renderer.setAnimationLoop(() => {
   if (window.GAME && GAME.tick) GAME.tick(dt, clock.elapsedTime);   // the sin of gluttony: fruit, thorns, the hunt (game.js)
   if (window.LIFE && LIFE.tick) LIFE.tick(dt, clock.elapsedTime);   // the serpent, the reading bird (life.js)
   if (window.WATER && WATER.tick) WATER.tick(dt, clock.elapsedTime);   // swimming, the drowned grotto, the owl (water.js)
-  if (window.FOUNTAINS && FOUNTAINS.tick) FOUNTAINS.tick(dt, clock.elapsedTime); if (window.SOUNDSCAPE) SOUNDSCAPE.tick(dt, clock.elapsedTime); if (window.LAKES) LAKES.tick(dt, clock.elapsedTime); if (window.MUSHROOMS) MUSHROOMS.tick(); if (window.FRENCHGARDEN) FRENCHGARDEN.tick(dt); if (window.DAYNIGHT) DAYNIGHT.tick(dt, clock.elapsedTime); if (window.MOUNTAINS) MOUNTAINS.tick(dt, clock.elapsedTime); if (window.NIGHTGLOW) NIGHTGLOW.tick(dt, clock.elapsedTime); if (window.FALL) FALL.tick(dt, clock.elapsedTime); if (window.FEVER) FEVER.tick(dt, clock.elapsedTime); if (window.DUSK) DUSK.tick(dt, clock.elapsedTime); if (window.PERF) PERF.tick(dt); if (window.TEXLOD) TEXLOD.tick(dt); if (window.GAIT) GAIT.tick(dt); if (window.HAND) HAND.tick(dt, clock.elapsedTime); if (window.BEASTS) BEASTS.tick(dt); if (window.OMEN) OMEN.tick(dt, clock.elapsedTime); if (window.STRANGE) STRANGE.tick(dt, clock.elapsedTime); if (window.BAY) BAY.tick(dt, clock.elapsedTime); if (window.MOUNTS) MOUNTS.tick(); if (window.LUCID) LUCID.tick(dt); if (window.ARGAN) ARGAN.tick(dt); if (window.BEACH) BEACH.tick(dt, clock.elapsedTime); if (window.CLOCK) CLOCK.tick(dt); if (window.CAVE) CAVE.tick(dt, clock.elapsedTime); if (window.SUPPLE) SUPPLE.tick(dt); if (window.CONSTELLATIONS) CONSTELLATIONS.tick(dt, clock.elapsedTime); if (window.ARAUCARIA) ARAUCARIA.tick(dt, clock.elapsedTime); if (window.SANCTUARY) SANCTUARY.tick(dt, clock.elapsedTime); if (window.HEAVEN) HEAVEN.tick(dt, clock.elapsedTime);   // jets, pink fountains, the waterfall (fountains.js)
+  if (window.FOUNTAINS && FOUNTAINS.tick) FOUNTAINS.tick(dt, clock.elapsedTime); if (window.SOUNDSCAPE) SOUNDSCAPE.tick(dt, clock.elapsedTime); if (window.LAKES) LAKES.tick(dt, clock.elapsedTime); if (window.MUSHROOMS) MUSHROOMS.tick(); if (window.FRENCHGARDEN) FRENCHGARDEN.tick(dt); if (window.DAYNIGHT) DAYNIGHT.tick(dt, clock.elapsedTime); if (window.MOUNTAINS) MOUNTAINS.tick(dt, clock.elapsedTime); if (window.NIGHTGLOW) NIGHTGLOW.tick(dt, clock.elapsedTime); if (window.FALL) FALL.tick(dt, clock.elapsedTime); if (window.FEVER) FEVER.tick(dt, clock.elapsedTime); if (window.DUSK) DUSK.tick(dt, clock.elapsedTime); if (window.PERF) PERF.tick(dt); if (window.TEXLOD) TEXLOD.tick(dt); if (window.GAIT) GAIT.tick(dt); if (window.HAND) HAND.tick(dt, clock.elapsedTime); if (window.BEASTS) BEASTS.tick(dt); if (window.OMEN) OMEN.tick(dt, clock.elapsedTime); if (window.STRANGE) STRANGE.tick(dt, clock.elapsedTime); if (window.BAY) BAY.tick(dt, clock.elapsedTime); if (window.MOUNTS) MOUNTS.tick(); if (window.PASTURE) PASTURE.tick(dt); if (window.LUCID) LUCID.tick(dt); if (window.ARGAN) ARGAN.tick(dt); if (window.BEACH) BEACH.tick(dt, clock.elapsedTime); if (window.CLOCK) CLOCK.tick(dt); if (window.CAVE) CAVE.tick(dt, clock.elapsedTime); if (window.SUPPLE) SUPPLE.tick(dt); if (window.CONSTELLATIONS) CONSTELLATIONS.tick(dt, clock.elapsedTime); if (window.ARAUCARIA) ARAUCARIA.tick(dt, clock.elapsedTime); if (window.SANCTUARY) SANCTUARY.tick(dt, clock.elapsedTime); if (window.HEAVEN) HEAVEN.tick(dt, clock.elapsedTime);   // jets, pink fountains, the waterfall (fountains.js)
   if (window.EARTHGATE && EARTHGATE.tick) EARTHGATE.tick(dt, clock.elapsedTime);   // the path and gate to Earth (earthgate.js)
   if (window.SOCOTRA && SOCOTRA.tick) SOCOTRA.tick(dt);   // the far Socotra forest (socotra.js)
   if (window.WADI_SCENE && WADI_SCENE.tick) WADI_SCENE.tick(dt);   // the wadi in the back hills (wadi.js)
@@ -3050,6 +3064,7 @@ renderer.setAnimationLoop(() => {
 <script src="strange.js"></script>
 <script src="bay.js"></script>
 <script src="mount.js"></script>
+<script src="pasture.js"></script>
 <script src="lucid.js"></script>
 <script src="argan.js"></script>
 <script src="constellations.js"></script>

@@ -80,6 +80,8 @@ const SONG = {
   trumpet(t, d) { voice(t, 1.3, [380, [620, 0.25], [560, 0.6], [330, 1]], [6, 15], 0.5, d); hiss(t, 1.1, 1200, 1, 0.12, d); },
   meow(t, d) { voice(t, 0.6, [600, [900, 0.35], [520, 1]], [6, 8], 0.3, d); },
   grunt(t, d) { const n = 2 + (Math.random() * 3 | 0); for (let i = 0; i < n; i++) { voice(t + i * 0.25, 0.14, [130, [105, 1]], [20, 10], 0.4, d); hiss(t + i * 0.25, 0.12, 450, 1.5, 0.2, d); } },
+  moo(t, d) { const k = R(0.85, 1.15); voice(t, 1.7, [118 * k, [150 * k, 0.18], [172 * k, 0.55], [128 * k, 1]], [9, 14], 0.5, d); hiss(t, 1.4, 420, 0.8, 0.08, d); },
+  baa(t, d) { const k = R(0.85, 1.6); voice(t, R(0.55, 0.9), [300 * k, [345 * k, 0.2], [285 * k, 1]], [10, 42], 0.4, d); },
   monkey(t, d) { for (let i = 0; i < 6; i++) voice(t + i * 0.13, 0.1, [R(900, 1400), [R(700, 1100), 1]], [30, 30], 0.3, d); },
   bear(t, d) { voice(t, 0.9, [95, [80, 1]], [14, 6], 0.45, d); hiss(t, 0.8, 300, 1.2, 0.2, d); },
   honk(t, d) { voice(t, 0.35, [420, [380, 1]], [10, 8], 0.35, d); },
@@ -89,7 +91,7 @@ const SONG = {
 const CALLERS = [[['blackbird'], 'warble', [5, 11], 30, 0.5], [['crow'], 'caw', [8, 16], 40, 0.45], [['magpie'], 'chatter', [7, 14], 28, 0.35],
   [['kingfisher', 'smallking'], 'kingfisher', [7, 15], 25, 0.35], [['hoopoe'], 'hoopoe', [6, 12], 30, 0.45], [['owl'], 'owl', [10, 20], 35, 0.5],
   [['duck'], 'quack', [5, 11], 25, 0.45], [['frog'], 'croak', [2, 6], 16, 0.35], [['crane'], 'crane', [20, 38], 45, 0.45],
-  [['elephantwalk'], 'trumpet', [30, 60], 70, 0.5], [['cat'], 'meow', [20, 40], 15, 0.3], [['boarwalk', 'piglet'], 'grunt', [6, 13], 16, 0.4],
+  [['elephantwalk'], 'trumpet', [30, 60], 70, 0.5], [['cat'], 'meow', [20, 40], 15, 0.3], [['boarwalk', 'pigwalk'], 'grunt', [6, 13], 18, 0.4], [['cowwalk'], 'moo', [14, 30], 48, 0.5], [['sheepwalk'], 'baa', [7, 16], 34, 0.35],
   [['monkey'], 'monkey', [12, 22], 28, 0.4], [['bearwalk'], 'bear', [25, 45], 22, 0.35], [['swan'], 'honk', [16, 32], 25, 0.3],
   [['heron', 'egret', 'egret3'], 'frank', [20, 40], 28, 0.35], [['curltail', 'curlbird', 'redtail', 'whitecrest', 'flatbird', 'frogbird'], 'chirp', [3, 8], 22, 0.35]]
   .map(([kinds, song, every, far, vol]) => ({kinds, song, every, far, vol, next: R(1, every[1])}));
