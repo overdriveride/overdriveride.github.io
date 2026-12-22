@@ -173,5 +173,13 @@ function look() {                                          // upright? turn the 
 turn.addEventListener('click', wide);                     // a tap only takes the whole screen; the player turns the phone
 if (Q.has('turned')) itself = true;                       // test: as if tapped on a phone that cannot turn its screen
 addEventListener('resize', look); addEventListener('orientationchange', look); look();
+/* turned sideways: take the whole screen at once. A browser may allow this without a tap, but only inside the turning event itself;
+   where it refuses, the next touch asks again. Once per turn, so a player who leaves the full screen is left alone. */
+let owed = false;
+const lying = () => window.screen && screen.orientation ? /landscape/.test(screen.orientation.type) : Math.abs(window.orientation || 0) === 90;
+const turned = () => { owed = lying() && !document.fullscreenElement; if (owed) wide(); };
+if (window.screen && screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', turned); else addEventListener('orientationchange', turned);
+document.addEventListener('fullscreenchange', () => { owed = false; });
+addEventListener('pointerup', () => { if (owed && !document.fullscreenElement && !start.isConnected) { owed = false; wide(); } }, true);
 
 })();
