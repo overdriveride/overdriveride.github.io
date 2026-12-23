@@ -105,6 +105,19 @@ const PT = {
   "You wake in the grass. The garden has grown its fruit again.": "Você acorda na grama. O jardim deu frutos de novo.",
   "by a fruit tree or plant to eat its fruit.": "perto de uma árvore ou planta para comer seu fruto.",
   "by a fruit tree or plant to eat its fruit. In the ponds you can swim: hold": "perto de uma árvore ou planta para comer seu fruto. Nos lagos dá para nadar: segure",
+  "For now only Heaven can be played. Earth and Hell will come soon.": "Por enquanto só dá para jogar o Paraíso. A Terra e o Inferno chegam em breve.",
+  "For now only Heaven can be played. Earth and Hell will come soon": "Por enquanto só dá para jogar o Paraíso. A Terra e o Inferno chegam em breve",
+  "For now only Heaven can be played": "Por enquanto só dá para jogar o Paraíso",
+  "You are in the panel on the left. Earth, in the middle, and Hell, on the right, will come soon.": "Você está no painel da esquerda. A Terra, no meio, e o Inferno, à direita, chegam em breve.",
+  "Hieronymus Bosch, The Garden of Earthly Delights, about 1490–1510. Museo del Prado, Madrid.": "Hieronymus Bosch, O Jardim das Delícias Terrenas, cerca de 1490–1510. Museu do Prado, Madri.",
+  "Back to the garden": "Voltar ao jardim",
+  "Bosch's painting": "A pintura de Bosch",
+  "You are here": "Você está aqui",
+  "Coming soon": "Em breve",
+  "Heaven": "Paraíso",
+  "Hell": "Inferno",
+  "Hell will come soon.": "O Inferno chega em breve.",
+  "Earth will come soon.": "A Terra chega em breve.",
   "The salamander": "A salamandra", "The resting ibex": "O íbex descansando", "A unicorn drinking": "Um unicórnio bebendo", "A horse drinking": "Um cavalo bebendo", "The capybaras": "As capivaras", "A capybara": "Uma capivara",
   "The crowned toad": "O sapo coroado", "The moth-winged serpent": "A serpente de asas de mariposa", "A cat with many eyes": "Um gato de muitos olhos",
   "The stag with root antlers": "O cervo de chifres de raiz", "The double tree": "A árvore dupla",
@@ -448,7 +461,7 @@ const PT = {
     "O Éden se joga com o celular deitado, para qualquer lado. Se a tela continuar em pé, veja se a rotação automática está ativada."
 };
 // what follows "E to", "hold E to" and the like
-const DO = {"listen": "ouvir", "look at it": "olhar", "taste it": "provar", "greet": "cumprimentar", "pet": "fazer carinho", "ride": "montar", "climb down": "descer", "pay respects": "prestar homenagem",
+const DO = {"look closer": "olhar de perto", "listen": "ouvir", "look at it": "olhar", "taste it": "provar", "greet": "cumprimentar", "pet": "fazer carinho", "ride": "montar", "climb down": "descer", "pay respects": "prestar homenagem",
   "look inside": "olhar lá dentro", "go down": "descer", "give back a fruit": "devolver uma fruta", "pry it open": "forçar a abertura",
   "look at its book": "olhar o livro dele", "take it": "pegá-la", "look into it": "olhar dentro dela", "take some": "pegar algumas", "plant a sapling": "plantar uma muda",
   "pick an apple": "colher uma maçã", "pick cherries": "colher cerejas", "pick a strawberry": "colher um morango",

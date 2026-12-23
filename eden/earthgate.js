@@ -124,7 +124,7 @@ function unGaze() { if (!lens) return; const l = lens; lens = null; l.style.opac
 addEventListener('keydown', e => { if (e.code === 'Escape') unGaze(); });
 function join() {
   if (leaving) return;
-  if (DEMO) { say('The orb', 'The glass mists over. <i>This is just a demo:</i> the Garden of Earthly Delights opens in the full game.', 5000); if (audio() && window.SOUNDSCAPE && SOUNDSCAPE.musical) { const t = AC.currentTime; voice(t, 1.2, [440, [330, 1]], [3, 5], 0.15, out(0.3)); } return; }
+  if (DEMO) { say('The orb', 'The glass mists over. <i>This is just a demo:</i> Earth will come soon.', 5000); if (audio() && window.SOUNDSCAPE && SOUNDSCAPE.musical) { const t = AC.currentTime; voice(t, 1.2, [440, [330, 1]], [3, 5], 0.15, out(0.3)); } return; }
   leaving = 0.001;
   say('The orb', 'The glass grows bright, and the world below pulls you in...', 3000);
   if (lens) lens.style.transform = 'translate(-50%,-50%) scale(3)';
