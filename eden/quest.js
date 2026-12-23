@@ -12,6 +12,8 @@ const SERPENT = [['The serpent', 'So he sent you. He always sends me the ones wh
 const css = document.createElement('style');
 css.textContent = `#quest{position:fixed;right:20px;top:16px;width:250px;padding:10px 14px;background:#f4ead6e6;border-radius:6px;box-shadow:0 2px 10px #0003;pointer-events:none;transition:opacity .6s}
 #quest h2{margin:0 0 4px;font:600 22px/1 'Grenze Gotisch',serif;color:#b3152a}#quest p{margin:0;font-size:17px;line-height:1.25;color:#2b1216}#quest .way{display:flex;align-items:center;gap:8px;margin-top:5px;color:#5a3a30;font-size:15px}
+#say .flow{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-top:9px;font-size:15px;color:#5a3a30}#say .flow span{cursor:pointer}#say .flow i{font-style:normal}#say .flow kbd{font:600 14px Grenze,serif;padding:0 6px;border:1px solid #8a6a5a;border-radius:3px;background:#fff8ee}
+#say .flow button{pointer-events:auto;font:600 15px Grenze,serif;padding:4px 12px;border:1px solid #b3152a88;border-radius:14px;background:#fff8ee;color:#8a1020;cursor:pointer}#say .flow button:focus-visible{outline:2px solid #b3152a;outline-offset:2px}html.touch #say .flow button{min-height:36px}
 #quest svg{width:20px;height:20px;flex:none}#quest.new{animation:qnew 1.2s}@keyframes qnew{30%{background:#fff3c4}}
 @media (max-width:1200px){html:not(.touch) #say{top:200px}}html.touch #quest{width:210px;padding:7px 11px;top:max(10px,env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right))}html.touch #quest h2{font-size:18px}html.touch #quest p{font-size:14px}html.touch #quest .way{font-size:13px;margin-top:3px}`;
 document.head.append(css);
@@ -22,7 +24,14 @@ let god = null, serp = null, W = null, talk = null, path = null, along = 0, spd 
 
 /* ---- a conversation: one line after another; E goes on to the next ---- */
 let mine = false; const say0 = window.say; window.say = (who, text, ms) => { if (!talk || mine) say0(who, text, ms); };      // nobody interrupts a conversation
-const show = () => { const [who, text] = talk.lines[talk.i], ms = 1600 + text.length * 62; talk.left = ms / 1000; mine = true; say(who, text, ms + 700); mine = false; };
+/* the player chooses: the lines go on by themselves, or each one waits for E (or a tap). Remembered between visits */
+let auto = true; try { auto = localStorage.getItem('eden-autotext') !== 'no'; } catch { /* private window */ }
+const flow = document.createElement('div'); flow.className = 'flow'; flow.innerHTML = '<span></span><button type="button"></button>'; const [on, pick] = flow.children, touch = () => document.documentElement.classList.contains('touch');      // mobile.js loads later
+const label = () => { on.innerHTML = touch() ? 'Tap to continue' : '<kbd>E</kbd> <i>Next</i>'; pick.textContent = auto ? 'Auto text: on' : 'Auto text: off'; pick.setAttribute('aria-pressed', auto); };
+for (const k of ['pointerdown', 'pointerup', 'touchstart']) flow.addEventListener(k, e => e.stopPropagation());
+pick.addEventListener('click', e => { e.stopPropagation(); pick.blur(); QS.auto(!auto); }); on.addEventListener('click', () => { if (talk) next(); });
+QS.auto = v => { if (v !== undefined) { auto = !!v; try { localStorage.setItem('eden-autotext', auto ? 'yes' : 'no'); } catch { /* private window */ } if (talk) show(); } return auto; };
+const show = () => { const [who, text] = talk.lines[talk.i], ms = 1600 + text.length * 62; talk.left = ms / 1000; mine = true; say(who, text, 2e9); mine = false; label(); $('#say').append(flow); };
 const next = () => { if (++talk.i < talk.lines.length) return show(); const d = talk.done; talk = null; $('#say').hidden = true; d(); };
 const speak = (lines, done) => { if (talk) { next(); return; } audio(); talk = {lines, i: 0, done}; show(); };
 function set(n) { QS.step = n; card.hidden = n > 5 || over; if (n <= 5) { goalP.textContent = GOAL[n]; card.classList.remove('new'); void card.offsetWidth; card.classList.add('new'); } const g = named.find(q => q.g === god); if (g) { if (n === 0) { g.use = toGod; g.talk = true; } else delete g.use; } if (g) g.first = n === 0 ? 4 : 0; if (serp) { serp.hint = n === 1 ? '  ·  E to listen' : ''; serp.first = n === 1 ? 4 : 0; } }
@@ -85,7 +94,7 @@ QS.tick = dt => {
     const v = Math.hypot(me.x - lx, me.z - lz) / Math.max(dt, 1e-3); lx = me.x; lz = me.z; if (v < 25) walk += (v - walk) * Math.min(1, dt * 6);
     if (HELL.in || (window.SANCTUARY && SANCTUARY.in)) { card.hidden = true; return; } card.hidden = over || QS.step > 5;
     const door = document.getElementById('start'); if (!woke && !cover && !(door && !door.hidden && door.isConnected && getComputedStyle(door).display !== 'none')) { told += dt; if (told > 2) { woke = 1; if (QS.step === 0 && !talk) say('You', 'Where is this? Who made it? I have so many questions. He may know. I should talk to God.', 8000); } }
-    if (talk && (talk.left -= dt) <= 0) next();
+    if (talk && auto && (talk.left -= dt) <= 0) next();
     if (QS.step === 3) run(dt); else rest(dt);
     if (QS.step === 2 && !talk && away(W.g.position.x, W.g.position.z) < 5.5) { set(3); say('The white rabbit', 'It looks at you, looks towards the meadow, and runs.', 4000); }
     if (QS.step === 4 && fresh() && away(fresh().x, fresh().z) < 40) { set(5); say('The white rabbit', 'Something is coming up out of what the cow has left. It has eyes. The rabbit nods.', 6500); }

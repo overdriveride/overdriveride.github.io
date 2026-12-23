@@ -45,7 +45,7 @@ function hush() { if (!drone) return; const {d, L} = drone, t = AC.currentTime; 
 
 /* ---- the pass over the picture ---- */
 const FRAG = `
-varying vec2 v; uniform sampler2D tC,tD; uniform float k,t,crack,slipR,slipK,far,near; uniform vec2 px; uniform mat4 inv; uniform vec3 eye;
+varying vec2 v; uniform sampler2D tC,tD; uniform float k,t,crack,slipR,slipK,far,near; uniform vec2 px; uniform mat4 inv; uniform vec3 eye,gaze;uniform vec2 fig;uniform float front;
 float h1(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 vec2 h2(vec2 p){return vec2(h1(p),h1(p+17.3));}
 float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+1.),f.x),f.y);}
@@ -57,6 +57,18 @@ vec3 paint(vec2 p){                      // cracked paint: x how near a crack, y
   vec2 i=floor(p),f=p-i;float a=9.,b=9.;vec2 id=vec2(0.);
   for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(float(x),float(y)),o=h2(i+g);float d=length(g+o-f);if(d<a){b=a;a=d;id=i+g;}else if(d<b)b=d;}
   return vec3(b-a,h1(id+3.1),a);}
+/* the figures on the ground, each as the distance to its nearest line; all stand on the same lattice, so that one can turn into another */
+vec2 dirv(float a){return vec2(cos(a),sin(a));}
+float figure(vec2 q,float n){
+  vec2 s=vec2(1.,1.7320508),a=mod(q,s)-s*.5,b=mod(q+s*.5,s)-s*.5,h=dot(a,a)<dot(b,b)?a:b;float d=9.;
+  if(n<.5){for(int i=0;i<6;i++){vec2 o=dirv(float(i)*1.0471976);d=min(d,min(abs(length(a-o)-1.),abs(length(b-o)-1.)));}return d;}   // the flower of life
+  vec3 e=abs(vec3(h.x,dot(h,vec2(.5,.8660254)),dot(h,vec2(-.5,.8660254)))),m=abs(vec3(h.y,dot(h,vec2(.8660254,.5)),dot(h,vec2(-.8660254,.5))));float hex=max(e.x,max(e.y,e.z));
+  if(n<1.5){d=min(m.x,min(m.y,m.z));return min(d,.8660254-max(m.x,max(m.y,m.z)));}                                                  // its centres joined: triangles
+  if(n<2.5){vec3 g=abs(m-.2886751);return min(min(g.x,min(g.y,g.z)),abs(length(h)-.5));}                                             // six-pointed stars in rings
+  if(n<3.5){d=.5-hex;for(int i=0;i<3;i++){vec2 o=dirv(1.5707963+float(i)*2.0943951);if(dot(h,o)>0.)d=min(d,abs(h.x*o.y-h.y*o.x));}return d;}      // cubes
+  if(n<4.5){float g=abs(mod(atan(h.y,h.x)+.2617994,.5235988)-.2617994);vec2 f=length(h)*dirv(g);return min(min(abs(dot(f,dirv(.95))-.27),abs(length(h)-.17)),.5-hex);}   // twelve-pointed roses
+  return min(abs(fract(hex*8.-t*.25)-.5)/8.,min(m.x,min(m.y,m.z))+.004);                                                            // hexagons sinking into hexagons
+}
 void main(){
   vec2 u=v+k*.006*vec2(sin(v.y*11.+t*.9)+sin(v.y*5.-t*.6),cos(v.x*9.-t*.8)+sin(v.x*6.+t*.5));u=clamp(u,vec2(.001),vec2(.999));
   vec3 P=at(u);float dist=length(P-eye);vec3 dir=(P-eye)/max(dist,.001);bool sky=dist>230.;
@@ -68,9 +80,9 @@ void main(){
   r=max(hue(r,wave*.95),0.);vec3 dye=pal(L*.6+wave*.2+t*.03);r=mix(r,dye*(.12+L*1.05),sky?.6:.55);float top=max(r.r,max(r.g,r.b));r*=1./max(1.,top*1.06);r*=.75+.35*smoothstep(0.,.5,L);
   if(!sky){                              // the old geometry, lying in the grass
     vec3 n=normalize(cross(dFdx(P),dFdy(P))+1e-6);float flat_=smoothstep(.7,.95,abs(n.y))*(1.-smoothstep(28.,75.,dist));
-    if(flat_>.01){vec2 q=P.xz/1.7;float w=max(.02,dist*.0022),m=0.;vec2 s=vec2(1.,1.7320508),a=mod(q,s)-s*.5,b=mod(q+s*.5,s)-s*.5;
-      for(int i=0;i<6;i++){float g=float(i)*1.0471976;vec2 o=vec2(cos(g),sin(g));m=max(m,1.-smoothstep(0.,w,abs(length(a-o)-1.)));m=max(m,1.-smoothstep(0.,w,abs(length(b-o)-1.)));}
-      float ring=.35+.65*smoothstep(.2,1.,sin(dist*.35-t*1.3));r+=pal(dist*.03-t*.06)*m*flat_*ring*.75;}
+    if(flat_>.01){vec2 q=P.xz/1.7;float w=max(.02,dist*.0022),off=length(P.xz-gaze.xy),s=1.-smoothstep(front-3.2,front,off+ns(P.xz*.7)*1.2),d=figure(q,s>.5?fig.y:fig.x);
+      if(s>.001&&s<.999)d=mix(figure(q,fig.x),figure(q,fig.y),s);float m=1.-smoothstep(0.,w,d),look=gaze.z*(1.-smoothstep(3.,11.,off)),edge=s*(1.-s)*4.;     // stared at, one figure turns into the next, from there outwards
+      float ring=.35+.65*smoothstep(.2,1.,sin(dist*.35-t*1.3));ring=max(ring,look);r=mix(r,r*.6,look*flat_*.5);r+=pal(dist*.03-t*.06+look*off*.05)*m*flat_*ring*(.75+.45*look+.5*edge);}
   }else{                                 // the sky is old paint
     vec2 q=vec2(atan(dir.x,-dir.z)*5.,dir.y*7.);q+=.35*vec2(ns(q*1.7),ns(q*1.7+9.));vec3 f=paint(q);float line=1.-smoothstep(.0,.05,f.x);
     float gone=step(1.-crack*.42,f.y)*smoothstep(.02,.07,f.x)*step(.02,dir.y);
@@ -88,7 +100,7 @@ void main(){
 }`;
 function make() {
   if (quad) return; rt = new T.WebGLRenderTarget(4, 4, {minFilter: T.LinearFilter, magFilter: T.LinearFilter}); rt.texture.encoding = renderer.outputEncoding; rt.depthTexture = new T.DepthTexture(4, 4); rt.depthTexture.type = T.UnsignedIntType;
-  U = {tC: {value: rt.texture}, tD: {value: rt.depthTexture}, k: {value: 0}, t: {value: 0}, crack: {value: 0}, slipR: {value: 0}, slipK: {value: 0}, far: {value: 1}, near: {value: 0}, px: {value: new T.Vector2()}, inv: {value: new T.Matrix4()}, eye: {value: new T.Vector3()}};
+  U = {tC: {value: rt.texture}, tD: {value: rt.depthTexture}, k: {value: 0}, t: {value: 0}, crack: {value: 0}, slipR: {value: 0}, slipK: {value: 0}, far: {value: 1}, near: {value: 0}, px: {value: new T.Vector2()}, inv: {value: new T.Matrix4()}, eye: {value: new T.Vector3()}, gaze: {value: new T.Vector3()}, fig: {value: new T.Vector2()}, front: {value: 0}};
   quad = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({uniforms: U, depthTest: false, depthWrite: false, toneMapped: false, extensions: {derivatives: true}, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: FRAG})); quad.frustumCulled = false; qs = new T.Scene(); qs.add(quad); qc = new T.Camera();
 }
 const draw = renderer.render.bind(renderer), size = new T.Vector2();
@@ -100,6 +112,19 @@ renderer.render = (s, c) => {
   } catch (e) { LU.err = String(e); renderer.setRenderTarget(null); draw(s, c); }
   busy = false;
 };
+
+/* ---- staring at the ground: the figure you look at turns into another, then another; look away and the flower comes back ---- */
+const FIGS = 6, look3 = new T.Vector3(), ga = LU.gaze = {x: 0, z: 0, held: 0, lost: 9, from: 0, to: 0, front: 99, told: false};
+function stare(dt) {
+  camera.getWorldDirection(look3); let hit = null; if (look3.y < -0.03) { let d = 3; for (let i = 0; i < 4; i++) d = (camera.position.y - height(me.x + look3.x * d, me.z + look3.z * d)) / -look3.y; if (d > 0 && d < 16) hit = [camera.position.x + look3.x * d, camera.position.z + look3.z * d]; }
+  const near = hit && Math.hypot(hit[0] - ga.x, hit[1] - ga.z), still = hit && near < 1.6;
+  if (still) { ga.held += dt; ga.lost = 0; } else { ga.lost += dt; if (hit && (ga.lost > 0.25 || near > 4)) { if (ga.front > 30) { ga.x = hit[0]; ga.z = hit[1]; } else if (near > 4) ga.away = hit; ga.held = 0; } if (!hit) ga.held = 0; }
+  if (ga.front <= 30) ga.front += dt * (3 + ga.front * 0.35); else { ga.from = ga.to;                            // it has reached as far as it goes: ready for the next
+    if (ga.away) { [ga.x, ga.z] = ga.away; ga.away = null; ga.held = 0; }
+    if (ga.held > (ga.to ? 2.6 : 1.3)) { ga.to = ga.to % (FIGS - 1) + 1; ga.front = 0; ga.held = 0.01; LU.turned = (LU.turned || 0) + 1; if (!ga.told && LU.turned === 2) { ga.told = true; say('You', '<i>The lines move when I stare at them. They are looking for something.</i>', 5000); } }
+    else if (ga.to && ga.lost > 5) { ga.to = 0; ga.front = 0; } }
+  const want = still && ga.held > 0.3 ? 1 : 0, g = U.gaze.value; g.x = ga.x; g.y = ga.z; g.z += (want - g.z) * Math.min(1, dt * (want ? 1.6 : 0.8)); U.fig.value.set(ga.from, ga.to); U.front.value = ga.front > 30 ? 99 : ga.front;
+}
 
 /* ---- what stays: a crack in the sky over the mountains, longer each time ---- */
 function crackStays() {
@@ -117,6 +142,7 @@ LU.tick = dt => {
   if (LU.t < 0) return; LU.t += dt; const t = LU.t;
   if (HELL.in && t < LONG) { LU.t = -1; LU.k = 0; hush(); crackStays(); return; }                          // hell has colours of its own
   LU.k = S(1.5, 9, t) * (1 - S(LONG - 9, LONG, t)); U.k.value = LU.k; U.t.value = clock; U.crack.value = S(24, 58, t) * (0.6 + 0.2 * Math.min(2, LU.eaten - 1));
+  stare(dt);
   U.slipK.value = 0; for (const [a, b] of SLIPS) if (t > a && t < b) { U.slipK.value = Math.min(1, (b - t) / 1.2); U.slipR.value = 105 * S(a, a + 3.4, t) * (1 - S(b - 2.6, b, t)); }
   while (said < SAY.length && t >= SAY[said][0]) { say(SAY[said][1], '<i>' + SAY[said][2] + '</i>', 5200); said++; }
   if (t > LONG - 6) hush(); if (t > LONG + 1.5) { LU.t = -1; LU.k = 0; crackStays(); if (LU.god && LU.eaten === 1) LU.god.push('What did you eat? No, the sky is fine. Do not look at the crack.'); }

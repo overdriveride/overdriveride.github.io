@@ -82,10 +82,10 @@ for (const [ev, on] of [['pointerdown', true], ['pointerup', false], ['pointerca
 /* ---- the buttons: each presses its key while held, so holding works where the game wants it (prying, diving) ---- */
 const press = (code, down) => document.body.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', {code, key: code, bubbles: true}));
 const pad = document.createElement('div'); pad.id = 'pad';
-const BTN = [['KeyF', 'Pay<br>respects'], ['KeyR', 'Ride'], ['KeyE', 'Use', 'big'], ['Space', 'Dive'], ['Escape', 'Back'], ['KeyM', 'Hum']];
+const BTN = [['KeyF', 'Pay<br>respects'], ['KeyR', 'Ride'], ['KeyE', 'Use', 'big'], ['Space', 'Jump'], ['Escape', 'Back'], ['KeyM', 'Hum']];
 const btns = {};
 for (const [code, label, cls] of BTN) {
-  const b = document.createElement('button'); b.innerHTML = label; if (cls) b.className = cls; btns[code] = b;
+  const b = document.createElement('button'); b.innerHTML = label; if (cls) b.className = cls; else b.style.gridArea = {KeyF: '1/1', KeyR: '1/2', Space: '1/3', Escape: '2/1', KeyM: '2/2'}[code]; btns[code] = b;      // each in its own place, whatever else is showing
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); b.setPointerCapture(e.pointerId); b.classList.add('down'); press(code, true); audio(); });
   const up = e => { if (!b.classList.contains('down')) return; b.classList.remove('down'); press(code, false); };
   b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('contextmenu', e => e.preventDefault());
@@ -102,7 +102,7 @@ MB.tick = dt => {
   const riding = U && U.riding, nearU = U && Math.hypot(me.x - U.x, me.z - U.z) < 5 && (U.pets || 0) >= 2 || (window.MOUNTS && MOUNTS.can());
   btns.KeyR.hidden = !(riding || nearU); btns.KeyR.innerHTML = riding ? 'Climb<br>down' : 'Ride';
   btns.KeyF.hidden = !(n && n.name === 'God');
-  btns.Space.hidden = !(window.WATER && (WATER.swim || WATER.under || WATER.inGrotto || WATER.speedK < 1));
+  const wet = !!window.WATER && (WATER.swim || WATER.under || WATER.inGrotto); btns.Space.hidden = !wet && !(window.WALLS && WALLS.can()); if (btns.Space.wet !== wet) { btns.Space.wet = wet; btns.Space.textContent = wet ? 'Dive' : 'Jump'; }
   btns.Escape.hidden = !document.getElementById('earthlens');
   btns.KeyM.hidden = !(window.GAME && GAME.hunt);
   lookSign.hidden = !(btns.Escape.hidden && btns.KeyM.hidden);      // those two buttons take its place

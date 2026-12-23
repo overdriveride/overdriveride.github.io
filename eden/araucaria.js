@@ -94,7 +94,7 @@ function plant() {
   seedMesh = new T.InstancedMesh(sg, new T.MeshStandardMaterial({color: '#8a4b2a', roughness: 0.6}), seeds.length);
   seeds.forEach(([x, z, r], i) => { dummy.position.set(x, height(x, z) + 0.02, z); dummy.rotation.set(R(-0.3, 0.3), r, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); seedMesh.setMatrixAt(i, dummy.matrix); });
   seedMesh.receiveShadow = true; edenScene.add(seedMesh);
-  for (const p of PATCHES) { const g = new T.Object3D(); g.position.set(p.x, height(p.x, p.z), p.z); edenScene.add(g); p.entry = {g, name: 'Pinhões under the araucaria  ·  E to eat', r: 1.8, use: () => eat(p)}; named.push(p.entry); }
+  for (const p of PATCHES) { const g = new T.Object3D(); g.position.set(p.x, height(p.x, p.z), p.z); edenScene.add(g); p.entry = {g, name: 'Pine nuts under the araucaria  ·  E to eat', r: 1.8, use: () => eat(p)}; named.push(p.entry); }
   // grass in the highland, which the meadow's own scatter does not reach
   const tufts = []; for (let i = 0; i < 3000 && tufts.length < 1400; i++) { const x = R(FIELD.x0, FIELD.x1 - 1), z = R(FIELD.z0 - 2, FIELD.z1); if (onLand(x, z, 1.1) && massifH(x, z) < 0.6 && x < -60.5) tufts.push([x, z]); }
   const gm = new T.InstancedMesh(SHARED.tuft, new T.MeshLambertMaterial({map: SHARED.blade, alphaTest: 0.45, side: T.DoubleSide, color: '#b9c98a'}), tufts.length);
@@ -105,12 +105,12 @@ function plant() {
 function crunch() { if (typeof AC === 'undefined' || !AC) return; const t = AC.currentTime, d = out(0.5); for (let i = 0; i < 3; i++) hiss(t + i * 0.18, 0.06, 1800 + rnd() * 900, 2, 0.35, d); }
 function eat(p) {
   audio();
-  if (p.left <= 0) { say('Pinhões', 'Only husks are left here. The tree will drop more.', 2500); return; }
+  if (p.left <= 0) { say('Pine nuts', 'Only husks are left here. The tree will drop more.', 2500); return; }
   const n = Math.min(4, p.left);
   for (let i = 0; i < n; i++) { p.left--; dummy.position.set(0, -50, 0); dummy.scale.setScalar(0.001); dummy.updateMatrix(); seedMesh.setMatrixAt(p.first + p.left, dummy.matrix); }
   seedMesh.instanceMatrix.needsUpdate = true; p.back = 70; crunch();
   if (window.GAME && GAME.nourish) GAME.nourish(1);
-  say('Pinhões', p.left ? 'You peel a pinhão and eat it: mild and sweet, like a chestnut. The tree lets them fall for whoever passes; this is no sin.' : 'You eat the last of them. More will fall.', 4500);
+  say('Pine nuts', p.left ? 'You peel a pine nut and eat it: mild and sweet, like a chestnut. The tree lets them fall for whoever passes; this is no sin.' : 'You eat the last of them. More will fall.', 4500);
 }
 function regrow(p) {                                    // a fallen cone bursts: the seeds come back
   for (let i = 0; i < p.n; i++) { const a = rnd() * 6.28, r = Math.sqrt(rnd()) * 1.3, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
@@ -135,7 +135,7 @@ function fallThink(dt) {
       f.c.p.x = null;                                   // it will not fall twice
       let best = null; for (const p of PATCHES) { const d = Math.hypot(p.x - f.x, p.z - f.z); if (!best || d < best[1]) best = [p, d]; }
       if (best && best[1] < 8) regrow(best[0]);
-      if (Math.hypot(f.x - me.x, f.z - me.z) < 10) say('A cone falls', 'A ripe cone drops from the crown and bursts in the grass: pinhões everywhere.', 3500);
+      if (Math.hypot(f.x - me.x, f.z - me.z) < 10) say('A cone falls', 'A ripe cone drops from the crown and bursts in the grass: pine nuts everywhere.', 3500);
       falling = null; return;
     }
     dummy.position.set(f.x, f.y, f.z); dummy.rotation.set(f.y, f.y * 0.7, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); coneMesh.setMatrixAt(f.c.i, dummy.matrix); coneMesh.instanceMatrix.needsUpdate = true;

@@ -4,7 +4,7 @@
    Loaded after the page's main script, game.js and life.js, and uses their globals. ---------- */
 (() => {
 const W = window.WATER = {speedK: 1, dive: 0, under: false, swim: false, inGrotto: false, pearl: Q.has('pearl')};
-$('#help').innerHTML += ' In the ponds you can swim: hold <kbd>Space</kbd> to dive.';
+$('#help').innerHTML += ' <kbd>Space</kbd> to jump; in the ponds, hold <kbd>Space</kbd> to dive.';
 const tint = document.createElement('div');
 tint.style.cssText = 'position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .3s;background:radial-gradient(#2a7f9a55 30%,#063a52dd)';
 document.body.append(tint);

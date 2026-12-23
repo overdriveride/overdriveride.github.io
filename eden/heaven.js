@@ -218,7 +218,7 @@ let feast = null;
 function feastBuild() {
   const [cx, cz] = FC, gy = height(cx, cz), g = new T.Group(); g.position.set(cx, gy, cz); edenScene.add(g);
   const cloth = new T.MeshStandardMaterial({color: '#f7f1e2', roughness: 0.8}), woodM = new T.MeshStandardMaterial({color: '#6b4a32'});
-  const tables = [[0, -2.6, 0, 7], [-3.6, 0.6, Math.PI / 2, 5.4], [3.6, 0.6, Math.PI / 2, 5.4]];
+  const tables = [[0, -2.6, 0, 7], [-3.6, -0.35, Math.PI / 2, 3.4], [3.6, -0.35, Math.PI / 2, 3.4]];
   const fruitParts = [];
   for (const [x, z, r, L] of tables) {
     const tg = new T.Group(); tg.position.set(x, 0, z); tg.rotation.y = r; g.add(tg);
