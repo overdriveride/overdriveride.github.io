@@ -5,6 +5,7 @@
 (() => {
 const PN = window.PERSON = {on: true, err: null, ready: false, dist: 4}, {M, lin} = FORMS, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), TAU = Math.PI * 2, KEY = 'eden-view', clampP = (x, a, b) => Math.min(b, Math.max(a, x));
 try { if (localStorage.getItem(KEY) === 'eyes') PN.on = false; } catch {} if (Q.has('view')) PN.on = Q.get('view') !== 'eyes';
+let body = null, step = 0, bank = 0, wasYaw = 0; const lag = new T.Vector3();
 let g = null, mix = null, acts = null, B = {}, held = [], yaw = 0, amt = 0, pace = 0, last = null, away = 3.5, state = {swim: 0, ride: 0, kneel: 0, air: 0, wade: 0}, clock = 0, lift = 0, seen = false;
 
 /* ---- the clothes ---- */
@@ -63,12 +64,47 @@ function dress(sk) {
 }
 
 /* ---- setting out ---- */
+/* the figure is turned so that its left side is +x and it looks along +z, with its feet under the middle, however the model it was cut from stood */
+function square() {
+  g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); body.rotation.set(0, 0, 0); body.position.set(0, 0, 0); g.updateMatrixWorld(true); const p = k => B[k].getWorldPosition(V()), l = p('L_Thigh').sub(p('R_Thigh')).normalize().add(p('L_Upperarm').sub(p('R_Upperarm')).normalize());
+  body.rotation.y = PN.off = -Math.atan2(-l.z, l.x); g.updateMatrixWorld(true); const f = p('L_Foot').add(p('R_Foot')).multiplyScalar(0.5); body.position.set(-f.x, 0, -f.z - 0.03); body.userData.at = body.position.clone(); g.updateMatrixWorld(true);
+}
+/* ---- the gait. Each foot lands, stays where it landed while the body passes over it, rolls off the toes and swings through. The legs are solved
+   from hip to ankle, so nothing slides. Slow is a walk (one foot always down), the usual pace a light jog, Shift a run ---- */
+const FEET = ['L_', 'R_'].map(L => ({L, rest: new T.Vector3(), q: new T.Quaternion(), to: new T.Vector3(), pitch: 0, dh: 0})), a_ = new T.Vector3(), b_ = new T.Vector3(), c_ = new T.Vector3(), k_ = new T.Vector3(), gq = new T.Quaternion(), tq = new T.Quaternion();
+const mid = (v, a, b, c) => v < 4 ? a + (b - a) * smooth(1.6, 3.6, v) : b + (c - b) * smooth(4.2, 8.5, v);
+/* swing a bone so that the joint at its far end comes to a place in the world */
+function aim(k, far, want) { const b = B[k]; b.getWorldPosition(a_); B[far].getWorldPosition(b_).sub(a_).normalize(); c_.copy(want).sub(a_).normalize(); b.parent.getWorldQuaternion(pq); tq.setFromUnitVectors(b_, c_); rq.copy(pq).invert().multiply(tq).multiply(pq); b.quaternion.premultiply(rq); b.updateMatrixWorld(true); }
+function gait(dt, sp, w) {
+  const v = Math.max(sp, 0.7), duty = mid(v, 0.61, 0.34, 0.23), hz = v < 1.6 ? 0.55 + v * 0.3 : mid(v, 1.03, 1.5, 1.95), sweep = v * duty / hz, lead = mid(v, 0.5, 0.36, 0.34), jog = smooth(1.9, 3.4, v), run = smooth(4.6, 8, v); step = (step + dt * hz) % 1;
+  for (const F of FEET) { B[F.L + 'Foot'].getWorldPosition(F.rest); g.worldToLocal(F.rest); B[F.L + 'Foot'].getWorldQuaternion(F.q); F.q.premultiply(gq.copy(g.quaternion).invert()); }
+  const beat = Math.cos((step - duty / 2) * TAU * 2), sway = Math.cos((step - duty / 2) * TAU), leg = Math.cos(step * TAU);
+  body.position.copy(body.userData.at); body.position.y += w * (mid(v, -0.022, -0.06, -0.085) + beat * mid(v, 0.014, -0.034, -0.045)); body.position.x += w * sway * mid(v, 0.022, 0.012, 0.008); g.updateMatrixWorld(true);
+  const lean = mid(v, 0.03, 0.1, 0.24), tw = mid(v, 0.09, 0.12, 0.17);
+  turn('Hip', 0, 1, 0, -leg * tw * w); turn('Waist', 1, 0, 0, lean * w); turn('Waist', 0, 0, 1, clampP(-bank * 0.035, -0.14, 0.14) * w); turn('Spine01', 0, 1, 0, leg * tw * 2.1 * w); turn('Head', 0, 1, 0, -leg * tw * 0.9 * w); turn('Head', 1, 0, 0, -lean * 0.75 * w);
+  FEET.forEach((F, i) => {
+    const s = i ? -1 : 1, p = (step + i * 0.5) % 1, front = sweep * lead, back = front - sweep, off = mid(v, 0.75, 0.85, 1), land = mid(v, -0.3, -0.06, 0.1); let z, y = 0, pitch;
+    if (p < duty) { const u = p / duty; z = front - sweep * u; pitch = u < 0.2 ? land * (1 - u / 0.2) : off * smooth(mid(v, 0.58, 0.5, 0.45), 1.04, u); }
+    else { const u = (p - duty) / (1 - duty), m = -sweep * 0.45, u2 = u * u, u3 = u2 * u; z = (2 * u3 - 3 * u2 + 1) * back + (u3 - 2 * u2 + u) * m + (3 * u2 - 2 * u3) * front + (u3 - u2) * m; y = mid(v, 0.045, 0.2, 0.36) * Math.sin(Math.PI * Math.pow(u, 0.72)); pitch = off * (1 - smooth(0.05, 0.8, u)) + jog * 0.35 * Math.sin(Math.PI * u) + land * smooth(0.6, 1, u); }
+    const roll = Math.max(0, pitch); y += 0.14 * Math.sin(Math.min(roll, 1.2)); z += p < duty ? 0.14 * (1 - Math.cos(roll)) : 0; if (pitch < 0) y += 0.05 * Math.sin(-pitch);
+    F.to.set(s * mid(v, 0.085, 0.065, 0.045), F.rest.y + y, z).lerp(F.rest, 1 - w); F.pitch = pitch * w;
+    // on a slope each foot finds its own ground
+    let dh = 0; if (!(window.HEAVEN && HEAVEN.aloft) && !(window.WALLS && WALLS.air > 0.01)) { a_.copy(F.to); g.localToWorld(a_); dh = clampP(height(a_.x, a_.z) - height(g.position.x, g.position.z), -0.3, 0.3); } F.dh = ease(F.dh, dh, 25, dt); F.to.y += F.dh * w;
+    // hip, knee, ankle
+    const hip = B[F.L + 'Thigh'].getWorldPosition(k_).clone(), knee = B[F.L + 'Calf'].getWorldPosition(V()), ank = B[F.L + 'Foot'].getWorldPosition(V()), A = hip.distanceTo(knee), C = knee.distanceTo(ank), to = g.localToWorld(F.to.clone()), d0 = to.clone().sub(hip), d = Math.min(d0.length(), (A + C) * 0.995); d0.normalize(); to.copy(hip).addScaledVector(d0, d);
+    const along = (A * A - C * C + d * d) / (2 * d), out = Math.sqrt(Math.max(0, A * A - along * along)), fore = V(s * 0.08, 0, 1).applyQuaternion(g.quaternion); fore.addScaledVector(d0, -fore.dot(d0)).normalize(); knee.copy(hip).addScaledVector(d0, along).addScaledVector(fore, out);
+    aim(F.L + 'Thigh', F.L + 'Calf', knee); aim(F.L + 'Calf', F.L + 'Foot', to);
+    const ft = B[F.L + 'Foot']; ft.parent.getWorldQuaternion(pq).invert(); ft.quaternion.copy(pq).multiply(gq.copy(g.quaternion)).multiply(tq.setFromAxisAngle(a_.set(1, 0, 0), F.pitch)).multiply(F.q); ft.updateMatrixWorld(true);
+    // the arm goes with the other leg
+    const swing = Math.cos((p - 0.02) * TAU) * mid(v, 0.36, 0.52, 0.85), bend = mid(v, 0.28, 1.15, 1.5); turn(F.L + 'Upperarm', 1, 0, 0, (swing + mid(v, 0, 0.16, 0.22)) * w); turn(F.L + 'Upperarm', 0, 0, 1, s * mid(v, 0.02, 0.1, 0.14) * w); turn(F.L + 'Forearm', 1, 0, 0, -(bend - swing * 0.3) * w); turn(F.L + 'Forearm', 0, 1, 0, -s * jog * 0.3 * w);
+  });
+}
 function setup() {
-  const src = (KIND.adam || [])[0]; if (!src || !src.userData.clips) return false; const m = cloneModel({scene: src.children[0]}).scene; g = new T.Group(); g.add(m); let sk = null; m.traverse(o => { if (o.isSkinnedMesh) sk = o; if (o.isBone) B[o.name] = o; }); if (!sk) return false;
+  const src = (KIND.adam || [])[0]; if (!src || !src.userData.clips) return false; const m = cloneModel({scene: src.children[0]}).scene; g = new T.Group(); body = new T.Group(); g.add(body); body.add(m); let sk = null; m.traverse(o => { if (o.isSkinnedMesh) sk = o; if (o.isBone) B[o.name] = o; }); if (!sk) return false;
   sk.frustumCulled = false; sk.castShadow = true; const lv = gardenDetail.find(d => d.root === src), full = lv && lv.levels[Math.min(QUALITY.low ? 2 : 1, lv.levels.length - 1)]; if (full) sk.geometry = full; dress(sk); m.traverse(o => { o.userData.ghost = true; });
-  mix = new T.AnimationMixer(m); const C = n => src.userData.clips.find(c => c.name === n) || src.userData.clips[0]; acts = {idle: mix.clipAction(C('idle')), walk: mix.clipAction(C('walk'))}; acts.idle.play(); mix.update(0);
+  mix = new T.AnimationMixer(m); const C = n => src.userData.clips.find(c => c.name === n) || src.userData.clips[0]; acts = {idle: mix.clipAction(C('idle')), walk: mix.clipAction(C('walk'))}; acts.idle.play(); mix.update(0); square();
   held = ['Hip', 'Waist', 'Spine01', 'Spine02', 'Head', 'NeckTwist01', ...['L_', 'R_'].flatMap(s => ['Thigh', 'Calf', 'Foot', 'Upperarm', 'Forearm', 'Hand', 'Clavicle'].map(b => s + b))].filter(k => B[k]).map(k => ({k, b: B[k], rest: B[k].quaternion.clone(), was: B[k].quaternion.clone()})); for (const h of held) h.b.userData.h = h;
-  acts.walk.play(); acts.walk.setEffectiveWeight(0.0001); g.userData.ghost = true; g.visible = false; edenScene.add(g); yaw = me.yaw + Math.PI; PN.g = g; PN.sk = sk; return true;
+  g.userData.ghost = true; g.visible = false; edenScene.add(g); yaw = me.yaw + Math.PI; PN.g = g; PN.sk = sk; return true;
 }
 const pq = new T.Quaternion(), rq = new T.Quaternion(), wx_ = V(), ident = new T.Quaternion();
 /* turn a bone about one of the traveller's own axes: x across (a leg swings back for +), y up, z ahead */
@@ -80,11 +116,9 @@ const eye = V(), dir = V(), pos = V(), pivot = V();
 
 function pose(dt, sp, ride, test) {
   const sw = window.WATER ? WATER : {}, S = state; clock += dt; S.swim = ease(S.swim, test === 'swim' || (sw.swim && !ride) ? 1 : 0, 5, dt); S.ride = ease(S.ride, ride || test === 'ride' ? 1 : 0, 9, dt); S.kneel = test === 'kneel' ? 1 : window.KNEEL || 0; S.air = ease(S.air, test === 'jump' || (window.WALLS && WALLS.air > 0.12 && !ride) ? 1 : 0, 12, dt);
-  const run = smooth(4.6, 7.5, sp), go = clampP(sp / 1.2, 0, 1) * (1 - S.ride); amt = ease(amt, go * (1 - S.swim * 0.75), 9, dt);
-  for (const h of held) h.b.quaternion.copy(h.was); acts.idle.setEffectiveWeight(Math.max(0.0001, 1 - amt)); acts.walk.setEffectiveWeight(Math.max(0.0001, amt)); acts.walk.timeScale = S.swim > 0.5 ? 1.5 : clampP(sp / (1.42 + run * 0.95), 0.7, 3.1) * (PN.back ? -1 : 1); mix.update(dt); for (const h of held) h.was.copy(h.b.quaternion);
-  g.updateMatrixWorld(true); const big = amt * (smooth(1.5, 4, sp) * 0.22 + run * 0.35) * (1 - S.swim);
-  if (big > 0.01) { for (const k of ['L_Thigh', 'R_Thigh', 'L_Upperarm', 'R_Upperarm']) more(k, 1 + big); for (const k of ['L_Calf', 'R_Calf']) more(k, 1 + big * 0.8); g.updateMatrixWorld(true); }
-  const ph = acts.walk.time / acts.walk.getClip().duration * TAU; if (run > 0.01) { const r = run * amt; turn('Waist', 1, 0, 0, 0.2 * r); for (const s of ['L_', 'R_']) turn(s + 'Forearm', 1, 0, 0, -1.25 * r); turn('Head', 1, 0, 0, -0.12 * r); }
+  const run = smooth(4.6, 7.5, sp), go = smooth(0.15, 1.1, sp) * (1 - S.ride); amt = ease(amt, go * (1 - S.swim * 0.75), 9, dt);
+  for (const h of held) h.b.quaternion.copy(h.was); mix.update(dt); for (const h of held) h.was.copy(h.b.quaternion);
+  body.position.copy(body.userData.at); g.updateMatrixWorld(true); const w = amt * (1 - S.swim) * (1 - S.air * 0.75); if (w > 0.004) gait(dt, sp, w); else step = 0.05;
   if (S.kneel > 0.01) { const k = S.kneel; turn('R_Thigh', 1, 0, 0, -0.12 * k); turn('R_Calf', 1, 0, 0, 1.62 * k); turn('L_Thigh', 1, 0, 0, -1.5 * k); turn('L_Calf', 1, 0, 0, 1.5 * k); turn('Spine01', 1, 0, 0, 0.3 * k); turn('Head', 1, 0, 0, 0.45 * k); for (const s of ['L_', 'R_']) { turn(s + 'Upperarm', 1, 0, 0, -0.55 * k); turn(s + 'Forearm', 1, 0, 0, -0.9 * k); turn(s + 'Forearm', 0, 1, 0, (s === 'L_' ? -1 : 1) * 0.6 * k); } }
   if (S.air > 0.01) { const k = S.air; turn('L_Thigh', 1, 0, 0, -0.85 * k); turn('L_Calf', 1, 0, 0, 1.05 * k); turn('R_Thigh', 1, 0, 0, 0.1 * k); turn('R_Calf', 1, 0, 0, 0.7 * k); for (const s of [1, -1]) turn(s > 0 ? 'L_Upperarm' : 'R_Upperarm', 0, 0, 1, s * 0.6 * k); }
   if (S.ride > 0.01) { const k = S.ride, b = Math.sin(clock * 7) * 0.05 * smooth(0.5, 5, sp), wide = U && U.horse ? 1.22 : 0.95; for (const s of [1, -1]) { const L = s > 0 ? 'L_' : 'R_'; turn(L + 'Thigh', 1, 0, 0, -0.8 * k); turn(L + 'Thigh', 0, 0, 1, s * wide * k); turn(L + 'Calf', 1, 0, 0, 0.75 * k); turn(L + 'Calf', 0, 0, 1, -s * (wide - (U && U.horse ? 0.56 : 0.3)) * k); turn(L + 'Foot', 1, 0, 0, -0.15 * k); turn(L + 'Upperarm', 1, 0, 0, (-0.5 + b) * k); turn(L + 'Forearm', 1, 0, 0, (-0.75 + b) * k); } turn('Waist', 1, 0, 0, (0.06 + b * 0.6 + 0.16 * smooth(6, 10, sp)) * k); }
@@ -101,13 +135,13 @@ PN.tick = (dt, kneel) => { try {
   // it turns the way it goes
   let to = yaw; const on = ride ? (U.horse ? U.horse.it : U) : null; PN.back = false; if (ride) to = on.yaw; else if (sp > 0.4 && Math.hypot(mx, mz) > 1e-4) to = Math.atan2(mx, mz); else if (kneel > 0.02 || test) to = me.yaw + Math.PI; let d = to - yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); yaw += d * (ride ? Math.min(1, dt * 14) : 1 - Math.exp(-11 * dt));
   const tilt = S.swim * (0.3 + 1.12 * clampP(sp / 1.2, 0, 1)), dive = window.WATER ? WATER.dive || 0 : 0, floor = eye.y - 1.65 + (window.KNEEL || 0) * 0.75;
-  g.rotation.set(0, yaw, 0); g.position.set(x, floor, z); g.scale.setScalar(1); pose(dt, sp, ride, test);
+  bank = ease(bank, dt > 0 ? Math.atan2(Math.sin(yaw - wasYaw), Math.cos(yaw - wasYaw)) / dt : 0, 6, dt); wasYaw = yaw; g.rotation.set(0, yaw, 0); g.position.set(x, floor, z); g.scale.setScalar(1); pose(dt, sp, ride, test);
   if (S.kneel > 0.01) g.position.y -= 0.44 * S.kneel;
   if (S.ride > 0.01) { g.position.y = floor + 1.65 - (U.horse ? 1.42 : 1.54); }      // the saddle is a little below the eyes
   if (S.swim > 0.01) { const k = S.swim; g.rotation.set(tilt, yaw, 0, 'YXZ'); g.position.y = floor * (1 - k) + k * (eye.y - 0.09 - 1.55 * Math.cos(tilt)); g.position.x -= Math.sin(yaw) * Math.sin(tilt) * 1.45 * k; g.position.z -= Math.cos(yaw) * Math.sin(tilt) * 1.45 * k; }
   if (S.wade !== undefined && window.WATER && !WATER.swim && !ride) { const h = height(x, z), w = COVE.on(x, z) ? COVE.sea : WATER_Y; if (w - h > 0.05 && !(window.HEAVEN && HEAVEN.aloft) && g.position.y < w + 0.6) g.position.y = Math.max(h, w - 0.75) + (window.WALLS ? WALLS.air : 0); }
   // the camera: behind and a little above, nearer when something is in the way
-  dir.set(0, 0, 1).applyEuler(camera.rotation); pivot.copy(eye); pivot.y += (ride ? 0.35 : -0.22) - S.swim * 0.05 + (window.KNEEL || 0) * 0.3; const want = ride ? 5.6 : S.swim > 0.5 ? 3.9 : PN.dist, under = window.WATER && WATER.under; let free = want;
+  dir.set(0, 0, 1).applyEuler(camera.rotation); if (!seen || lag.distanceTo(eye) > 2.5) lag.copy(eye); lag.lerp(eye, 1 - Math.exp(-(ride ? 30 : 13) * dt)); pivot.copy(lag); pivot.y += (ride ? 0.35 : -0.22) - S.swim * 0.05 + (window.KNEEL || 0) * 0.3; const want = ride ? 5.6 : S.swim > 0.5 ? 3.9 : PN.dist, under = window.WATER && WATER.under; let free = want;
   dir.y += ride ? 0.14 : 0.07; dir.normalize(); const lvl = COVE.on(x, z) ? COVE.sea : WATER_Y; for (let q = 0.5; q <= want + 0.3; q += 0.25) { const cx = pivot.x + dir.x * q, cz = pivot.z + dir.z * q, cy = pivot.y + dir.y * q, h = height(cx, cz), low = under ? h + 0.25 : Math.max(h, lvl) + 0.3; const rock = q > 0.8 && !ride && cy < h + 2.6 && !(window.HEAVEN && HEAVEN.aloft) && tall(cx, cz); if (cy < low - 0.35 || rock || (under && cy > lvl - 0.15)) { free = Math.max(0.55, q - 0.35); break; } }
   away = free < away ? ease(away, free, 16, dt) : ease(away, free, 3, dt); if (!seen) { away = free; seen = true; } pos.copy(pivot).addScaledVector(dir, away); const h = height(pos.x, pos.z), low = under ? h + 0.25 : Math.max(h, lvl) + 0.28; if (!(window.HEAVEN && HEAVEN.aloft) && pos.y < low) pos.y = low; camera.position.copy(pos); if (WARN) PN.info = {away, free, sp, tilt, yaw};
   g.visible = away > 1.05;
