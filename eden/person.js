@@ -149,7 +149,7 @@ PN.tick = (dt, kneel) => { try {
 const WARN = Q.has('dbg') || Q.has('pose');
 
 /* ---- the button, under the one for the picture, and the V key ---- */
-const st = document.createElement('style'); st.textContent = `#who{position:fixed;left:24px;top:168px;z-index:55;padding:4px 12px;border:1px solid #f4ead688;border-radius:16px;background:#2b1216a6;color:#f4ead6;font:400 14px Grenze,Georgia,serif;cursor:pointer}#who b{font-weight:600}#who:hover{background:#4a1f26d0}#who:focus-visible{outline:2px solid #f4ead6;outline-offset:2px}
+const st = document.createElement('style'); st.textContent = `#say{z-index:56}#who{position:fixed;left:24px;top:168px;z-index:55;padding:4px 12px;border:1px solid #f4ead688;border-radius:16px;background:#2b1216a6;color:#f4ead6;font:400 14px Grenze,Georgia,serif;cursor:pointer}#who b{font-weight:600}#who:hover{background:#4a1f26d0}#who:focus-visible{outline:2px solid #f4ead6;outline-offset:2px}
 html.touch #who{left:calc(142px + env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 76px);min-height:32px}`; document.head.append(st);
 const b = document.createElement('button'); b.id = 'who'; b.type = 'button'; document.body.append(b); let shown = '';
 function button() { const pt = window.LANG && LANG.get() === 'pt', o = inside(), k = PN.on + '' + pt + o; if (k === shown) return; shown = k; b.hidden = o; b.style.display = o ? 'none' : ''; b.innerHTML = (pt ? 'Vista: ' : 'View: ') + '<b>' + (pt ? (PN.on ? 'viajante' : 'seus olhos') : PN.on ? 'traveller' : 'own eyes') + '</b>'; b.title = pt ? 'Trocar a vista (V)' : 'Change the view (V)'; }

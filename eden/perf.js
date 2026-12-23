@@ -128,6 +128,7 @@ function resync(g) {                                       // a module moved, hi
 }
 
 PF.fresh = () => { acc = 0; n = 0; good = 0; };
+PF.again = () => { ratio = maxR; renderer.setPixelRatio(ratio); PF.fresh(); };      // the garden is ready (film.js): what was made blurry while it was being laid out may be sharp again
 PF.tick = (dt) => {
   if (Q.has("noperf")) return;
   frame++;

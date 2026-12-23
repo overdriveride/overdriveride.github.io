@@ -71,7 +71,7 @@ const canvas = $('#view');
 // how much this device can carry (quality.js): a touch screen gets less far-off detail, a slow or old one the light picture
 const QUALITY = window.QUALITY = (() => {
   const q = new URLSearchParams(location.search), pin = q.get('gfx'), touch = q.has('touch') || matchMedia('(pointer: coarse)').matches || ('ontouchstart' in window && navigator.maxTouchPoints > 0);
-  let kept = null; try { kept = localStorage.getItem('eden-gfx'); } catch {}
+  let kept = null; try { kept = localStorage.getItem('eden-gfx'); if (!touch && kept === 'light' && !localStorage.getItem('eden-again')) { kept = null; localStorage.removeItem('eden-gfx'); } localStorage.setItem('eden-again', 1); } catch {}      // computers that were moved to the light picture get one more try with the new camera (film.js)
   const G = {touch, pinned: !!pin, chosen: kept === 'full', set(low) { G.low = low; Object.assign(G, low ? {detail: 3.4, small: 0.011, far: 0.42, thin: 0.45, fog: 0.68} : touch ? {detail: 2, small: 0.006, far: 0.6, thin: 0.7, fog: 0.85} : {detail: 1, small: 0, far: 1, thin: 1, fog: 1}); }};
   G.set(pin ? pin === 'light' : kept ? kept === 'light' : touch && (navigator.deviceMemory || 8) <= 3); return G;
 })();
@@ -115,7 +115,7 @@ const PONDS = [
   {x: 9, z: 17, r: 5.5},    // the dark pool at the bottom of the panel
   {x: -80, z: -14, r: 6},   // a pool in the araucaria highland, where the capybaras bathe
   {x: -74, z: 34.5, r: 12, swamp: true},   // the mangrove (mangrove.js): its ground is MANGUE.ground
-  {x: 0, z: 94, r: 7.2, oasis: true},      // the oasis in the desert (desert.js)
+  {x: 0, z: 106, r: 7.2, oasis: true},      // the oasis in the desert (desert.js)
 ];
 const WATER_Y = -0.35;
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -153,11 +153,11 @@ const MANGUE = {x: -74, z: 34.5, r: 12, top: 0.04, WALK: [[-59.5, 32.5], [-64.5,
     for (const [a, b] of this.BASK) h += (-0.08 - h) * smooth(3.7, 2.2, Math.hypot(x - a, z - b)) * smooth(1.2, 1, u);
     return h + (this.top - h) * smooth(1.9, 1, segDist(x, z, this.WALK)) * smooth(1.25, 1.1, u); }};
 /* the desert behind the pasture (desert.js): a bowl of dunes, low towards the garden and high at the far side, round one pool */
-const DESERT = {x: 0, z: 94, r: 36, pool: 7.2, arch: [0, 65], tent: [-10.6, 91], door: [20, 105],
+const DESERT = {x: 0, z: 106, r: 46, pool: 7.2, arch: [0, 65], tent: [-10.6, 103], door: [22, 122],
   u(x, z) { const a = x - this.x, b = z - this.z, t = Math.atan2(b, a); return Math.hypot(a, b) / (this.r * (1 + 0.05 * Math.sin(3 * t + 1) + 0.03 * Math.sin(7 * t))); },
   open(x, z) { return z <= 60 || this.u(x, z) < 0.96; },
-  ground(h, x, z) { const u = this.u(x, z); if (u > 1.1) return h; const a = x - this.x, b = z - this.z, far = smooth(-0.55, 0.8, b / this.r + Math.abs(a) / this.r * 0.35), ring = smooth(1.06, 0.74, u) * smooth(0.36, 0.6, u), s = (a * 0.8 + b * 0.6) / 13 + fbm(x * 0.045, z * 0.045) * 2.1, f = s - Math.floor(s);
-    return h * (1 - smooth(1.05, 0.8, u) * 0.7) + ring * ((0.6 + far * 3.1) * (f < 0.66 ? smooth(0, 0.66, f) : smooth(1, 0.66, f)) * (0.55 + 0.75 * noise(x * 0.07 + 3, z * 0.07)) + far * 2.6) * smooth(3, 9, Math.hypot(x - this.arch[0], (z - this.arch[1]) * 0.55)); }};
+  ground(h, x, z) { const u = this.u(x, z); if (u > 1.1) return h; const a = x - this.x, b = z - this.z, far = smooth(-1, 0.1, b / this.r + Math.abs(a) / this.r * 0.3), ring = smooth(1.05, 0.8, u) * smooth(0.33, 0.54, u), s = (a * 0.8 + b * 0.6) / 16.5 + fbm(x * 0.034, z * 0.034) * 2.3, f = s - Math.floor(s), up = f / 0.64, dn = (1 - f) / 0.36, wave = f < 0.64 ? up * up * (1.75 - 0.75 * up) : Math.pow(dn, 1.25) * (1.25 - 0.25 * dn) - 0.13 * Math.exp(-(((f - 0.64) / 0.05) ** 2));
+    return h * (1 - smooth(1.05, 0.8, u) * 0.7) + ring * ((1.5 + far * 3.9) * wave * (0.5 + 0.85 * noise(x * 0.055 + 3, z * 0.055)) + far * 1.5) * smooth(3, 9, Math.hypot(x - this.arch[0], (z - this.arch[1]) * 0.55)); }};
 function height(x, z) {
   let h = 0.7 * Math.sin(x * 0.07) * Math.cos(z * 0.06) + 0.45 * Math.sin(x * 0.031 + 1) * Math.sin(z * 0.045 + 2);
   h += (fbm(x * 0.12, z * 0.12) - 0.5) * 0.6;                                // small hummocks
@@ -3139,6 +3139,7 @@ renderer.setAnimationLoop(() => {
 <script src="desert.js"></script>
 <script src="banquet.js"></script>
 <script src="person.js"></script>
+<script src="film.js"></script>
 <script src="heaven.js"></script>
 <script src="soundscape.js"></script>
 <script src="horsevoice.js"></script>

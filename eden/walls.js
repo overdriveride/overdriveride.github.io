@@ -4,7 +4,7 @@
    Test: ?ghost walks through everything. ---------- */
 (() => {
 const WL = window.WALLS = {err: null, ready: false, ms: 0, air: 0};
-const X0 = -106, Z0 = -97, C = 0.3, NX = 810, NZ = 757, N = NX * NZ, FAT = 0.44, LOW = 0.48, SLICE = 0.32, HIGH = LOW + SLICE * 4;
+const X0 = -106, Z0 = -97, C = 0.3, NX = 810, NZ = 850, N = NX * NZ, FAT = 0.44, LOW = 0.48, SLICE = 0.32, HIGH = LOW + SLICE * 4;
 const bits = new Uint8Array(N), tops = new Float32Array(N), floor = new Float32Array(N).fill(NaN), full = new Uint8Array([...Array(16)].map((_, b) => b && b !== 8 ? 1 : 0));      // only at the height of the head: a branch, which you duck under
 const STILL = new Set(['dragontree', 'fountain', 'doubletree', 'serprock', 'rockcastle', 'bluemountains']), SOFT = /strawberr|blackberr|watermelon|shell|turtle|hidden (toad|owl)|orb of the world|hand that holds|Bosch's painting/i;
 const cell = (x, z) => { const i = Math.floor((x - X0) / C), j = Math.floor((z - Z0) / C); return i < 0 || j < 0 || i >= NX || j >= NZ ? -1 : i + j * NX; };
