@@ -81,7 +81,7 @@ function goats() {
     if (h.up) h.s = h.end; place(h); it.yaw = h.up ? along(h, 1) : R(0, 6); for (const l of it.legs) { l.plant.set(it.x + (l.home.x * Math.cos(it.yaw) + l.home.z * Math.sin(it.yaw)), 0, it.z + (-l.home.x * Math.sin(it.yaw) + l.home.z * Math.cos(it.yaw))); l.foot.copy(l.plant); }
     let n = named.find(q => q.g === g); if (!n) named.push(n = {g}); n.name = 'A goat in the argan tree'; n.r = 1.2; n.use = () => { bleat(1); say('The goat', h.up ? GOATLINES[line++ % GOATLINES.length] : 'It is waiting its turn. The branch it wants is taken.', 4500); }; AR.goats.push(h); });
 }
-function bleat(k) { if (!AC) return; const t = AC.currentTime, d = out(0.22 * k), f = R(300, 430); voice(t, 0.75, [f, [f * 1.12, 0.15], [f * 0.96, 0.7], [f * 0.8, 1]], [13, 38], 0.5, d); }
+function bleat(k) { if (!AC) return; const t = AC.currentTime, d = out(0.22 * k), f = R(300, 430); if (window.WILD && WILD.say('goat', d)) return; voice(t, 0.75, [f, [f * 1.12, 0.15], [f * 0.96, 0.7], [f * 0.8, 1]], [13, 38], 0.5, d); }
 function one(h, dt) {
   const it = h.it; h.t += dt; let want = 0, face = null;
   if (h.act === 'climb' || h.act === 'down') { const dir = h.act === 'climb' ? 1 : -1, yaw = along(h, dir), off = Math.abs(wrap(yaw - it.yaw)), goal = dir > 0 ? h.end : 2, left = (goal - h.s) * dir * 0.08; face = yaw; if (left < 0.05) { h.up = dir > 0; h.act = 'eat'; h.t = 0; busy = null; pause = R(4, 9); } else want = off > 0.7 ? 0 : Math.min(dir > 0 ? 0.75 : 0.62, 0.15 + left); it.to.head = dir > 0 ? 0.05 : 0.3; it.to.look = 0; }

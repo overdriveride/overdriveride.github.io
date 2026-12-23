@@ -268,11 +268,11 @@ const plain = it => { Object.assign(it.to, {lie: 0, bow: 0, rear: 0, roll: 0, he
 const apart = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), mine = it => Math.hypot(me.x - it.x, me.z - it.z);
 
 /* ---------- voices ---------- */
-const dest = (it, vol, far) => { const d = mine(it); if (HELL.in || d > far || !audio()) return null; return out(vol * (1 - d / far) ** 1.5); };
-function roar(it) { const d = dest(it, 0.75, 60); if (!d) return; const t = AC.currentTime; voice(t, 2.1, [88, [128, 0.25], [104, 0.6], [58, 1]], [23, 16], 0.8, d); voice(t + 0.02, 1.9, [61, [84, 0.3], [47, 1]], [17, 12], 0.7, d); hiss(t, 1.8, 420, 0.8, 0.35, d); for (let i = 0; i < 3; i++) voice(t + 2.4 + i * 0.62, 0.36, [74, [52, 1]], [20, 9], 0.45 - i * 0.1, d); }
-function purr(it) { const d = dest(it, 0.5, 9); if (!d) return; const t = AC.currentTime; for (let i = 0; i < 26; i++) hiss(t + i * 0.085, 0.07, 130 + (i % 13) * 3, 1.6, 0.5, d); }
+const dest = (it, vol, far) => { const d = mine(it); if (HELL.in || d > far || !audio()) return null; const o = out(vol * (1 - d / far) ** 1.5); o.far = d / far; return o; };
+function roar(it) { const d = dest(it, 0.75, 60); if (!d || (window.WILD && WILD.say('lion', d))) return; const t = AC.currentTime; voice(t, 2.1, [88, [128, 0.25], [104, 0.6], [58, 1]], [23, 16], 0.8, d); voice(t + 0.02, 1.9, [61, [84, 0.3], [47, 1]], [17, 12], 0.7, d); hiss(t, 1.8, 420, 0.8, 0.35, d); for (let i = 0; i < 3; i++) voice(t + 2.4 + i * 0.62, 0.36, [74, [52, 1]], [20, 9], 0.45 - i * 0.1, d); }
+function purr(it) { const d = dest(it, 0.5, 9); if (!d || (window.WILD && WILD.say('purr', d))) return; const t = AC.currentTime; for (let i = 0; i < 26; i++) hiss(t + i * 0.085, 0.07, 130 + (i % 13) * 3, 1.6, 0.5, d); }
 function huff(it, hi) { const d = dest(it, 0.35, 22); if (!d) return; hiss(AC.currentTime, 0.18, hi ? 900 : 380, 0.8, 0.5, d); }
-function bleat(it) { const d = dest(it, 0.22, 26); if (!d) return; voice(AC.currentTime, 0.34, [420, [560, 0.3], [390, 1]], [16, 26], 0.5, d); }
+function bleat(it) { const d = dest(it, 0.22, 26); if (!d || (window.WILD && WILD.say('deer', d))) return; voice(AC.currentTime, 0.34, [420, [560, 0.3], [390, 1]], [16, 26], 0.5, d); }
 
 /* ---------- the lion and his deer: the peace before the fall. They stroll, graze, rest side by side, chase each other in turn, and make up ---------- */
 const PR = BS.pride = {act: '', t: 0, c: [42.5, -43], r: 8};
@@ -282,7 +282,7 @@ const ORDER = ['stroll', 'invite', 'chase', 'swap', 'flop', 'nuzzle', 'rest', 's
 let L = null, D2 = null;
 function begin(act) {
   PR.act = act; PR.t = 0; PR.n = 0; PR.go = false; plain(L); plain(D2); if (act !== 'chase' && act !== 'swap') { stop(L); stop(D2); }
-  PR.len = {stroll: rnd(12, 18), invite: 5, chase: rnd(11, 15), swap: rnd(9, 13), flop: 9, nuzzle: 11, rest: rnd(16, 24), stretch: 5, roar: 6, drink: 20, graze: rnd(9, 14), pet: 12}[act];
+  PR.len = {stroll: rnd(12, 18), invite: 5, chase: rnd(11, 15), swap: rnd(9, 13), flop: 9, nuzzle: 11, rest: rnd(16, 24), stretch: 5, roar: 11, drink: 20, graze: rnd(9, 14), pet: 12}[act];
 }
 function flee(run, hunt, dt, vr, vh) {                      // one runs along a wavering ring and darts aside, the other comes after
   const a = Math.atan2(run.z - PR.c[1], run.x - PR.c[0]), R = PR.r * (0.72 + 0.24 * Math.sin(PR.t * 1.1)); PR.turnIn = (PR.turnIn ?? 3) - dt;
@@ -318,7 +318,7 @@ function pride(dt) {
       if (!PR.go && t > 1) { PR.go = true; const y = L.yaw + Math.PI / 2; go(D2, L.x + Math.sin(y) * 1.5 - Math.sin(L.yaw) * 0.2, L.z + Math.cos(y) * 1.5 - Math.cos(L.yaw) * 0.2, 1); }
       if (PR.go && D2.tx === null && t > 2) { D2.face = L.yaw; if (Math.abs(wrap(L.yaw - D2.yaw)) < 0.25 || t > 9) D2.to.lie = t < PR.len - 3 ? 1 : 0; D2.to.look = Math.sin(t * 0.5) * 0.5; } break;
     case 'stretch': L.to.bow = t > 0.6 && t < 3.6 ? 0.9 : 0; L.to.head = t > 1 && t < 3.4 ? -0.4 : 0; wander(D2, 0.8, [2, 4]); eat(D2, true); break;
-    case 'roar': L.to.head = t > 0.8 && t < 3.4 ? -0.75 : t < 0.8 ? 0.2 : 0; if (t > 1 && !PR.n) { PR.n = 1; roar(L); } lookAt(D2, L.x, L.z); if (t > 1.2 && PR.n < 2) { PR.n = 2; leap(D2, 1.3); } break;
+    case 'roar': L.to.head = t > 0.8 && t < 9.6 ? -0.6 - Math.max(0, Math.sin((t - 1.1) * 3.3)) * 0.18 : t < 0.8 ? 0.2 : 0; if (t > 1 && !PR.n) { PR.n = 1; roar(L); } lookAt(D2, L.x, L.z); if (t > 1.2 && PR.n < 2) { PR.n = 2; leap(D2, 1.3); } break;
     case 'drink': {                                         // down to the stream together
       if (!PR.go) { PR.go = true; go(L, PR.bank[0], PR.bank[1] - 1.1, 2.1); go(D2, PR.bank[0], PR.bank[1] + 1.1, 2); }
       for (const k of [L, D2]) if (k.tx === null && t > 1) { k.face = -Math.PI / 2; k.to.head = Math.abs(wrap(k.face - k.yaw)) < 0.3 && t < PR.len - 1.5 ? 1 + Math.sin(k.ph * 6) * 0.03 : 0; } else if (t < PR.len - 6) PR.len = Math.max(PR.len, Math.min(40, t + 8)); break; }
@@ -345,11 +345,11 @@ function lizard(dt) {
 /* ---------- the elephant and her calf, the bear and her cub, the boar with his piglets ---------- */
 const HERD = BS.herd = []; let piglets = [];
 const scaled = (o, k) => { const q = Object.assign({}, o); for (const n of ['stride', 'lift', 'liftRun', 'belly', 'lieFront', 'lieHind', 'bowFront', 'mid', 'girth']) q[n] = o[n] * k; for (const n of ['strideV', 'trot', 'run', 'push']) q[n] = o[n] * Math.sqrt(k); q.turn = o.turn / Math.sqrt(k); q.k = k; return q; };
-function moo(it, hi = 1) { const d = dest(it, 0.6, 55); if (!d) return; const t = AC.currentTime; voice(t, 1.7, [118 * hi, [150 * hi, 0.18], [172 * hi, 0.55], [128 * hi, 1]], [9, 14], 0.8, d); hiss(t, 1.5, 420 * hi, 0.8, 0.12, d); }
-function baa(it, hi = 1) { const d = dest(it, 0.4, 34); if (!d) return; voice(AC.currentTime, 0.75, [300 * hi, [345 * hi, 0.2], [285 * hi, 1]], [10, 42], 0.6, d); }
-function trumpet(it, hi = 1) { const d = dest(it, 0.6, 60); if (!d) return; const t = AC.currentTime; voice(t, 1.3, [330 * hi, [560 * hi, 0.25], [610 * hi, 0.6], [380 * hi, 1]], [34, 60], 0.7, d); hiss(t, 1.2, 1500 * hi, 1.2, 0.3, d); }
-function growl(it, hi = 1) { const d = dest(it, 0.55, 28); if (!d) return; const t = AC.currentTime; voice(t, 1.1, [95 * hi, [120 * hi, 0.3], [70 * hi, 1]], [24, 22], 0.8, d); hiss(t, 1, 300 * hi, 0.8, 0.3, d); }
-function grunt(it) { const d = dest(it, 0.5, 20); if (!d) return; const t = AC.currentTime; for (let i = 0; i < 3; i++) voice(t + i * 0.22, 0.14, [105, [80, 1]], [40, 30], 0.7, d); }
+function moo(it, hi = 1) { const d = dest(it, 0.6, 55); if (!d || (window.WILD && WILD.say('cow', d, hi))) return; const t = AC.currentTime; voice(t, 1.7, [118 * hi, [150 * hi, 0.18], [172 * hi, 0.55], [128 * hi, 1]], [9, 14], 0.8, d); hiss(t, 1.5, 420 * hi, 0.8, 0.12, d); }
+function baa(it, hi = 1) { const d = dest(it, 0.4, 34); if (!d || (window.WILD && WILD.say('sheep', d, hi))) return; voice(AC.currentTime, 0.75, [300 * hi, [345 * hi, 0.2], [285 * hi, 1]], [10, 42], 0.6, d); }
+function trumpet(it, hi = 1) { const d = dest(it, 0.6, 60); if (!d || (window.WILD && WILD.say('elephant', d, hi))) return; const t = AC.currentTime; voice(t, 1.3, [330 * hi, [560 * hi, 0.25], [610 * hi, 0.6], [380 * hi, 1]], [34, 60], 0.7, d); hiss(t, 1.2, 1500 * hi, 1.2, 0.3, d); }
+function growl(it, hi = 1) { const d = dest(it, 0.55, 28); if (!d || (window.WILD && WILD.say('bear', d, Math.min(hi, 1.6)))) return; const t = AC.currentTime; voice(t, 1.1, [95 * hi, [120 * hi, 0.3], [70 * hi, 1]], [24, 22], 0.8, d); hiss(t, 1, 300 * hi, 0.8, 0.3, d); }
+function grunt(it) { const d = dest(it, 0.5, 20); if (!d || (window.WILD && WILD.say('boar', d))) return; const t = AC.currentTime; for (let i = 0; i < 3; i++) voice(t + i * 0.22, 0.14, [105, [80, 1]], [40, 30], 0.7, d); }
 // the trunk: eight joints hanging down. T.a lifts it forward, T.c curls the tip in towards the mouth, T.r lets the tip down to the grass
 const spray = {p: null, P: [], on: 0};
 function trunkPose(it, dt, side, up) {

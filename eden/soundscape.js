@@ -48,7 +48,7 @@ function spot(x, z, vol, R) {
   const pan = d > 0.01 ? (dx * Math.cos(me.yaw) - dz * Math.sin(me.yaw)) / d : 0;
   const g = AC.createGain(); g.gain.value = vol * Math.pow(1 - d / R, 1.5);
   const p = AC.createStereoPanner(); p.pan.value = Math.max(-0.9, Math.min(0.9, pan * 0.9));
-  g.connect(p); p.connect(bus); return g;
+  g.connect(p); p.connect(bus); g.far = d / R; return g;
 }
 /* ---- the instruments ---- */
 function tone(t, dur, f0, f1, type, vol, dest, att = 0.01) {
@@ -87,13 +87,15 @@ const SONG = {
   honk(t, d) { voice(t, 0.35, [420, [380, 1]], [10, 8], 0.35, d); },
   frank(t, d) { voice(t, 0.3, [300, [240, 1]], [40, 30], 0.35, d); },              // a heron's harsh "frank"
 };
+// who has a real voice (wildvoice.js); the hoopoe's and the kingfisher's plain whistles stay made here
+const REAL = {warble: 'bird', trill: 'tit', chirp: 'tit', dove: 'dove', caw: 'crow', chatter: 'magpie', owl: 'owl', quack: 'duck', croak: 'frog', crane: 'crane', trumpet: 'elephant', meow: 'cat', grunt: 'pig', moo: 'cow', baa: 'sheep', monkey: 'monkey', bear: 'bear', big: 'bigbird'};
+const sing = (song, d, size) => { if (window.WILD && REAL[song] && WILD.say(REAL[song], d, size)) return; (SONG[song] || SONG.chirp)(AC.currentTime + 0.02, d); };
 /* the animals call from where they stand: [kinds, song, seconds between, how far it carries, loudness] */
 const CALLERS = [[['blackbird'], 'warble', [5, 11], 30, 0.5], [['crow'], 'caw', [8, 16], 40, 0.45], [['magpie'], 'chatter', [7, 14], 28, 0.35],
   [['kingfisher', 'smallking'], 'kingfisher', [7, 15], 25, 0.35], [['hoopoe'], 'hoopoe', [6, 12], 30, 0.45], [['owl'], 'owl', [10, 20], 35, 0.5],
-  [['duck'], 'quack', [5, 11], 25, 0.45], [['frog'], 'croak', [2, 6], 16, 0.35], [['crane'], 'crane', [20, 38], 45, 0.45],
-  [['elephantwalk'], 'trumpet', [30, 60], 70, 0.5], [['cat'], 'meow', [20, 40], 15, 0.3], [['boarwalk', 'pigwalk'], 'grunt', [6, 13], 18, 0.4], [['cowwalk'], 'moo', [14, 30], 48, 0.5], [['sheepwalk'], 'baa', [7, 16], 34, 0.35],
-  [['monkey'], 'monkey', [12, 22], 28, 0.4], [['bearwalk'], 'bear', [25, 45], 22, 0.35], [['swan'], 'honk', [16, 32], 25, 0.3],
-  [['heron', 'egret', 'egret3'], 'frank', [20, 40], 28, 0.35], [['curltail', 'curlbird', 'redtail', 'whitecrest', 'flatbird', 'frogbird'], 'chirp', [3, 8], 22, 0.35]]
+  [['duck'], 'quack', [6, 14], 25, 0.45], [['frog'], 'croak', [2, 6], 16, 0.35], [['crane'], 'crane', [20, 38], 45, 0.45],
+  [['elephantwalk'], 'trumpet', [30, 60], 70, 0.5], [['cat'], 'meow', [20, 40], 15, 0.3], [['pigwalk'], 'grunt', [6, 13], 18, 0.4], [['cowwalk'], 'moo', [14, 30], 48, 0.5], [['sheepwalk'], 'baa', [7, 16], 34, 0.35],
+  [['monkey'], 'monkey', [12, 22], 28, 0.4], [['bearwalk'], 'bear', [25, 45], 22, 0.35], [['curltail', 'curlbird', 'redtail', 'whitecrest', 'flatbird', 'frogbird'], 'big', [6, 14], 22, 0.35]]
   .map(([kinds, song, every, far, vol]) => ({kinds, song, every, far, vol, next: R(1, every[1])}));
 const wp = new T.Vector3();
 function callers(dt) {
@@ -105,17 +107,17 @@ function callers(dt) {
     for (const k of c.kinds) for (const g of K[k] || []) { if (g.parent !== edenScene && !(g.parent && g.parent.parent === edenScene)) continue; g.getWorldPosition(wp); if (Math.hypot(wp.x - me.x, wp.z - me.z) < c.far) near.push([wp.x, wp.z]); }
     if (!near.length) continue;
     const [x, z] = near[Math.random() * near.length | 0], d = spot(x, z, c.vol, c.far);
-    if (d) SONG[c.song](AC.currentTime + 0.02, d);
+    if (d) sing(c.song, d);
   }
 }
 /* birdsong in the trees all around, not from anyone in particular */
 let chorus = 1;
 function birdsong(dt) {
   if ((chorus -= dt) > 0) return;
-  chorus = R(0.7, 2.6);
+  chorus = R(1.8, 5);
   const a = Math.random() * 6.283, r = R(8, 28), x = me.x + Math.cos(a) * r, z = me.z + Math.sin(a) * r;
   const kind = ['trill', 'warble', 'warble', 'chirp', 'chirp', 'dove', 'hoopoe'][Math.random() * 7 | 0];
-  const d = spot(x, z, kind === 'dove' ? 0.35 : 0.28, 34); if (d) SONG[kind](AC.currentTime + 0.02, d);
+  const d = spot(x, z, kind === 'dove' ? 0.35 : 0.28, 34); if (d) sing(kind, d);
 }
 /* your footsteps: soft in the grass */
 let lx = null, lz = null, stepK = 0;

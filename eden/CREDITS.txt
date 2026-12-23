@@ -7,3 +7,36 @@ Voices of the unicorn and the horses (snd/horse.js)
   https://commons.wikimedia.org/wiki/File:Mares-Prefer-the-Voices-of-Highly-Fertile-Stallions-pone.0118468.s004.oga
   Licence: Creative Commons Attribution 4.0, https://creativecommons.org/licenses/by/4.0/
   Changes: cut into pieces, filtered, played at other speeds.
+
+Voices of the other animals (snd/beasts.js)
+  Changes to all of them: cut into pieces, cleaned of background noise, filtered, played at other speeds.
+  Lion: "Lionroar.wav", Jonathan Growcott, Alex Lobora, Andrew Markham, Charlotte E. Searle, Johan Wahlström, Matthew Wijers, Benno I. Simmons, CC BY 4.0
+    https://commons.wikimedia.org/wiki/File:Lionroar.wav
+  Bear: "Bear growl.ogg", Shizhao, CC BY 3.0
+    https://commons.wikimedia.org/wiki/File:Bear_growl.ogg
+  Elephant: "Elephant voice - trumpeting.ogg", தகவலுழவன், CC0
+    https://commons.wikimedia.org/wiki/File:Elephant_voice_-_trumpeting.ogg
+  Pig and boar: "Pig grunt - Erdie.ogg", erdie, CC BY 3.0
+    https://commons.wikimedia.org/wiki/File:Pig_grunt_-_Erdie.ogg
+  Sheep: "Sheep bleating.ogg", earthcalling, Public domain
+    https://commons.wikimedia.org/wiki/File:Sheep_bleating.ogg
+  Goats and deer: "Herd of goats bleating.ogg", stephan, Public domain
+    https://commons.wikimedia.org/wiki/File:Herd_of_goats_bleating.ogg
+  Songbirds: "Common Blackbird song (Turdus merula).ogg", Diana Tudor, CC BY 4.0
+    https://commons.wikimedia.org/wiki/File:Common_Blackbird_song_(Turdus_merula).ogg
+  Monkey: "Vervet Monkey (Chlorocebus pygerythrus) (W CERCOPITHECUS AETHIOPS R2 C2).ogg", British Library, CC BY 4.0
+    https://commons.wikimedia.org/wiki/File:Vervet_Monkey_(Chlorocebus_pygerythrus)_(W_CERCOPITHECUS_AETHIOPS_R2_C2).ogg
+  Dove: "European Turtle Dove (Streptopelia turtur) (W STREPTOPELIA TURTUR R2 C3).ogg", British Library, CC BY 4.0
+    https://commons.wikimedia.org/wiki/File:European_Turtle_Dove_(Streptopelia_turtur)_(W_STREPTOPELIA_TURTUR_R2_C3).ogg
+  Magpie: "Pica pica-2015-6-12-part14.flac", Spyros Papanastasiou, CC0
+    https://commons.wikimedia.org/wiki/File:Pica_pica-2015-6-12-part14.flac
+  Cat: "Meow of a Siamese cat - freemaster2.wav", freemaster2, CC0
+    https://commons.wikimedia.org/wiki/File:Meow_of_a_Siamese_cat_-_freemaster2.wav
+  The lion's purr (a cat): "Whiskers' purr edit.ogg", Adam Cuerden, edited by X!, Public domain
+    https://commons.wikimedia.org/wiki/File:Whiskers'_purr_edit.ogg
+  Cows: "Cows Mooing and Ambient", dlee (Metabolic Studio Sonic Division), public domain, https://archive.org/details/aporee_58288_66861
+  Ducks: "Ducks quacking near the Groszowy Bridge", Piotrek Zyla, public domain, https://archive.org/details/aporee_53025_60594
+  Owl: "Tawny owl singing", jeff42, public domain, https://archive.org/details/aporee_43984_50047
+  Frogs: "Frogs croaking", Niklas Dahlmann, CC BY 3.0, https://archive.org/details/aporee_60430_69411
+  Raven and cranes: National Park Service, Yellowstone sound library, public domain, https://www.nps.gov/yell/learn/photosmultimedia/soundlibrary.htm
+  Licences: https://creativecommons.org/licenses/by/3.0/ and https://creativecommons.org/licenses/by/4.0/
