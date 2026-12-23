@@ -16,6 +16,7 @@ function waterMat(p, dark) {
     shallow: {value: new T.Color(dark ? '#2f4b47' : '#7fc4c0')}, mid: {value: new T.Color(dark ? '#152829' : '#2c6f8f')}, deep: {value: new T.Color(dark ? '#050c0d' : '#0b2a44')},
     sky: {value: new T.Color('#d6eaf2')}, sun: {value: new T.Vector3(0.45, 0.8, 0.35).normalize()}}]);
   if (p.swamp) { u.shallow.value.set('#77764a'); u.mid.value.set('#434a2c'); u.deep.value.set('#20281a'); u.sky.value.set('#c9d3b4'); }      // tea-brown water among the mangroves
+  if (p.oasis) { u.shallow.value.set('#9fe6d2'); u.mid.value.set('#45c4bb'); u.deep.value.set('#1583a0'); u.sky.value.set('#e6fbf6'); }      // turquoise over white sand
   const m = new T.ShaderMaterial({uniforms: u, transparent: true, fog: true, depthWrite: false,
     vertexShader: `#include <fog_pars_vertex>
       varying vec3 wp;

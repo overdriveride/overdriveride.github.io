@@ -120,6 +120,15 @@ const PT = {
   "Earth will come soon.": "A Terra chega em breve.",
   "to jump; in the ponds, hold": "para pular; nos lagos, segure", "Jump": "Pular", "Next": "Continuar", "Auto text: on": "Texto automático: sim", "Auto text: off": "Texto automático: não", "Tap to continue": "Toque para continuar",
   "The lines move when I stare at them. They are looking for something.": "As linhas se movem quando olho fixo para elas. Estão procurando alguma coisa.",
+  "The arch in the sand": "O arco na areia", "Nobody built it. The wind took away everything that was not an arch, and has not stopped yet.": "Ninguém o construiu. O vento levou tudo o que não era arco, e ainda não parou.",
+  "The desert": "O deserto", "The oasis": "O oásis", "So much sand, only to keep this one drop of water safe.": "Tanta areia, só para guardar esta única gota de água.",
+  "The hidden spring": "A nascente escondida", "It comes out of dry stone, cold and sweet. It has not rained here once since the beginning.": "Ela sai da pedra seca, fria e doce. Aqui não choveu uma única vez desde o princípio.",
+  "A date palm": "Uma tamareira", "pick dates": "colher tâmaras", "The dates are warm from the sun, and taste of honey and a little smoke.": "As tâmaras estão mornas do sol, com gosto de mel e um pouco de fumaça.", "You take one more. The palm bends down a little, to make it easier.": "Você pega mais uma. A palmeira se inclina um pouco, para facilitar.",
+  "A silk tent": "Uma tenda de seda", "The tea is still hot. There are two glasses.": "O chá ainda está quente. Há dois copos.", "One of the cushions keeps the shape of somebody who has just got up.": "Uma das almofadas guarda a forma de alguém que acabou de se levantar.", "You sit down for a moment. Nobody asks what you are doing here. It is the most restful thing in the whole garden.": "Você se senta um instante. Ninguém pergunta o que você faz aqui. É a coisa mais repousante de todo o jardim.",
+  "Something in the sand": "Algo na areia", "A trapdoor, half buried. You brush the sand away, and the wind puts it back. From below, somebody knocks: three times, very politely.": "Um alçapão, meio enterrado. Você tira a areia, e o vento a põe de volta. Lá de baixo, alguém bate: três vezes, com muita educação.",
+  "A fallen spire": "Um pináculo caído", "It is the same rose-coloured stone as the fountain in the lake. So there was another one here. Nobody has ever mentioned it.": "É a mesma pedra cor-de-rosa da fonte do lago. Então havia outra aqui. Ninguém nunca falou dela.",
+  "An empty egg": "Um ovo vazio", "The shell is broken from the inside. The inside is painted like a night sky, for whoever was waiting to come out.": "A casca foi quebrada por dentro. Por dentro ela é pintada como um céu noturno, para quem esperava a hora de sair.",
+  "The gazelles": "As gazelas",
   "The salamander": "A salamandra", "The resting ibex": "O íbex descansando", "A unicorn drinking": "Um unicórnio bebendo", "A horse drinking": "Um cavalo bebendo", "The capybaras": "As capivaras", "A capybara": "Uma capivara",
   "The crowned toad": "O sapo coroado", "The moth-winged serpent": "A serpente de asas de mariposa", "A cat with many eyes": "Um gato de muitos olhos",
   "The stag with root antlers": "O cervo de chifres de raiz", "The double tree": "A árvore dupla",
@@ -463,7 +472,7 @@ const PT = {
     "O Éden se joga com o celular deitado, para qualquer lado. Se a tela continuar em pé, veja se a rotação automática está ativada."
 };
 // what follows "E to", "hold E to" and the like
-const DO = {"look closer": "olhar de perto", "listen": "ouvir", "look at it": "olhar", "taste it": "provar", "greet": "cumprimentar", "pet": "fazer carinho", "ride": "montar", "climb down": "descer", "pay respects": "prestar homenagem",
+const DO = {"pick dates": "colher tâmaras", "look closer": "olhar de perto", "listen": "ouvir", "look at it": "olhar", "taste it": "provar", "greet": "cumprimentar", "pet": "fazer carinho", "ride": "montar", "climb down": "descer", "pay respects": "prestar homenagem",
   "look inside": "olhar lá dentro", "go down": "descer", "give back a fruit": "devolver uma fruta", "pry it open": "forçar a abertura",
   "look at its book": "olhar o livro dele", "take it": "pegá-la", "look into it": "olhar dentro dela", "take some": "pegar algumas", "plant a sapling": "plantar uma muda",
   "pick an apple": "colher uma maçã", "pick cherries": "colher cerejas", "pick a strawberry": "colher um morango",

@@ -4,7 +4,7 @@
    Test: ?ghost walks through everything. ---------- */
 (() => {
 const WL = window.WALLS = {err: null, ready: false, ms: 0, air: 0};
-const X0 = -106, Z0 = -97, C = 0.3, NX = 810, NZ = 532, N = NX * NZ, FAT = 0.44, LOW = 0.48, SLICE = 0.32, HIGH = LOW + SLICE * 4;
+const X0 = -106, Z0 = -97, C = 0.3, NX = 810, NZ = 757, N = NX * NZ, FAT = 0.44, LOW = 0.48, SLICE = 0.32, HIGH = LOW + SLICE * 4;
 const bits = new Uint8Array(N), tops = new Float32Array(N), floor = new Float32Array(N).fill(NaN), full = new Uint8Array([...Array(16)].map((_, b) => b && b !== 8 ? 1 : 0));      // only at the height of the head: a branch, which you duck under
 const STILL = new Set(['dragontree', 'fountain', 'doubletree', 'serprock', 'rockcastle', 'bluemountains']), SOFT = /strawberr|blackberr|watermelon|shell|turtle|hidden (toad|owl)|orb of the world|hand that holds|Bosch's painting/i;
 const cell = (x, z) => { const i = Math.floor((x - X0) / C), j = Math.floor((z - Z0) / C); return i < 0 || j < 0 || i >= NX || j >= NZ ? -1 : i + j * NX; };
@@ -104,7 +104,7 @@ function hop(dt) {
 WL.tick = dt => { try {
   if (!worldReady) return; hop(dt); ridden(); if (count++ % 120 === 0) gather();
   if (cover || WL.ready && !work) return; age += dt;
-  if (!before) { if (age > 1.5) { before = new Map(); for (const o of still()) before.set(o, [...o.matrixWorld.elements]); } return; }
+  if (!before) { if (age > 1.5 && (age > 40 || ((!window.DESERTS || DESERTS.ready || DESERTS.err) && (!window.BANQUET || BANQUET.ready || BANQUET.err)))) { before = new Map(); for (const o of still()) before.set(o, [...o.matrixWorld.elements]); } return; }
   if (!work) { if (age < 3.5) return; trunks(); work = read(); WL.ready = true; }
   const t = performance.now(), most = Math.max(3, Math.min(9, dt * 180));      // about a sixth of a frame, however long the frames are
    let r; do r = work.next(); while (!r.done && performance.now() - t < most); WL.ms += performance.now() - t; if (r.done) {      // whatever moved off while it was being read has left a wall of air behind: read again without it

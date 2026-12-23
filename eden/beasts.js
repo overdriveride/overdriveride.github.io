@@ -487,6 +487,7 @@ function setupHerd(K, all) { BS.all = all;
       h.dry = 1.05; while (h.dry > 0.85 && !onLand(it.x, it.z, h.dry)) h.dry -= 0.01; h.dry -= 0.01; }   /* those who live on the bank may walk along it */
     HERD.push(h); choose(h, kind === 'steed' ? 'drink' : 'eat'); h.t = rnd(0, 5);
     const n = named.find(q => q.g === g); if (n && !n.use && HLINES[kind]) { n.use = () => { say(n.name, HLINES[kind][0], 4500); choose(h, 'look'); }; } return h; };
+  BS.late = (g, r, av, h) => join(g, DEER2, 'tame', r, 0.85, 0.72 * h, av);      // for those who come after the others (desert.js)
   for (const g of K.playdeer || []) if (g !== D2?.g && !(g.position.x > 62 || (g.position.x < -57 && g.position.z > -34))) { const n = named.find(q => q.g === g), tame = g.position.z > -40; join(g, DEER2, tame ? 'tame' : 'deer', tame ? 4 : 8, 0.85, 0.9); }
   for (const [k, o] of [['horse', HORSE], ['unicorn', UNI]]) for (const g of K[k] || []) { const n = named.find(q => q.g === g); if (n && / drinking$/.test(n.name)) join(g, o, 'steed', 8, 0.9); }
   const list = [['elephantwalk', ELE, 'elephant', 'calf', 3.4, 7, 0.8, 3.7], ['bearwalk', BEAR, 'bear', 'cub', 1.25, 6, 0.65, 1.4], ['boarwalk', BOAR, 'boar', null, 0.9, 5, 0.6, 1]];

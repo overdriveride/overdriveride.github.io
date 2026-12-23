@@ -217,32 +217,13 @@ function rimThink(dt, t) {
 let feast = null;
 function feastBuild() {
   const [cx, cz] = FC, gy = height(cx, cz), g = new T.Group(); g.position.set(cx, gy, cz); edenScene.add(g);
-  const cloth = new T.MeshStandardMaterial({color: '#f7f1e2', roughness: 0.8}), woodM = new T.MeshStandardMaterial({color: '#6b4a32'});
-  const tables = [[0, -2.6, 0, 7], [-3.6, -0.35, Math.PI / 2, 3.4], [3.6, -0.35, Math.PI / 2, 3.4]];
-  const fruitParts = [];
-  for (const [x, z, r, L] of tables) {
-    const tg = new T.Group(); tg.position.set(x, 0, z); tg.rotation.y = r; g.add(tg);
-    tg.add(at(new T.Mesh(new T.BoxGeometry(L, 0.08, 1.2), cloth), 0, 0.85, 0));
-    tg.add(at(new T.Mesh(new T.BoxGeometry(L + 0.1, 0.4, 1.25), cloth), 0, 0.65, 0));
-    for (const lx of [-L / 2 + 0.2, L / 2 - 0.2]) for (const lz of [-0.5, 0.5]) tg.add(at(new T.Mesh(new T.BoxGeometry(0.08, 0.85, 0.08), woodM), lx, 0.42, lz));
-    for (let k = 0; k < L * 2.2; k++) {                  // heaped fruit, vessels between
-      const fx = R(-L / 2 + 0.3, L / 2 - 0.3), fz = R(-0.4, 0.4), kind = rnd();
-      if (kind < 0.25) { const v = new T.Mesh(new T.LatheGeometry([[0, 0], [0.12, 0], [0.14, 0.1], [0.06, 0.28], [0.05, 0.4], [0.09, 0.46]].map(([a, b]) => new T.Vector2(a, b)), 14), new T.MeshStandardMaterial({color: '#e3f0ff', transparent: true, opacity: 0.35, roughness: 0.05}));
-        v.position.set(fx, 0.89, fz); tg.add(v); tg.add(at(new T.Mesh(new T.CylinderGeometry(0.11, 0.12, 0.16, 12), new T.MeshStandardMaterial({color: rnd() < 0.5 ? '#7a1430' : '#4a1b5e', roughness: 0.2})), fx, 0.98, fz)); }
-      else if (kind < 0.35) { tg.add(at(new T.Mesh(new T.SphereGeometry(0.22, 16, 8, 0, 6.283, Math.PI / 2, Math.PI / 2), new T.MeshStandardMaterial({color: '#e9c46a', metalness: 0.8, roughness: 0.25, side: T.DoubleSide})), fx, 1.11, fz)); }
-      else { const col = ['#c8231c', '#e04a2a', '#7a2a7a', '#f2b33a', '#3a6a2a', '#d62a4a'][Math.floor(rnd() * 6)], s = R(0.12, 0.3);
-        const f = new T.Mesh(new T.SphereGeometry(s, 12, 9), new T.MeshStandardMaterial({color: col, roughness: 0.35})); f.position.set(fx, 0.89 + s * 0.9, fz); tg.add(f); fruitParts.push(f); }
-    }
-  }
-  // oversized fruits on the grass: a strawberry the size of a man, cherries, a split pomegranate to stand under
-  const berryG = new T.LatheGeometry([[0, 0], [0.45, 0.25], [0.8, 0.9], [0.85, 1.4], [0.6, 1.85], [0, 2.0]].map(([a, b]) => new T.Vector2(a, b)), 24);
-  const berry = new T.Mesh(berryG, new T.MeshStandardMaterial({color: '#d4202a', roughness: 0.3})); berry.position.set(-5.4, 0, -4.2); berry.rotation.z = 0.25; berry.castShadow = true; g.add(berry);
-  for (let k = 0; k < 70; k++) { const yy = R(0.2, 1.8), a = rnd() * 6.283, rr = 0.86 * Math.sin(Math.min(Math.PI, yy / 2 * Math.PI) * 0.9 + 0.3); berry.add(at(new T.Mesh(new T.SphereGeometry(0.03, 4, 3), new T.MeshStandardMaterial({color: '#f4d36a'})), Math.cos(a) * rr, yy, Math.sin(a) * rr)); }
-  berry.add(at(new T.Mesh(new T.ConeGeometry(0.6, 0.35, 7), new T.MeshStandardMaterial({color: '#3f7a2a', flatShading: true})), 0, 2.05, 0));
-  STARE.push({o: berry, k: 1, base: 1});
-  if (window.PERF && PERF.merge) { PERF.merge(berry); g.children.forEach(c => { if (c.isGroup) PERF.merge(c, new Set(fruitParts)); }); }   // fewer draw calls: the fruit that grows stays apart
-  for (const [x, z] of [[5.6, -3.6], [6.3, -2.7]]) { const c = new T.Mesh(new T.SphereGeometry(0.75, 20, 14), new T.MeshStandardMaterial({color: '#8e0f1c', roughness: 0.15})); c.position.set(x, 0.72, z); c.castShadow = true; g.add(c); }
-  const cs = new T.CatmullRomCurve3([new T.Vector3(5.6, 1.4, -3.6), new T.Vector3(5.9, 3.2, -3.5), new T.Vector3(6.3, 1.4, -2.7)]); g.add(new T.Mesh(new T.TubeGeometry(cs, 20, 0.06, 6), new T.MeshStandardMaterial({color: '#4f6b2a'})));
+  const woodM = new T.MeshStandardMaterial({color: '#6b4a32'}), tables = [];
+  for (const [x, z, r, L] of [[0, -2.6, 0, 7], [-3.6, -0.35, Math.PI / 2, 3.4], [3.6, -0.35, Math.PI / 2, 3.4]]) {      // the boards; banquet.js lays them
+    const tg = new T.Group(); tg.position.set(x, 0, z); tg.rotation.y = r; g.add(tg); tg.add(at(new T.Mesh(new T.BoxGeometry(L, 0.4, 1.18), woodM), 0, 0.69, 0));
+    for (const lx of [-L / 2 + 0.2, L / 2 - 0.2]) for (const lz of [-0.5, 0.5]) tg.add(at(new T.Mesh(new T.BoxGeometry(0.08, 0.85, 0.08), woodM), lx, 0.42, lz)); tables.push({tg, L}); }
+  const berry = new T.Group(); berry.position.set(-5.4, 0, -4.2); berry.rotation.z = 0.2; g.add(berry); STARE.push({o: berry, k: 1, base: 1});
+  if (window.PERF && PERF.merge) for (const {tg} of tables) PERF.merge(tg);
+  if (window.BANQUET) BANQUET.host = {g, tables, berry};
   const P0 = -0.175 * Math.PI, PL = 1.35 * Math.PI;      // a shell, its open side towards the tables
   const pom = new T.Mesh(new T.SphereGeometry(3.1, 32, 20, P0, PL, 0, Math.PI * 0.72), new T.MeshStandardMaterial({color: '#b5302e', roughness: 0.5, side: T.DoubleSide}));
   pom.position.set(0, 0.7, 4.6); g.add(pom); pom.castShadow = true;
@@ -250,15 +231,15 @@ function feastBuild() {
   for (let i = 0; i < 220; i++) { const u = R(P0, P0 + PL), w = R(0.08, Math.PI * 0.68); dm.position.set(-Math.cos(u) * Math.sin(w) * 2.95, 0.7 + Math.cos(w) * 2.95, 4.6 + Math.sin(u) * Math.sin(w) * 2.95); dm.updateMatrix(); arils.setMatrixAt(i, dm.matrix); }
   g.add(arils);
   const e = mark(cx, cz - 2.6, 'The feast  ·  E to eat', 2.6, eatFeast); mark(cx, cz + 4.6, 'A pomegranate pavilion', 3, () => say('A pomegranate pavilion', 'A pomegranate split open and big enough to stand in. The seeds glisten overhead like a red ceiling.', 4500));
-  feast = {g, fruit: fruitParts, grow: 1, entry: e};
+  feast = {g, grow: 1, entry: e};
 }
 function eatFeast() {
   audio();
   const G = window.GAME; if (!G || !G.setSin) return;
   if (G.sin >= G.max) { say('The feast', 'You cannot fit another bite, and still the table is full.', 3500); return; }
   G.eaten = (G.eaten || 0) + 1; G.setSin(G.sin + 1); G.shake = 0.4;
-  feast.grow = Math.min(1.8, feast.grow + 0.12); for (const f of feast.fruit) f.scale.setScalar(feast.grow);   // the more you take, the more there is
-  tone(330, 0.3, 0.08, 'triangle'); tone(495, 0.4, 0.06, 'triangle', 0.08);
+  feast.grow = Math.min(1.8, feast.grow + 0.12); if (window.BANQUET) BANQUET.want = 1 + (feast.grow - 1) * 0.45;   // the more you take, the more there is
+  if (AC) for (let i = 0; i < 3; i++) hiss(AC.currentTime + i * 0.17, 0.07, 1500 - i * 300, 0.9, 0.35, out(0.5));      // a bite
   const lines = ['You eat. Where you took, the dish is full again, and fuller.', 'Sweet, and sweeter. The fruit on the table is bigger than it was.', 'No one is watching. No one needs to.', 'The table never empties. That should frighten you more than it does.'];
   say('The feast', lines[Math.min(lines.length - 1, Math.floor(feast.grow * 5 - 5))] + (G.off ? '' : `<br><small>Gluttony ${G.sin}</small>`), 4500);
 }
