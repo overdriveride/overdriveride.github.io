@@ -16,7 +16,7 @@ const PT = {
   "Planting the garden…": "Plantando o jardim…", "Descending into the cavern…": "Descendo à caverna…",
   "or arrows to walk,": "ou setas para andar,", "to run, drag to look.": "para correr, arraste para olhar.",
   "or click to greet whoever is near.": "ou clique para cumprimentar quem estiver perto.",
-  "before God to pay respects.": "diante de Deus para prestar homenagem.", "hides this.": "esconde isto.", "Sound credits": "Créditos dos sons",
+  "before God to pay respects.": "diante de Deus para prestar homenagem.", "hides this.": "esconde isto.", "changes the view.": "troca a vista.", "Sound credits": "Créditos dos sons",
   "by a fruit tree or plant to eat its fruit. Thorns seal the dark door: only the strong get through.":
     "perto de uma árvore ou planta para comer seu fruto. Espinhos selam a porta escura: só os fortes passam.",
   "In the ponds you can swim: hold": "Nos lagos dá para nadar: segure",

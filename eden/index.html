@@ -46,7 +46,7 @@ canvas:active{cursor:grabbing}
 <body>
 <canvas id="view"></canvas>
 <h1 id="title">Eden</h1>
-<div id="help"><kbd>W A S D</kbd> or arrows to walk, <kbd>Shift</kbd> to run, drag to look. <kbd>E</kbd> or click to greet whoever is near. <kbd>F</kbd> before God to pay respects. <kbd>H</kbd> hides this. <a href="CREDITS.txt" target="_blank" rel="noopener" style="color:inherit;opacity:.7">Sound credits</a></div>
+<div id="help"><kbd>W A S D</kbd> or arrows to walk, <kbd>Shift</kbd> to run, drag to look. <kbd>E</kbd> or click to greet whoever is near. <kbd>F</kbd> before God to pay respects. <kbd>V</kbd> changes the view. <kbd>H</kbd> hides this. <a href="CREDITS.txt" target="_blank" rel="noopener" style="color:inherit;opacity:.7">Sound credits</a></div>
 <div id="near" hidden></div>
 <div id="say" hidden></div>
 <div id="fade"></div>
@@ -3036,7 +3036,7 @@ renderer.setAnimationLoop(() => {
   }
   const ground = riding && U.horse ? MOUNTS.eye(dt) - 1.65 : riding ? U.g.position.y + 1.95 + Math.sin(U.t * 7) * 0.03 * Math.min(1, Math.abs(U.speed)) - 1.65
     : HELL.in ? HY : Math.max(height(me.x, me.z), COVE.on(me.x, me.z) ? COVE.sea - 0.45 : WATER_Y);
-  const kneel = respectKneel(dt);
+  const kneel = window.KNEEL = respectKneel(dt);
   camera.position.set(me.x, ground + 1.65 - kneel * 0.75, me.z);
   camera.rotation.set(me.pitch - kneel * 0.45, me.yaw, 0, 'YXZ');
   if (HELL.in) {
@@ -3087,6 +3087,7 @@ renderer.setAnimationLoop(() => {
     nb.textContent = nearest.name + (talk ? '  ·  E to greet' + (nearest.name === 'God' ? '  ·  F to pay respects' : '') : nearest.mount ? MOUNTS.hint(nearest) : U && nearest.g === U.g ? (U.riding ? '  ·  R to climb down' : '  ·  E to pet' + ((U.pets || 0) >= 2 ? '  ·  R to ride' : '')) : nearest.hint || '');
     nb.hidden = false;
   } else nb.hidden = true;
+  if (window.PERSON) PERSON.tick(dt, kneel);             // the traveller, and the camera behind (person.js)
   updateDetail();
   if (cover > 3) { if (--cover === 3) warmUp(); return; }
   renderer.render(scene, camera);
@@ -3137,6 +3138,7 @@ renderer.setAnimationLoop(() => {
 <script src="sanctuary.js"></script>
 <script src="desert.js"></script>
 <script src="banquet.js"></script>
+<script src="person.js"></script>
 <script src="heaven.js"></script>
 <script src="soundscape.js"></script>
 <script src="horsevoice.js"></script>
