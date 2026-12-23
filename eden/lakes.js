@@ -15,6 +15,7 @@ function waterMat(p, dark) {
   const u = T.UniformsUtils.merge([T.UniformsLib.fog, {t: {value: 0}, c: {value: new T.Vector2(p.x, p.z)}, r: {value: p.r}, keep: {value: p === PONDS[0] ? 1 : 0},
     shallow: {value: new T.Color(dark ? '#2f4b47' : '#7fc4c0')}, mid: {value: new T.Color(dark ? '#152829' : '#2c6f8f')}, deep: {value: new T.Color(dark ? '#050c0d' : '#0b2a44')},
     sky: {value: new T.Color('#d6eaf2')}, sun: {value: new T.Vector3(0.45, 0.8, 0.35).normalize()}}]);
+  if (p.swamp) { u.shallow.value.set('#77764a'); u.mid.value.set('#434a2c'); u.deep.value.set('#20281a'); u.sky.value.set('#c9d3b4'); }      // tea-brown water among the mangroves
   const m = new T.ShaderMaterial({uniforms: u, transparent: true, fog: true, depthWrite: false,
     vertexShader: `#include <fog_pars_vertex>
       varying vec3 wp;
@@ -64,7 +65,7 @@ function lilies() {
   const heart = new T.SphereGeometry(0.035, 8, 6); heart.translate(0, 0.06, 0); parts.push([heart, '#f2d25a']);
   const flower = merge(parts), flowerM = new T.MeshStandardMaterial({vertexColors: true, roughness: 0.5});
   const pads = [], flowers = [];
-  for (const p of PONDS) {
+  for (const p of PONDS) { if (p.swamp) continue;
     const patches = p.r > 10 ? 9 : p.r > 7 ? 5 : 2;
     for (let k = 0; k < patches; k++) {
       const s = spotIn(p, 0.6, 0.95); if (!s) continue;

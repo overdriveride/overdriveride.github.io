@@ -4,7 +4,7 @@
 (() => {
 const W = window.WILD = {ready: false, failed: false}, tape = {}, last = {}; let asked = false;
 // who: [cuts, slowest, fastest, loudness, highest Hz, how many times (from, to), seconds between]
-const WHO = {lion: [['lion'], .94, 1.02, 1.5, 3000], cow: [['cowA', 'cowB', 'cowC'], .82, .95, 1, 3200], sheep: [['sheepA', 'sheepB'], .9, 1.12, .7, 6000], goat: [['goatA', 'goatB', 'goatC'], .92, 1.12, .7, 6000],
+const WHO = {lion: [['lion'], .94, 1.02, 1.5, 3000], tiger: [['tigerA', 'tigerB'], .82, .95, 1.1, 3200], gator: [['gatorA', 'gatorB'], .92, 1.02, 1.6, 1600], cow: [['cowA', 'cowB', 'cowC'], .82, .95, 1, 3200], sheep: [['sheepA', 'sheepB'], .9, 1.12, .7, 6000], goat: [['goatA', 'goatB', 'goatC'], .92, 1.12, .7, 6000],
   pig: [['pig'], .85, 1.15, .7, 5000, 1, 3, .8], boar: [['pig'], .6, .75, .9, 3500, 1, 3, 1.1], bear: [['bearA', 'bearB'], .72, .88, 1, 2800, 1, 2, 1.3], elephant: [['elephant'], .74, .84, 1, 5000], deer: [['goatB'], 1.25, 1.4, .5, 5000],
   duck: [['duckA', 'duckB', 'duckC'], .94, 1.08, .8, 6000], frog: [['frogA', 'frogB'], .9, 1.12, .8, 6000, 1, 3, 1.3], crane: [['craneA', 'craneB'], .95, 1.04, .8, 7000], crow: [['ravenA', 'ravenB'], 1, 1.18, .8, 7000], magpie: [['magpieA', 'magpieB'], .95, 1.06, .7, 8000],
   owl: [['owlA', 'owlB'], .95, 1.03, 1, 3000], cat: [['cat'], .88, 1.05, .6, 6000], monkey: [['monkeyA', 'monkeyB'], .95, 1.1, .8, 7000], dove: [['dove'], .95, 1.05, .8, 2000], purr: [['purr'], .55, .65, 1.3, 1200],

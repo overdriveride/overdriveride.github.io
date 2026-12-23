@@ -10,6 +10,8 @@ Voices of the unicorn and the horses (snd/horse.js)
 
 Voices of the other animals (snd/beasts.js)
   Changes to all of them: cut into pieces, cleaned of background noise, filtered, played at other speeds.
+  Tiger: "439280 schots angry-tiger.wav", schots, CC0 (Wikimedia Commons)
+  Alligator: "Alligatorbellow1.ogg", public domain (Wikimedia Commons)
   Lion: "Lionroar.wav", Jonathan Growcott, Alex Lobora, Andrew Markham, Charlotte E. Searle, Johan Wahlström, Matthew Wijers, Benno I. Simmons, CC BY 4.0
     https://commons.wikimedia.org/wiki/File:Lionroar.wav
   Bear: "Bear growl.ogg", Shizhao, CC BY 3.0

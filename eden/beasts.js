@@ -230,7 +230,7 @@ BS.pose = (it, dt) => {
   /* the legs */
   const free = clamp(Math.abs(p.roll) / 1.1, 0, 1);
   for (const l of it.legs) {
-    const loose = Math.max(free, l.front ? smooth(0.2, 0.7, p.rear) : 0, jump ? 1 : 0); l.loose = damp(l.loose || 0, loose, 12, dt); let G = l.now;
+    const loose = Math.max(free, l.front ? smooth(0.2, 0.7, p.rear) : 0, jump ? 1 : 0, it.afloat || 0); l.loose = damp(l.loose || 0, loose, 12, dt); let G = l.now;
     G.set(l.foot.x, H(l.foot.x, l.foot.z) + l.hi + l.fa, l.foot.z);
     let fold = Math.sin(Math.PI * clamp(l.k, 0, 1)) * (l.fa > 0.005 ? 1 : 0) * mix(0.75, 1.1, it.gal);
     if (l.loose > 0.01) {                                   // off the ground: carried under the body, pawing
@@ -239,6 +239,7 @@ BS.pose = (it, dt) => {
       if (bp) t1.copy(l.e0);
       if (!jmp) { t1.y += Math.sin(wv) * it.L * 0.07; t1.z += Math.cos(wv * 0.8) * it.L * 0.08; }
       if (f && it.waveArm === s) { t1.y += it.L * 0.95; t1.z += it.L * 0.1; t1.x += s * it.L * (0.1 + 0.3 * Math.sin(it.ph * 9)); }
+      if (it.afloat > 0.01) { const w = it.o.swim, ph = it.ph * (1.6 + it.v * w.beat) + (f ? 0 : 1.6) + (s > 0 ? 0 : Math.PI); t1.lerp(t2.set(l.home.x * w.wide, l.hi + it.L * (w.up + Math.sin(ph) * w.kick * (0.3 + Math.min(1, it.v))), l.home.z + it.L * ((f ? w.fore : w.hind) + Math.cos(ph) * w.kick * (0.3 + Math.min(1, it.v)))), it.afloat); }      // swimming
       t1.applyMatrix4(it.now); G.lerp(t1, l.loose); fold = mix(fold, f ? 0.8 : 0.4, l.loose); }
     qL.copy(qYaw).slerp(qB, Math.max(l.loose, 0.35 * (1 - p.lie))); solve(it, l, G, qL, fold, p.lie * (1 - l.loose) * (o.flat ?? 1));
     if (BS.log) BS.log(it, l, l.air || l.step ? 1 : 0, l.e.getWorldPosition(V()), G);
@@ -610,7 +611,7 @@ BS.tick = dt => {
   herdTick(dt);
 };
 BS.step = dt => { if (L) { pride(dt); move(L, dt); move(D2, dt); BS.pose(L, dt); BS.pose(D2, dt); } if (Z) { lizard(dt); move(Z, dt); BS.pose(Z, dt); } };   // for tests
-BS.make = make; BS.GOATLIKE = x => Object.assign({}, GOAT, x); BS.stepHerd = herdTick; BS.choose = choose;
-BS.begin = begin; BS.make = make; BS.plain = plain; BS.go = go; BS.stop = stop; BS.leap = leap; BS.move = move;
+BS.scaled = scaled; BS.mirrorLeg = mirrorLeg; BS.addBone = addBone; BS.addTip = addTip; BS.tidy = tidy; BS.turnWorld = turnWorld; BS.solids = solids; BS.make = make; BS.GOATLIKE = x => Object.assign({}, GOAT, x); BS.stepHerd = herdTick; BS.choose = choose;
+BS.huff = huff; BS.dest = dest; BS.begin = begin; BS.make = make; BS.plain = plain; BS.go = go; BS.stop = stop; BS.leap = leap; BS.move = move;
 Object.defineProperty(BS, 'lion', {get: () => L}); Object.defineProperty(BS, 'deer', {get: () => D2}); Object.defineProperty(BS, 'liz', {get: () => Z});
 })();
