@@ -70,7 +70,7 @@ function look(key, title, line) {
   const n = seen.size, all = items.length;
   if (n === all && !SA.toldAll) { SA.toldAll = true; setTimeout(() => say('The sanctuary', 'You have looked at everything here. Now you know what Adam and Eve do not. Knowing cannot be undone.', 7000), 6800); }
 }
-function bell(seed) { if (typeof AC === 'undefined' || !AC) return; const t = AC.currentTime, d = out(0.22); const f = [261.6, 293.7, 329.6, 392, 440, 523.3][seed % 6];
+function bell(seed) { if (typeof AC === 'undefined' || !AC) return; const t = AC.currentTime, d = out(0.22); if (!(window.SOUNDSCAPE && SOUNDSCAPE.musical)) { hiss(t, 0.4, 260, 0.8, 0.6, d); return; } const f = [261.6, 293.7, 329.6, 392, 440, 523.3][seed % 6];
   [1, 2.01, 3.02, 4.2].forEach((m, i) => { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = f * m; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16 / (i + 1), t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 3.5 / (i + 1)); o.connect(g); g.connect(d); o.start(t); o.stop(t + 3.6); }); }
 function add(obj, key, title, line, r = 2.2) {
   sanct.add(obj); const e = {g: obj, name: title + '  ·  E to look', r, use: () => look(key, title, line)}; items.push(e); return e;
@@ -279,7 +279,7 @@ function choir(on) {                                     // a slow wordless chor
   if (!choirBus) { choirBus = AC.createGain(); choirBus.gain.value = 0; choirBus.connect(out(1));
     [196, 246.9, 293.7, 392, 493.9].forEach((f, i) => { const o = AC.createOscillator(), g = AC.createGain(), lfo = AC.createOscillator(), lg = AC.createGain(); o.type = i % 2 ? 'triangle' : 'sine'; o.frequency.value = f;
       lfo.frequency.value = 4.5 + i * 0.3; lg.gain.value = f * 0.006; lfo.connect(lg); lg.connect(o.frequency); g.gain.value = 0.12 / (1 + i * 0.4); o.connect(g); g.connect(choirBus); o.start(); lfo.start(); }); }
-  choirBus.gain.setTargetAtTime(on ? 0.12 : 0, AC.currentTime, on ? 1.2 : 0.3);
+  choirBus.gain.setTargetAtTime(on && !(!(window.SOUNDSCAPE && SOUNDSCAPE.musical)) ? 0.12 : 0, AC.currentTime, on ? 1.2 : 0.3);
 }
 
 let ready = false;

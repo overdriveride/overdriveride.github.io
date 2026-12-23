@@ -2933,7 +2933,7 @@ function payRespects() {
   if (u && u.greet) { const a = u.mix.clipAction(u.greet); a.reset().setLoop(T.LoopOnce, 1); u.idle.crossFadeTo(a, 0.3, false); a.play();
     const back = e => { if (e.action === a) { u.mix.removeEventListener('finished', back); u.idle.reset().play(); a.crossFadeTo(u.idle, 0.4, false); } };
     u.mix.addEventListener('finished', back); }
-  if (audio()) {                                         // a soft major chord, like a distant organ
+  if (audio() && window.SOUNDSCAPE && SOUNDSCAPE.musical) {      // a soft major chord, like a distant organ
     const t = AC.currentTime, d = out(0.0001);
     d.gain.exponentialRampToValueAtTime(0.18, t + 0.6); d.gain.setValueAtTime(0.18, t + 2.2); d.gain.exponentialRampToValueAtTime(0.0001, t + 4);
     for (const f of [261.6, 329.6, 392, 523.3]) { const o = AC.createOscillator(); o.type = 'triangle'; o.frequency.value = f; o.connect(d); o.start(t); o.stop(t + 4.1); }

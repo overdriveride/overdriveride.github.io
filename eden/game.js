@@ -66,7 +66,7 @@ function thump(k) { if (!audio()) return; const t = AC.currentTime, o = AC.creat
   o.frequency.setValueAtTime(70, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.15);
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5 * k, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
   o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + 0.25); }
-function chord(fs, vol) { if (!audio()) return; const t = AC.currentTime, d = out(0.0001);
+function chord(fs, vol) { if (!audio() || !(window.SOUNDSCAPE && SOUNDSCAPE.musical)) return; const t = AC.currentTime, d = out(0.0001);
   d.gain.exponentialRampToValueAtTime(vol, t + 0.5); d.gain.setValueAtTime(vol, t + 1.6); d.gain.exponentialRampToValueAtTime(0.0001, t + 3);
   for (const f of fs) { const o = AC.createOscillator(); o.type = 'triangle'; o.frequency.value = f; o.connect(d); o.start(t); o.stop(t + 3.1); } }
 

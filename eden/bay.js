@@ -45,7 +45,7 @@ function blow(x, y, z) { for (let i = 0; i < 46; i++) { const p = D[di = (di + 1
 const ear = (x, z, v) => { const d = Math.hypot(me.x - x, me.z - z); if (HELL.in || d > 130 || !audio()) return null; return out(v * (1 - d / 130) ** 1.3); };
 function sound(x, z, k) { const d = ear(x, z, Math.min(0.9, 0.12 * k)); if (!d) return; const t = AC.currentTime; hiss(t, 0.3 + k * 0.16, 700 - k * 40, 0.6, 0.7, d); if (k > 4) hiss(t + 0.05, 2.2, 160, 0.6, 0.9, d); }
 function song() { const d = ear(whale.g.position.x, whale.g.position.z, 0.4); if (!d) return; const t = AC.currentTime; for (const [s, a, b, c, l] of [[0, 180, 320, 210, 2.2], [2.5, 420, 260, 300, 1.6], [4.4, 120, 150, 90, 2.6]]) { const o = AC.createOscillator(), g = AC.createGain(), T0 = t + s; o.type = 'sine'; o.frequency.setValueAtTime(a, T0); o.frequency.exponentialRampToValueAtTime(b, T0 + l * 0.45); o.frequency.exponentialRampToValueAtTime(c, T0 + l); g.gain.setValueAtTime(0.0001, T0); g.gain.exponentialRampToValueAtTime(0.4, T0 + l * 0.3); g.gain.exponentialRampToValueAtTime(0.0001, T0 + l); o.connect(g); g.connect(d); o.start(T0); o.stop(T0 + l + 0.1); } }
-function chatter(x, z) { const d = ear(x, z, 0.22); if (!d) return; const t = AC.currentTime; for (let i = 0; i < 9; i++) hiss(t + i * 0.035, 0.012, 5200, 5, 0.7, d); voice(t + 0.4, 0.35, [2300, [3600, 0.5], [2700, 1]], [12, 80], 0.12, d); }
+function chatter(x, z) { const d = ear(x, z, 0.22); if (!d) return; const t = AC.currentTime; for (let i = 0; i < 9; i++) hiss(t + i * 0.035, 0.012, 3800, 2, 0.35, d); }
 
 /* ---------- what they do ---------- */
 function whaleTick(dt) {

@@ -14,7 +14,7 @@ const sheen = (() => { const c = document.createElement('canvas'); c.width = c.h
 const KEY = 'eden.watch', found = new Set((() => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; } })()), WATCH = [];
 let hillEyes = null;
 const owls = () => { try { return JSON.parse(localStorage.getItem('eden.owls') || '[]').length; } catch (e) { return 0; } };
-function chirp(bat) { if (!audio()) return; const t = AC.currentTime, d = out(0.3); if (bat) for (let i = 0; i < 4; i++) voice(t + i * 0.09, 0.05, [5200, [3600, 1]], [30, 200], 0.25, d); else for (let i = 0; i < 2; i++) voice(t + i * 0.42, 0.3, [120, [165, 0.4], [105, 1]], [38, 30], 0.7, d); }
+function chirp(bat) { if (bat || !audio()) return; const t = AC.currentTime, d = out(0.3); if (bat) for (let i = 0; i < 4; i++) voice(t + i * 0.09, 0.05, [5200, [3600, 1]], [30, 200], 0.25, d); else for (let i = 0; i < 2; i++) voice(t + i * 0.42, 0.3, [120, [165, 0.4], [105, 1]], [38, 30], 0.7, d); }
 function eyes(o, x, y, z, s, color) { return [-1, 1].map(k => { const e = new T.Sprite(new T.SpriteMaterial({map: sheen, color, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, fog: false})); e.scale.setScalar(s); e.position.set(k * x, y, z); o.add(e); return e; }); }
 function makeBat(x, z, yaw) {                                // a dead branch bent over the grass, and something hanging from it that is not a leaf
   const g = new T.Group(), bark = new T.MeshStandardMaterial({color: '#4a3b2c', roughness: 1}), skin = new T.MeshStandardMaterial({color: '#2b2022', roughness: 0.85, side: T.DoubleSide});

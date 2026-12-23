@@ -118,17 +118,17 @@ function gaze() {
   lens.id = 'earthlens'; document.body.appendChild(lens);
   if (DEMO) earthGlimpse(lens.querySelector('canvas'));
   requestAnimationFrame(() => { if (!lens) return; lens.style.transform = 'translate(-50%,-50%) scale(1)'; lens.style.opacity = 1; });
-  if (audio()) { const t = AC.currentTime, d = out(0.3); voice(t, 1.6, [520, [660, 0.5], [780, 1]], [3, 5], 0.15, d); }
+  if (audio() && window.SOUNDSCAPE && SOUNDSCAPE.musical) { const t = AC.currentTime, d = out(0.3); voice(t, 1.6, [520, [660, 0.5], [780, 1]], [3, 5], 0.15, d); }
 }
 function unGaze() { if (!lens) return; const l = lens; lens = null; l.style.opacity = 0; l.style.transform = 'translate(-50%,-50%) scale(.2)'; setTimeout(() => l.remove(), 700); }
 addEventListener('keydown', e => { if (e.code === 'Escape') unGaze(); });
 function join() {
   if (leaving) return;
-  if (DEMO) { say('The orb', 'The glass mists over. <i>This is just a demo:</i> the Garden of Earthly Delights opens in the full game.', 5000); if (audio()) { const t = AC.currentTime; voice(t, 1.2, [440, [330, 1]], [3, 5], 0.15, out(0.3)); } return; }
+  if (DEMO) { say('The orb', 'The glass mists over. <i>This is just a demo:</i> the Garden of Earthly Delights opens in the full game.', 5000); if (audio() && window.SOUNDSCAPE && SOUNDSCAPE.musical) { const t = AC.currentTime; voice(t, 1.2, [440, [330, 1]], [3, 5], 0.15, out(0.3)); } return; }
   leaving = 0.001;
   say('The orb', 'The glass grows bright, and the world below pulls you in...', 3000);
   if (lens) lens.style.transform = 'translate(-50%,-50%) scale(3)';
-  if (audio()) { const t = AC.currentTime, d = out(0.4); voice(t, 2.2, [330, [440, 0.5], [660, 1]], [3, 6], 0.25, d); }
+  if (audio() && window.SOUNDSCAPE && SOUNDSCAPE.musical) { const t = AC.currentTime, d = out(0.4); voice(t, 2.2, [330, [440, 0.5], [660, 1]], [3, 6], 0.25, d); }
 }
 let ready = false;
 EG.tick = (dt, t) => {

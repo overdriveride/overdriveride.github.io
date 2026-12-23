@@ -32,9 +32,7 @@ function underwater(on) {
   tint.style.opacity = on ? 1 : 0;
   if (on) bloop();
 }
-function bloop() { if (!audio()) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
-  o.frequency.setValueAtTime(180, t); o.frequency.exponentialRampToValueAtTime(520, t + 0.18); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.2, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
-  o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + 0.3); }
+function bloop() { if (!audio()) return; const t = AC.currentTime, d = out(0.6); hiss(t, 0.3, 1300, 0.7, 0.35, d); hiss(t + 0.08, 0.6, 420, 0.7, 0.4, d); }      // water closing over you
 function stroke() { if (audio()) hiss(AC.currentTime, 0.35, 900 + Math.random() * 500, 0.8, 0.12, out(1)); }
 
 /* ---------- the shell on the lake bed ---------- */

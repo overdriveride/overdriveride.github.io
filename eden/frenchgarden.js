@@ -130,7 +130,7 @@ function load() { try { for (const [x, z, born, seed] of JSON.parse(localStorage
 const canPlant = (x, z) => onLand(x, z, 1.3) && !inGarden(x, z, 1) && Math.abs(x) < 60 && z > -62 && z < 40 && !(window.FOUNTAINS && FOUNTAINS.inRiver && FOUNTAINS.inRiver(x, z, 0.6))
   && planted.every(t => Math.hypot(t.x - x, t.z - z) > 2.2) && TREE_SPOTS.every(([tx, tz]) => Math.hypot(tx - x, tz - z) > 2) && Math.hypot(x, z - 7) > 5;
 function chime(k) { if (typeof AC === 'undefined' || !AC) return; const t = AC.currentTime, d = out(0.25 * k);
-  hiss(t, 0.3, 500, 0.8, 0.3, d); [523, 659, 784].forEach((f, i) => { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = f; g.gain.setValueAtTime(0.0001, t + 0.2 + i * 0.09); g.gain.exponentialRampToValueAtTime(0.2, t + 0.22 + i * 0.09); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.2 + i * 0.09); o.connect(g); g.connect(d); o.start(t + 0.2 + i * 0.09); o.stop(t + 1.3 + i * 0.09); }); }
+  hiss(t, 0.3, 500, 0.8, 0.3, d); if (!(window.SOUNDSCAPE && SOUNDSCAPE.musical)) return; [523, 659, 784].forEach((f, i) => { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = f; g.gain.setValueAtTime(0.0001, t + 0.2 + i * 0.09); g.gain.exponentialRampToValueAtTime(0.2, t + 0.22 + i * 0.09); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.2 + i * 0.09); o.connect(g); g.connect(d); o.start(t + 0.2 + i * 0.09); o.stop(t + 1.3 + i * 0.09); }); }
 function takeSaplings() {
   audio();
   if (carrying >= 3) { say('The saplings', 'Your arms are full. Plant the ones you carry first, out in the meadow.', 3500); return; }

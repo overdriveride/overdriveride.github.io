@@ -19,7 +19,7 @@ const mark = (x, z, name, r, use) => { const o = at(new T.Object3D(), x, height(
 function glowTex(stops) { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
   stops.forEach(([o, col]) => g.addColorStop(o, col)); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new T.CanvasTexture(c); }
 const halo = glowTex([[0, 'rgba(255,255,255,1)'], [0.25, 'rgba(255,246,220,0.6)'], [1, 'rgba(255,240,200,0)']]);
-function tone(f, len, vol, type = 'sine', when = 0) { if (typeof AC === 'undefined' || !AC) return; const t = AC.currentTime + when, o = AC.createOscillator(), g = AC.createGain();
+function tone(f, len, vol, type = 'sine', when = 0) { if (typeof AC === 'undefined' || !AC || !(window.SOUNDSCAPE && SOUNDSCAPE.musical)) return; const t = AC.currentTime + when, o = AC.createOscillator(), g = AC.createGain();
   o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.04); g.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(g); g.connect(out(1)); o.start(t); o.stop(t + len + 0.1); }
 
 /* ---- the escorts: tall pale figures, faceless, with folded wings ---- */

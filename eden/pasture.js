@@ -31,7 +31,7 @@ PA.tick = dt => {
   if (!worldReady || !window.BEASTS || !window.LUCID || !MUSHROOMS.kit) return; clock += dt; last += dt; if (!PA.meadow) { try { meadow(); } catch (e) { PA.err = e.stack; PA.meadow = new T.Group(); } } PA.meadow.visible = !HELL.in && me.z > -25 && Math.abs(me.x) < 95;
   for (let i = drops.length - 1; i >= 0; i--) { const d = drops[i]; d.v += 9.8 * dt; d.m.position.y -= d.v * dt; const x = d.m.position.x, z = d.m.position.z; if (d.m.position.y > height(x, z) + 0.05) continue;
     edenScene.remove(d.m); d.m.material.dispose(); drops.splice(i, 1); const near = PA.pats.find(p => !p.gone && p.t < 6 && Math.hypot(p.x - x, p.z - z) < 0.6) || PA.pat(x, z); near.to = Math.min(1.12, near.to + 0.16); near.sq = 1;
-    const o = loud(x, z, 26); if (o) { const t = AC.currentTime; voice(t, 0.13, [150 + Math.random() * 60, [62, 1]], [4, 9], 0.6, o); hiss(t, 0.16, 420, 0.8, 0.7, o); } }
+    const o = loud(x, z, 26); if (o) { const t = AC.currentTime; hiss(t, 0.16, 420, 0.8, 0.7, o); } }
   for (let i = PA.pats.length - 1; i >= 0; i--) { const p = PA.pats[i]; p.t += dt; p.sq = Math.max(0, (p.sq || 0) - dt * 3.5); if (p.gone) p.to = 0; p.k += (p.to - p.k) * Math.min(1, dt * (p.gone ? 0.8 : 7));
     p.g.scale.set(p.k * (1 + p.sq * 0.16), p.k * (1 - p.sq * 0.3), p.k * (1 + p.sq * 0.16)); if (p.gone && p.k < 0.03) { edenScene.remove(p.g); PA.pats.splice(i, 1); continue; }
     if (!p.sh && !p.spent && !p.gone && p.t > WAIT) p.sh = LUCID.sprout(p.x, p.z, height(p.x, p.z) + 0.14 * p.to); if (p.spent && p.t > 90) p.gone = true; }

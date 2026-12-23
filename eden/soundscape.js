@@ -4,9 +4,9 @@
    the animals from where they stand (to the left or the right of you), your footsteps in the grass, and quiet heavenly music:
    a slow organ-like pad with a harp now and then (the ♪ button or N turns the music off and on). Silent in hell. ---------- */
 (() => {
-const SS = window.SOUNDSCAPE = {};
+const SS = window.SOUNDSCAPE = {get musical() { return musicOn; }};      // only the sounds of the world, unless the ♪ button is on: every chime, chord and hum of the page asks this first
 let bus = null, musicBus = null, beds = null, started = false;
-let musicOn = (() => { try { return localStorage.getItem('eden.music') !== 'off'; } catch (e) { return true; } })();
+let musicOn = (() => { try { return localStorage.getItem('eden.tunes') === 'on'; } catch (e) { return false; } })();
 
 function impulse(sec, decay) {                       // a hall: stereo noise dying away
   const n = AC.sampleRate * sec, b = AC.createBuffer(2, n, AC.sampleRate);
@@ -51,48 +51,13 @@ function spot(x, z, vol, R) {
   g.connect(p); p.connect(bus); g.far = d / R; return g;
 }
 /* ---- the instruments ---- */
-function tone(t, dur, f0, f1, type, vol, dest, att = 0.01) {
-  const o = AC.createOscillator(), g = AC.createGain(); o.type = type;
-  o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + att); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + 0.05);
-}
 const R = (a, b) => a + Math.random() * (b - a);
-const SONG = {
-  trill(t, d) { const n = 6 + (Math.random() * 9 | 0), f = R(3200, 5200), dt = R(0.045, 0.07);              // a wren: quick bright notes
-    for (let i = 0; i < n; i++) tone(t + i * dt, dt * 0.8, f * (i % 2 ? 1.18 : 1), f * (i % 2 ? 1.05 : 1.12), 'sine', 0.22, d); },
-  warble(t, d) { let s = t; const n = 4 + (Math.random() * 4 | 0);                                              // a blackbird: fluty, sliding phrases
-    for (let i = 0; i < n; i++) { const f = R(1500, 3000), len = R(0.1, 0.26); tone(s, len, f, f * R(0.8, 1.3), 'sine', 0.3, d, 0.03); s += len + R(0.02, 0.09); } },
-  dove(t, d) { [[0, 0.32, 470], [0.42, 0.5, 520], [1.0, 0.3, 450], [1.4, 0.3, 450]].forEach(([a, l, f]) => tone(t + a, l, f, f * 0.93, 'sine', 0.3, d, 0.08)); },
-  hoopoe(t, d) { for (let i = 0; i < 3; i++) tone(t + i * 0.36, 0.2, 520, 480, 'sine', 0.35, d, 0.03); },     // hoo-poo-poo
-  chirp(t, d) { const f = R(2600, 4200); tone(t, 0.08, f, f * 1.5, 'sine', 0.2, d); tone(t + 0.12, 0.08, f * 1.1, f * 1.6, 'sine', 0.18, d); },
-  caw(t, d) { const n = 2 + (Math.random() * 2 | 0); for (let i = 0; i < n; i++) voice(t + i * 0.42, 0.3, [560, [470, 1]], [30, 25], 0.35, d); },
-  chatter(t, d) { for (let i = 0; i < 10; i++) hiss(t + i * 0.07, 0.05, 2600 + Math.random() * 800, 3, 0.4, d); },     // a magpie's rattle
-  kingfisher(t, d) { tone(t, 0.25, 6800, 6200, 'sine', 0.22, d); tone(t + 0.35, 0.25, 6800, 6100, 'sine', 0.2, d); },
-  owl(t, d) { [[0, 0.5], [0.9, 0.22], [1.2, 0.22], [1.55, 0.9]].forEach(([a, l]) => tone(t + a, l, 390, 360, 'sine', 0.4, d, 0.06)); },
-  quack(t, d) { const n = 2 + (Math.random() * 3 | 0); for (let i = 0; i < n; i++) voice(t + i * 0.22, 0.16, [330, [260, 1]], [8, 10], 0.4, d); },
-  croak(t, d) { const o = AC.createOscillator(), am = AC.createOscillator(), ag = AC.createGain(), g = AC.createGain(); o.type = 'sawtooth'; o.frequency.value = R(80, 110);
-    am.type = 'square'; am.frequency.value = 22; ag.gain.value = 0.5; am.connect(ag); const g0 = AC.createGain(); g0.gain.value = 0.5; ag.connect(g0.gain);
-    const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700;
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
-    o.connect(g0); g0.connect(lp); lp.connect(g); g.connect(d); o.start(t); am.start(t); o.stop(t + 0.5); am.stop(t + 0.5); },
-  crane(t, d) { for (let i = 0; i < 2; i++) voice(t + i * 0.55, 0.45, [760, [900, 0.3], [700, 1]], [20, 40], 0.4, d); },   // a bugling call
-  trumpet(t, d) { voice(t, 1.3, [380, [620, 0.25], [560, 0.6], [330, 1]], [6, 15], 0.5, d); hiss(t, 1.1, 1200, 1, 0.12, d); },
-  meow(t, d) { voice(t, 0.6, [600, [900, 0.35], [520, 1]], [6, 8], 0.3, d); },
-  grunt(t, d) { const n = 2 + (Math.random() * 3 | 0); for (let i = 0; i < n; i++) { voice(t + i * 0.25, 0.14, [130, [105, 1]], [20, 10], 0.4, d); hiss(t + i * 0.25, 0.12, 450, 1.5, 0.2, d); } },
-  moo(t, d) { const k = R(0.85, 1.15); voice(t, 1.7, [118 * k, [150 * k, 0.18], [172 * k, 0.55], [128 * k, 1]], [9, 14], 0.5, d); hiss(t, 1.4, 420, 0.8, 0.08, d); },
-  baa(t, d) { const k = R(0.85, 1.6); voice(t, R(0.55, 0.9), [300 * k, [345 * k, 0.2], [285 * k, 1]], [10, 42], 0.4, d); },
-  monkey(t, d) { for (let i = 0; i < 6; i++) voice(t + i * 0.13, 0.1, [R(900, 1400), [R(700, 1100), 1]], [30, 30], 0.3, d); },
-  bear(t, d) { voice(t, 0.9, [95, [80, 1]], [14, 6], 0.45, d); hiss(t, 0.8, 300, 1.2, 0.2, d); },
-  honk(t, d) { voice(t, 0.35, [420, [380, 1]], [10, 8], 0.35, d); },
-  frank(t, d) { voice(t, 0.3, [300, [240, 1]], [40, 30], 0.35, d); },              // a heron's harsh "frank"
-};
-// who has a real voice (wildvoice.js); the hoopoe's and the kingfisher's plain whistles stay made here
+// who has a real voice (wildvoice.js); the others are silent
 const REAL = {warble: 'bird', trill: 'tit', chirp: 'tit', dove: 'dove', caw: 'crow', chatter: 'magpie', owl: 'owl', quack: 'duck', croak: 'frog', crane: 'crane', trumpet: 'elephant', meow: 'cat', grunt: 'pig', moo: 'cow', baa: 'sheep', monkey: 'monkey', bear: 'bear', big: 'bigbird'};
-const sing = (song, d, size) => { if (window.WILD && REAL[song] && WILD.say(REAL[song], d, size)) return; (SONG[song] || SONG.chirp)(AC.currentTime + 0.02, d); };
+const sing = (song, d, size) => { if (!REAL[song]) return; if (window.WILD && REAL[song] && WILD.say(REAL[song], d, size)) return; };      // no recording, no sound: the whistles made in code were only beeps
 /* the animals call from where they stand: [kinds, song, seconds between, how far it carries, loudness] */
 const CALLERS = [[['blackbird'], 'warble', [5, 11], 30, 0.5], [['crow'], 'caw', [8, 16], 40, 0.45], [['magpie'], 'chatter', [7, 14], 28, 0.35],
-  [['kingfisher', 'smallking'], 'kingfisher', [7, 15], 25, 0.35], [['hoopoe'], 'hoopoe', [6, 12], 30, 0.45], [['owl'], 'owl', [10, 20], 35, 0.5],
+  [['owl'], 'owl', [10, 20], 35, 0.5],
   [['duck'], 'quack', [6, 14], 25, 0.45], [['frog'], 'croak', [2, 6], 16, 0.35], [['crane'], 'crane', [20, 38], 45, 0.45],
   [['elephantwalk'], 'trumpet', [30, 60], 70, 0.5], [['cat'], 'meow', [20, 40], 15, 0.3], [['pigwalk'], 'grunt', [6, 13], 18, 0.4], [['cowwalk'], 'moo', [14, 30], 48, 0.5], [['sheepwalk'], 'baa', [7, 16], 34, 0.35],
   [['monkey'], 'monkey', [12, 22], 28, 0.4], [['bearwalk'], 'bear', [25, 45], 22, 0.35], [['curltail', 'curlbird', 'redtail', 'whitecrest', 'flatbird', 'frogbird'], 'big', [6, 14], 22, 0.35]]
@@ -114,9 +79,9 @@ function callers(dt) {
 let chorus = 1;
 function birdsong(dt) {
   if ((chorus -= dt) > 0) return;
-  chorus = R(1.8, 5);
+  chorus = R(4, 10);
   const a = Math.random() * 6.283, r = R(8, 28), x = me.x + Math.cos(a) * r, z = me.z + Math.sin(a) * r;
-  const kind = ['trill', 'warble', 'warble', 'chirp', 'chirp', 'dove', 'hoopoe'][Math.random() * 7 | 0];
+  const kind = ['warble', 'warble', 'warble', 'dove', 'dove', 'trill'][Math.random() * 6 | 0];
   const d = spot(x, z, kind === 'dove' ? 0.35 : 0.28, 34); if (d) sing(kind, d);
 }
 /* your footsteps: soft in the grass */
@@ -151,7 +116,7 @@ function bedsThink(dt, t) {
   // the sea: swells breaking every seven seconds or so
   const swell = Math.pow(0.5 + 0.5 * Math.sin(t * 0.9 + Math.sin(t * 0.23) * 2), 3);
   level(beds.sea, off ? 0 : coast * (0.02 + 0.08 * swell), dt, 3);
-  level(beds.insects, off ? 0 : 0.004 * (1 - coast) * (0.6 + 0.4 * Math.sin(t * 0.4)), dt);
+  level(beds.insects, off || !musicOn ? 0 : 0.004 * (1 - coast) * (0.6 + 0.4 * Math.sin(t * 0.4)), dt);
 }
 /* ---- the music: a slow pad of open chords, a harp now and then ---- */
 const CHORDS = [[146.8, 220, 329.6, 370], [196, 293.7, 440, 493.9], [123.5, 185, 293.7, 440], [164.8, 246.9, 370, 415.3], [146.8, 220, 293.7, 370], [110, 220, 329.6, 493.9]];
@@ -179,7 +144,7 @@ function music(dt) {
   if ((chordT -= dt) <= 0) { chordT = 10; ci = (ci + 1 + (Math.random() < 0.3 ? 1 : 0)) % CHORDS.length; pad(AC.currentTime + 0.05, CHORDS[ci]); }
   if ((harpT -= dt) <= 0) { harpT = R(6, 14); harp(AC.currentTime + 0.05, CHORDS[ci]); }
 }
-SS.music = on => { musicOn = on; try { localStorage.setItem('eden.music', on ? 'on' : 'off'); } catch (e) {}
+SS.music = on => { musicOn = on; try { localStorage.setItem('eden.tunes', on ? 'on' : 'off'); } catch (e) {}
   if (musicBus) musicBus.gain.setTargetAtTime(on ? 1 : 0, AC.currentTime, 0.4); if (btn) btn.classList.toggle('off', !on); };
 let btn = null;
 function makeButton() {

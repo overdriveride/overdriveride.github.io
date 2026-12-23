@@ -47,7 +47,7 @@ const KEY = 'eden.owls';
 const found = new Set((() => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; } })());
 const OWLS = [];
 let eyeTex = null;
-function hoot(k = 1, when = 0) { if (typeof AC === 'undefined' || !AC) return; const t = AC.currentTime + when, d = out(0.35 * k);
+function hoot(k = 1, when = 0) { if (typeof AC === 'undefined' || !AC) return; const t = AC.currentTime + when, d = out(0.35 * k); if (window.WILD && WILD.say('owl', d, 1, t)) return;
   for (const [s, f, l] of [[0, 420, 0.22], [0.32, 400, 0.5]]) { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.setValueAtTime(f, t + s); o.frequency.linearRampToValueAtTime(f * 0.9, t + s + l);
     g.gain.setValueAtTime(0.0001, t + s); g.gain.exponentialRampToValueAtTime(0.3, t + s + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + s + l); o.connect(g); g.connect(d); o.start(t + s); o.stop(t + s + l + 0.05); } }
 function setupOwls() {

@@ -40,7 +40,7 @@ function grow(dt) {
 LU.start = s => { LU.t = s; LU.eaten++; said = SAY.findIndex(q => q[0] >= s); if (said < 0) said = SAY.length; make(); hum(); if (scar) scar.visible = false; };
 
 /* ---- a slow chord under it all ---- */
-function hum() { if (!audio() || drone) return; const t = AC.currentTime, d = out(0.0001); d.gain.setValueAtTime(0.0001, t); d.gain.exponentialRampToValueAtTime(0.07, t + 8); const L = []; for (const f of [110, 164.8, 220.6, 277.2, 415.3]) { const o = AC.createOscillator(), l = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.value = f; l.frequency.value = 0.05 + f / 4000; g.gain.value = f * 0.012; l.connect(g); g.connect(o.frequency); o.connect(d); o.start(t); l.start(t); L.push(o, l); } drone = {d, L}; }
+function hum() { if (!audio() || drone || !(window.SOUNDSCAPE && SOUNDSCAPE.musical)) return; const t = AC.currentTime, d = out(0.0001); d.gain.setValueAtTime(0.0001, t); d.gain.exponentialRampToValueAtTime(0.07, t + 8); const L = []; for (const f of [110, 164.8, 220.6, 277.2, 415.3]) { const o = AC.createOscillator(), l = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.value = f; l.frequency.value = 0.05 + f / 4000; g.gain.value = f * 0.012; l.connect(g); g.connect(o.frequency); o.connect(d); o.start(t); l.start(t); L.push(o, l); } drone = {d, L}; }
 function hush() { if (!drone) return; const {d, L} = drone, t = AC.currentTime; drone = null; d.gain.cancelScheduledValues(t); d.gain.setValueAtTime(Math.max(0.0001, d.gain.value), t); d.gain.exponentialRampToValueAtTime(0.0001, t + 4); for (const o of L) o.stop(t + 4.2); }
 
 /* ---- the pass over the picture ---- */

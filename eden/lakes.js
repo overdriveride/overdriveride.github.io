@@ -165,8 +165,7 @@ function ringsThink(dt) { for (const r of rings) if (r.life > 0) { r.life -= dt 
 function heard(x, z, far) { const d = Math.hypot(x - me.x, z - me.z); return d < far ? Math.pow(1 - d / far, 1.5) : 0; }
 function splash(x, z, v) { const k = heard(x, z, 30) * v; if (!k || typeof AC === 'undefined' || !AC) return; const t = AC.currentTime, d = out(k);
   hiss(t, 0.25, 1800, 0.8, 0.5, d); hiss(t + 0.05, 0.35, 700, 1, 0.3, d); }
-function plip(x, z) { const k = heard(x, z, 18) * 0.25; if (!k || typeof AC === 'undefined' || !AC) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(), d = out(k);
-  o.frequency.setValueAtTime(900, t); o.frequency.exponentialRampToValueAtTime(1800, t + 0.06); g.gain.setValueAtTime(0.5, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.1); o.connect(g); g.connect(d); o.start(t); o.stop(t + 0.12); }
+function plip(x, z) { const k = heard(x, z, 18) * 0.25; if (!k || typeof AC === 'undefined' || !AC) return; hiss(AC.currentTime, 0.16, 1100, 0.7, 0.3, out(k)); }      // a small wash of water, not a note
 /* ---- turtles ---- */
 function makeTurtle(p) {
   const g = new T.Group(), shellM = new T.MeshStandardMaterial({color: '#4f5a2e', roughness: 0.7}), skinM = new T.MeshStandardMaterial({color: '#7a7a4a', roughness: 0.8});

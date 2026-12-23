@@ -67,7 +67,7 @@ const KEY = 'eden.crystals', SEVEN = [];
 const found = new Set((() => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; } })());
 const haloTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
   g.addColorStop(0, 'rgba(255,255,255,0.9)'); g.addColorStop(0.3, 'rgba(255,255,255,0.35)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); })();
-function chime(k, base = 523) { if (typeof AC === 'undefined' || !AC) return; const t = AC.currentTime, d = out(0.3 * k);
+function chime(k, base = 523) { if (typeof AC === 'undefined' || !AC) return; const t = AC.currentTime, d = out(0.3 * k); if (!(window.SOUNDSCAPE && SOUNDSCAPE.musical)) { hiss(t, 0.12, 2400, 1.5, 0.35, d); return; }      // a chip of stone
   [1, 1.5, 2, 2.5, 3].forEach((m, i) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.value = base * m; g.gain.setValueAtTime(0.0001, t + i * 0.07); g.gain.exponentialRampToValueAtTime(0.18 / (i + 1), t + 0.02 + i * 0.07); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.6 + i * 0.07); o.connect(g); g.connect(d); o.start(t + i * 0.07); o.stop(t + 2.8 + i * 0.07); }); }
 function take(c) {
   audio();
@@ -143,11 +143,7 @@ function batsThink(dt, t, dHollow) {
     W.makeRotationZ(-flap); batWingL.setMatrixAt(i, M.clone().multiply(W));
   });
   batBody.instanceMatrix.needsUpdate = batWingR.instanceMatrix.needsUpdate = batWingL.instanceMatrix.needsUpdate = true;
-  if (roused > 0 && typeof AC !== 'undefined' && AC && rnd() < dt * 5 && dHollow < 30) squeak(Math.max(0.05, 1 - dHollow / 30));
 }
-function squeak(k) { const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(), f = R(5200, 8200);
-  o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 0.6, t + 0.05); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.05 * k, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
-  o.connect(g); g.connect(out(1)); o.start(t); o.stop(t + 0.08); }
 
 /* ---- the dark side: the light fails as you go behind the peaks ---- */
 let base = null, lights = [], hum = null;
@@ -168,7 +164,7 @@ function applyDark(k, t) {
   lights.forEach((l, i) => { l.intensity = k * (0.8 + 0.2 * Math.sin(t * 1.3 + i)); });
   if (typeof AC !== 'undefined' && AC) {                // the crystals hum, low, when the light has gone
     if (!hum) { hum = AC.createGain(); hum.gain.value = 0; hum.connect(out(1)); [110, 110.7, 164.8, 220.4].forEach((f, i) => { const o = AC.createOscillator(); o.type = 'sine'; o.frequency.value = f; const g = AC.createGain(); g.gain.value = [0.5, 0.5, 0.25, 0.15][i]; o.connect(g); g.connect(hum); o.start(); }); }
-    hum.gain.setTargetAtTime(HELL.in ? 0 : k * 0.035, AC.currentTime, 0.4);
+    hum.gain.setTargetAtTime(HELL.in || !(window.SOUNDSCAPE && SOUNDSCAPE.musical) ? 0 : k * 0.035, AC.currentTime, 0.4);
   }
 }
 
