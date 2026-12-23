@@ -723,6 +723,7 @@ const CAST = [
   {k: 'duck', h: 0.4, at: [4.5, -35], r: 80, y: WATER_Y - 0.08, swim: 1},
   {k: 'duck', h: 0.36, at: [-7, -36], r: 160, y: WATER_Y - 0.08, swim: 1},
   {k: 'rabbit', h: 0.33, at: [4.3, 8.9], r: -60},
+  {k: 'rabbit', name: 'The white rabbit', h: 0.5, at: [-8.4, 13.4], r: 60},      // quest.js
   // the forests: the araucaria highland, and the plateau of Socotra with its beach
   {k: 'playdeer', name: 'A deer of the araucarias', h: 1.35, at: [-68, 4], r: 60, tint: '#e6cdb0'}, {k: 'playdeer', h: 1.0, at: [-69.5, 6], r: 100, tint: '#f6e6d2'}, {k: 'playdeer', h: 1.3, at: [-91, 7], r: 200, tint: '#dcbc98'},
   {k: 'magpie', name: 'The blue jay of the pines', h: 0.46, tint: '#6f9cf0', at: [-66, -7], r: 40}, {k: 'magpie', h: 0.42, tint: '#6f9cf0', at: [-71, 9.5], r: 160}, {k: 'magpie', h: 0.44, tint: '#6f9cf0', at: [-88, 1], r: 250}, {k: 'magpie', h: 0.41, tint: '#6f9cf0', at: [-76, -26], r: 20},
@@ -2948,6 +2949,7 @@ function respectKneel(dt) {                              // 0 standing … 1 kne
   return k * k * (3 - 2 * k);
 }
 function greet() {
+  if (window.QUEST && QUEST.skip && QUEST.skip()) return;      // in the middle of a conversation: go on
   if (!nearest) return;
   if (nearest.door) { nearest.door(); return; }
   if (nearest.use) { nearest.use(); return; }
@@ -3052,19 +3054,19 @@ renderer.setAnimationLoop(() => {
   if (window.FOUNTAINS && FOUNTAINS.tick) FOUNTAINS.tick(dt, clock.elapsedTime); if (window.SOUNDSCAPE) SOUNDSCAPE.tick(dt, clock.elapsedTime); if (window.LAKES) LAKES.tick(dt, clock.elapsedTime); if (window.MUSHROOMS) MUSHROOMS.tick(); if (window.FRENCHGARDEN) FRENCHGARDEN.tick(dt); if (window.DAYNIGHT) DAYNIGHT.tick(dt, clock.elapsedTime); if (window.MOUNTAINS) MOUNTAINS.tick(dt, clock.elapsedTime); if (window.NIGHTGLOW) NIGHTGLOW.tick(dt, clock.elapsedTime); if (window.FALL) FALL.tick(dt, clock.elapsedTime); if (window.FEVER) FEVER.tick(dt, clock.elapsedTime); if (window.DUSK) DUSK.tick(dt, clock.elapsedTime); if (window.PERF) PERF.tick(dt); if (window.TEXLOD) TEXLOD.tick(dt); if (window.GAIT) GAIT.tick(dt); if (window.HAND) HAND.tick(dt, clock.elapsedTime); if (window.BEASTS) BEASTS.tick(dt); if (window.OMEN) OMEN.tick(dt, clock.elapsedTime); if (window.STRANGE) STRANGE.tick(dt, clock.elapsedTime); if (window.BAY) BAY.tick(dt, clock.elapsedTime); if (window.MOUNTS) MOUNTS.tick(); if (window.PASTURE) PASTURE.tick(dt); if (window.LUCID) LUCID.tick(dt); if (window.ARGAN) ARGAN.tick(dt); if (window.BEACH) BEACH.tick(dt, clock.elapsedTime); if (window.CLOCK) CLOCK.tick(dt); if (window.CAVE) CAVE.tick(dt, clock.elapsedTime); if (window.SUPPLE) SUPPLE.tick(dt); if (QUALITY.tick) QUALITY.tick(dt); if (window.CONSTELLATIONS) CONSTELLATIONS.tick(dt, clock.elapsedTime); if (window.ARAUCARIA) ARAUCARIA.tick(dt, clock.elapsedTime); if (window.SANCTUARY) SANCTUARY.tick(dt, clock.elapsedTime); if (window.HEAVEN) HEAVEN.tick(dt, clock.elapsedTime);   // jets, pink fountains, the waterfall (fountains.js)
   if (window.EARTHGATE && EARTHGATE.tick) EARTHGATE.tick(dt, clock.elapsedTime);   // the path and gate to Earth (earthgate.js)
   if (window.SOCOTRA && SOCOTRA.tick) SOCOTRA.tick(dt);   // the far Socotra forest (socotra.js)
-  if (window.MANGROVE) MANGROVE.tick(dt, clock.elapsedTime); if (window.TIGERS) TIGERS.tick(dt);   // mangrove.js, tigers.js
+  if (window.MANGROVE) MANGROVE.tick(dt, clock.elapsedTime); if (window.TIGERS) TIGERS.tick(dt); if (window.QUEST) QUEST.tick(dt);   // mangrove.js, tigers.js
   if (window.WADI_SCENE && WADI_SCENE.tick) WADI_SCENE.tick(dt);   // the wadi in the back hills (wadi.js)
   if (window.MOBILE && MOBILE.tick) MOBILE.tick(dt);   // touch controls (mobile.js)
   // who is near
   nearest = null; let best = 1e9;
   for (const n of named) {
-    const d = Math.hypot(n.g.position.x - me.x, n.g.position.z - me.z) - n.r;
+    const d = Math.hypot(n.g.position.x - me.x, n.g.position.z - me.z) - n.r - (n.first || 0);      // first: the one you are looking for comes before the others (quest.js)
     if (d < 4 && d < best) { best = d; nearest = n; }
   }
   const nb = $('#near');
   if (nearest) {
     const talk = people.some(p => p.g === nearest.g);
-    nb.textContent = nearest.name + (talk ? '  ·  E to greet' + (nearest.name === 'God' ? '  ·  F to pay respects' : '') : nearest.mount ? MOUNTS.hint(nearest) : U && nearest.g === U.g ? (U.riding ? '  ·  R to climb down' : '  ·  E to pet' + ((U.pets || 0) >= 2 ? '  ·  R to ride' : '')) : '');
+    nb.textContent = nearest.name + (talk ? '  ·  E to greet' + (nearest.name === 'God' ? '  ·  F to pay respects' : '') : nearest.mount ? MOUNTS.hint(nearest) : U && nearest.g === U.g ? (U.riding ? '  ·  R to climb down' : '  ·  E to pet' + ((U.pets || 0) >= 2 ? '  ·  R to ride' : '')) : nearest.hint || '');
     nb.hidden = false;
   } else nb.hidden = true;
   updateDetail();
@@ -3111,6 +3113,7 @@ renderer.setAnimationLoop(() => {
 <script src="araucaria.js"></script>
 <script src="mangrove.js"></script>
 <script src="tigers.js"></script>
+<script src="quest.js"></script>
 <script src="sanctuary.js"></script>
 <script src="heaven.js"></script>
 <script src="soundscape.js"></script>

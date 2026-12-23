@@ -109,7 +109,7 @@ MB.tick = dt => {
   const say2 = t => window.LANG ? LANG.tr(t) : t, pt = window.LANG && LANG.get() === 'pt';
   stick.dataset.t = pt ? say2(riding ? 'Steer' : 'Walk') : riding ? 'Steer' : 'Walk'; lookSign.dataset.t = pt ? say2('Look') : 'Look';
   const atU = n && U && n.g === U.g;
-  btns.KeyE.innerHTML = riding ? 'Use' : atU || (n && n.mount) ? 'Pet' : n ? (n.use ? 'Use' : 'Greet') : 'Use';
+  btns.KeyE.innerHTML = riding ? 'Use' : atU || (n && n.mount) ? 'Pet' : n ? (n.hint ? 'Listen' : n.use && !n.talk ? 'Use' : 'Greet') : 'Use';
   btns.KeyR.classList.toggle('hot', !!nearU && !riding);      // it trusts you: the Ride button glows
 };
 
@@ -119,7 +119,7 @@ const WORDS = [
   [/Press R to climb on\./, 'Tap Ride to climb on.'], [/E to pet/, 'Pet'], [/R to ride/, 'Ride'], [/R to climb down/, 'Climb down'],
   [/[Pp]ress F to pay respects/, 'press Pay respects'], [/[Pp]ress M to hum/, 'press Hum to hum'], [/[Hh]old Space to dive/, 'hold Dive to dive'],
   [/\bEsc to /, 'Back to '],
-  [/E to greet/, 'tap to greet'], [/F to pay respects/, 'Pay respects'], [/hold E to/, 'hold Use to'], [/\bE to /, 'Use to '],
+  [/E to greet/, 'tap to greet'], [/E to listen/, 'tap to listen'], [/F to pay respects/, 'Pay respects'], [/hold E to/, 'hold Use to'], [/\bE to /, 'Use to '],
   [/\bPress E\b/, 'Press Use'], [/\bE again\b/, 'Use again'], [/press E where/, 'press Use where']];
 MB.words = v => { for (const [a, b] of WORDS) v = v.replace(a, b); return v; };   // lang.js rewords before it translates
 const fix = el => { for (const t of el.querySelectorAll ? [el, ...el.querySelectorAll('*')] : [el]) for (const c of t.childNodes) if (c.nodeType === 3) {

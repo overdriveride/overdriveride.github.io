@@ -6,12 +6,15 @@
    At the shrine near God you can give fruit back: lighter, but weaker.
    Loaded after the page's main script, so it uses that script's globals (T, me, named, say, HELL, goHell …). ---------- */
 (() => {
-const G = window.GAME = {sin: +(Q.get('sin') || 0), need: 3, max: 8, speedK: 1, broken: false, hunt: false,
+// for now the garden is played without gluttony: fruit is only fruit, no meter, no shrine, no thorns (?gula brings it all back)
+const OFF = !Q.has('gula') && !Q.has('sin');
+const G = window.GAME = {off: OFF, sin: +(Q.get('sin') || 0), need: 3, max: 8, speedK: 1, broken: false, hunt: false,
   dread: 0, pry: 0, eaten: 0, deaths: 0, peak: 0, cine: null, end: null, t0: 0};
 const SIN_POWER = ['', 'Your arms feel strong.', 'Juice runs down your chin. You feel stronger, and heavier.',
   'Strong enough to tear through thorns now. Your belly is tight as a drum.', 'Your fingers are swelling, red and seedy.',
   'Every step is an effort. The sweetness will not leave your mouth.', 'You can smell yourself: overripe fruit.',
   'You are very strong, and very slow.', 'You are more fruit than person.'];
+const TASTE = ['Sweet, and still warm from the sun.', 'It tastes the way its colour looks.', 'Juice runs down your chin. No one minds.', 'It tastes like something you once knew the name of.', 'By tomorrow it will have grown back.'];
 const STAGE = ['Unspoilt', 'Peckish', 'Sated', 'Full', 'Swollen', 'Heavy', 'Overripe', 'Bloated', 'Rotting sweet'];
 
 /* ---------- the screen: a gluttony meter, the body's state, the tint of what you have eaten ---------- */
@@ -42,8 +45,9 @@ hud.innerHTML = '<h2>Gluttony</h2><div class="cells">' + Array.from({length: G.m
 const tint = document.createElement('div'); tint.id = 'tint';
 const card = document.createElement('div'); card.id = 'endcard'; card.hidden = true;
 document.body.append(tint, hud, card);
-$('#help').innerHTML += ' <kbd>E</kbd> by a fruit tree or plant to eat its fruit. Thorns seal the dark door: only the strong get through.';
+$('#help').innerHTML += ' <kbd>E</kbd> by a fruit tree or plant to eat its fruit.' + (OFF ? '' : ' Thorns seal the dark door: only the strong get through.');
 function drawHud() {
+  hud.style.display = OFF && !G.hunt ? 'none' : ''; for (const s of ['h2', '.cells', '.st', '.pw']) hud.querySelector(s).style.display = OFF ? 'none' : '';
   hud.querySelectorAll('.cells i').forEach((c, i) => c.classList.toggle('on', i < G.sin));
   hud.querySelector('.st').textContent = STAGE[G.sin] + (G.sin < G.need ? ` · ${G.need - G.sin} more to tear the thorns` : ' · strong enough to go down');
   hud.querySelector('.pw').textContent = `Strength ${G.sin} · speed ${Math.round(G.speedK * 100)}%`;
@@ -51,6 +55,7 @@ function drawHud() {
 }
 G.setSin = n => setSin(n); G.FRUIT_M = () => M; G.startHunt = () => startHunt();   // fall.js: the expulsion                                // the feast (heaven.js) feeds this too
 function setSin(n) {
+  if (OFF) n = 0;
   G.sin = Math.max(0, Math.min(G.max, n)); G.peak = Math.max(G.peak, G.sin);
   G.speedK = 1 - 0.065 * G.sin;                           // each fruit: stronger, and slower
   drawHud();
@@ -185,6 +190,7 @@ function eat(pl) {
   if (!f) { say(PLANT[pl.kind].name.replace(/^An? /, 'The '), 'There is nothing left on it.', 2500); return; }
   if (G.sin >= G.max) { say('Gluttony', 'You cannot fit another bite.', 3000); return; }
   f.gone = 0.001; label(pl);
+  if (OFF) { G.eaten++; crunch(); say(PLANT[pl.kind].what, TASTE[G.eaten % TASTE.length], 4000); return; }
   G.eaten++; setSin(G.sin + 1); crunch(); G.shake = 0.5;
   say(PLANT[pl.kind].what, SIN_POWER[G.sin] + `<br><small>Strength ${G.sin} · speed ${Math.round(G.speedK * 100)}%</small>`, 4500);
 }
@@ -297,17 +303,17 @@ function showEnd(won) {
   card.innerHTML = won
     ? `<h2>You climbed out</h2><p>You squeezed through the crack into the grey light, ${G.sin > G.need ? 'heavy with fruit, ' : ''}and the Prince's beak closed on nothing.</p>`
     : `<h2>Digested</h2><p>The Prince swallowed you whole. The acid took the fruit, and then the rest. What came out fell into the pit.</p>`;
-  card.innerHTML += `<p><small>Gluttony ${G.sin} · fruit eaten ${G.eaten} · times eaten by the Prince ${G.deaths} · ${secs}s in hell</small></p><p><kbd>E</kbd> to wake in Eden</p>`;
+  card.innerHTML += `<p><small>${OFF ? '' : `Gluttony ${G.sin} · `}fruit eaten ${G.eaten} · times eaten by the Prince ${G.deaths} · ${secs}s in hell</small></p><p><kbd>E</kbd> to wake in Eden</p>`;
   card.hidden = false; G.end = {won}; G.hunt = false; tint.style.opacity = 0; drawHud();
 }
 function backToEden() {
   card.hidden = true; G.cine = null; G.end = null; tint.style.opacity = 0;
   goHell(false, true); $('#fade').style.opacity = 1;
   me.x = -4.8; me.z = 6.2; me.yaw = Math.atan2(4.8, -3) + Math.PI; me.pitch = -0.08;
-  setSin(0); G.broken = false; growFruits();
+  setSin(0); G.broken = OFF; growFruits();
   if (bramble) { bramble.g.visible = true; bramble.g.scale.setScalar(1); bramble.g.rotation.x = 0; bramble.t = -1; }
-  edenDoor.name = 'A small dark door, sealed by thorns';
-  setTimeout(() => { $('#fade').style.opacity = 0; say('Eden', 'You wake beside the shrine. The garden has grown its fruit again, and the thorns have closed over the door.', 6000); }, 300);
+  edenDoor.name = OFF ? 'A small dark door  ·  E to go down' : 'A small dark door, sealed by thorns';
+  setTimeout(() => { $('#fade').style.opacity = 0; say('Eden', OFF ? 'You wake in the grass. The garden has grown its fruit again.' : 'You wake beside the shrine. The garden has grown its fruit again, and the thorns have closed over the door.', 6000); }, 300);
 }
 
 /* ---------- every frame, after the page has placed the camera ---------- */
@@ -316,8 +322,8 @@ G.tick = (dt, t) => {
   if (!G.ready) {
     edenDoor = named.find(n => n.door && n.g.position.z < HZ / 2); hellDoor = named.find(n => n.door && n.g.position.z > HZ / 2);
     if (!edenDoor || !hellDoor) return;
-    G.ready = true; plantFruits(); shrine = makeShrine(); bramble = makeBramble(edenDoor); setSin(G.sin);
-    if (Q.has('broken')) { G.broken = true; bramble.g.visible = false; }
+    G.ready = true; plantFruits(); if (OFF) G.broken = true; else { shrine = makeShrine(); bramble = makeBramble(edenDoor); } setSin(G.sin);
+    if (Q.has('broken') && bramble) { G.broken = true; bramble.g.visible = false; }
     edenDoor.name = G.broken ? 'A small dark door  ·  E to go down' : 'A small dark door, sealed by thorns';
     const down = edenDoor.door;
     edenDoor.door = () => {

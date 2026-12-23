@@ -52,7 +52,7 @@ function serpentThink(dt) {
   const idle = Math.sin(t * 0.9) * 0.35 + Math.sin(t * 2.3) * 0.12;
   S.sway = damp(S.sway, (1 - S.look) * idle + S.look * Math.max(-1, Math.min(1, -toYou)) + S.look * Math.sin(t * 3) * 0.05, 4, dt);
   let lunge = 0;
-  if (d < 4.5) {                                        // too close: it rears back and strikes
+  if (d < 4.5 && !(window.QUEST && QUEST.calm)) {        // too close: it rears back and strikes
     S.next -= dt;
     if (S.next <= 0 && S.strike < 0) { S.strike = 0; hissSound(1); }
   } else S.next = Math.max(S.next, 1.5);

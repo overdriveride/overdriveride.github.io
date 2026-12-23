@@ -260,7 +260,7 @@ function eatFeast() {
   feast.grow = Math.min(1.8, feast.grow + 0.12); for (const f of feast.fruit) f.scale.setScalar(feast.grow);   // the more you take, the more there is
   tone(330, 0.3, 0.08, 'triangle'); tone(495, 0.4, 0.06, 'triangle', 0.08);
   const lines = ['You eat. Where you took, the dish is full again, and fuller.', 'Sweet, and sweeter. The fruit on the table is bigger than it was.', 'No one is watching. No one needs to.', 'The table never empties. That should frighten you more than it does.'];
-  say('The feast', lines[Math.min(lines.length - 1, Math.floor(feast.grow * 5 - 5))] + `<br><small>Gluttony ${G.sin}</small>`, 4500);
+  say('The feast', lines[Math.min(lines.length - 1, Math.floor(feast.grow * 5 - 5))] + (G.off ? '' : `<br><small>Gluttony ${G.sin}</small>`), 4500);
 }
 
 /* ---- the Reliquary Horizon: gates beyond the mountains, rising tier on tier ---- */
