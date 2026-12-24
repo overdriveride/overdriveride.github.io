@@ -332,7 +332,7 @@ const PT = {
   "You have nothing to give back. The water is still and clear.": "Você não tem nada a devolver. A água está parada e límpida.",
   "You kneel and give back a fruit. You are lighter, and weaker.": "Você se ajoelha e devolve uma fruta. Está mais leve, e mais fraco.",
   "A crack of daylight": "Uma fresta de luz do dia",
-  "One by one, the souls raise the ladder to the Prince’s chair. At the top, his beak opens.": "Uma a uma, as almas erguem a escada até a cadeira do Príncipe. No alto, o bico dele se abre.",
+  "One by one, the souls climb the ladder to the Prince’s chair. At the top, his beak opens.": "Uma a uma, as almas sobem pela escada até a cadeira do Príncipe. No alto, o bico dele se abre.",
   "The door slams shut behind you. Somewhere above, the Prince sniffs the air. Find the crack of daylight beyond his chair.": "A porta bate atrás de você. Em algum lugar acima, o Príncipe fareja o ar. Encontre a fresta de luz além da cadeira dele.",
   "The door slams shut. The Prince turns his head: he can smell every fruit you ate. Find the crack of daylight beyond his chair, fast.": "A porta bate. O Príncipe vira a cabeça: ele sente o cheiro de cada fruta que você comeu. Encontre a fresta de luz além da cadeira dele, rápido.",
   "It has sealed itself behind you. There must be another way out.": "Ela se fechou atrás de você. Deve haver outra saída.",

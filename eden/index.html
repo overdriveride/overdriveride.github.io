@@ -1703,7 +1703,7 @@ function goHell(inside, now) {
       if (Q.has('hz')) { me.x = HX + +Q.get('hx'); me.z = HZ + +Q.get('hz'); me.yaw = +Q.get('hyaw') * Math.PI / 180; me.pitch = +(Q.get('hp') || 0.1); }   // ?hx=&hz=&hyaw=: look from elsewhere
     } else { me.x = 6.2; me.z = 8.6; me.yaw = Math.atan2(7.5 - 6.2, 6.5 - 8.6) + Math.PI; me.pitch = -0.04; }
     hellDrone(inside); $('#title').textContent = inside ? 'Hell' : 'Eden';
-    if (inside) say('Hell', 'One by one, the souls raise the ladder to the Prince’s chair. At the top, his beak opens.', 4500);
+    if (inside) say('Hell', 'One by one, the souls climb the ladder to the Prince’s chair. At the top, his beak opens.', 4500);
     fade.style.opacity = 0;
   };
   if (now) { swap(); return; }
@@ -1738,7 +1738,7 @@ function makeLadder(P) {
   for (let i = 1; i < RUNGS; i++) beam(rung, tread, 0, i * pitch).rotation.z = FLAT;
   foot.updateMatrixWorld(true);
   return {foot, rails, length, pitch, yaw: foot.rotation.y + Math.PI + SOUL_FACE,
-    pickup: foot.localToWorld(new T.Vector3(0, -0.066, length + 0.16))};
+    pickup: foot.localToWorld(new T.Vector3(0, -0.066, length + 0.16)), start: foot.localToWorld(new T.Vector3(0, -0.066, 0.21)), up: false};
 }
 function walkSoul(q, target, speed, dt) {
   const g = q.g, dx = target.x - g.position.x, dz = target.z - g.position.z, dist = Math.hypot(dx, dz);
@@ -1756,7 +1756,11 @@ function walkSoul(q, target, speed, dt) {
 }
 function ladderThink(q, L, dt) {
   const g = q.g;
-  if (q.state === 'approach') {
+  if (q.state === 'approach' && L.up) {                     // it has stood there since the first soul raised it: walk up to it, turn to it, climb
+    if (q.turning === undefined) { if (walkSoul(q, L.start, 1.25, dt) < 0.04) { q.turning = 0; q.startYaw = q.yaw; q.sp = 0; } return; }
+    q.turning += dt; const da = L.yaw - q.startYaw; q.sp = 0; q.yaw = q.startYaw + smooth(0, 0.5, q.turning) * Math.atan2(Math.sin(da), Math.cos(da)); g.rotation.set(0, q.yaw, 0);
+    if (q.turning >= 0.5) { q.turning = undefined; q.state = 'climb'; q.t = 0; q.step = 0; q.crouch = 0; q.grip = L.length - 0.16; }
+  } else if (q.state === 'approach') {
     if (walkSoul(q, L.pickup, 1.25, dt) < 0.04) {
       q.state = 'raise'; q.t = 0; q.sp = 0; q.crouch = 0; q.grip = L.length - 0.16;
       q.startYaw = q.yaw; hellSound('wood');
@@ -1776,7 +1780,7 @@ function ladderThink(q, L, dt) {
     const da = L.yaw - q.startYaw;
     q.yaw = q.startYaw + bend * Math.atan2(Math.sin(da), Math.cos(da));
     g.rotation.set(0, q.yaw, 0);
-    if (q.t >= 6.5) { q.state = 'climb'; q.t = 0; q.step = 0; hellSound('wood'); }
+    if (q.t >= 6.5) { L.up = true; L.rails.rotation.x = LEAN; q.state = 'climb'; q.t = 0; q.step = 0; hellSound('wood'); }
   } else if (q.state === 'climb') {
     // A planted foot bears the weight until the other one reaches its rung.
     const step = Math.min(STEPS, q.t / 0.42), n = Math.floor(step);
@@ -1794,13 +1798,9 @@ function ladderThink(q, L, dt) {
   }
 }
 
-// The ladder alone slips away from the stationary throne after the gulp.
+// Once raised, the ladder keeps leaning on the throne for everyone who comes after: he only takes a breath.
 function releaseLadder(P, dt) {
-  const t = P.t, slip = cl01(t / 1.25);
-  const bounce = t <= 1.25 ? 0 : Math.abs(Math.sin(15*(t-1.25))) * Math.exp(-7*(t-1.25));
-  P.ladder.rails.rotation.x = LEAN + (FLAT - LEAN) * slip * slip - 0.09 * bounce;
-  if (t >= 1.25 && t - dt < 1.25) hellSound('wood');
-  if (t >= 1.85) { P.ladder.rails.rotation.x = FLAT; P.state = 'digest'; P.t = 0; }
+  if (P.t >= 0.6) { P.state = 'digest'; P.t = 0; }
 }
 // The little birds emerge in pairs, following the three snaps of the bill.
 const BITES = [0.48, 1.28, 2.22];
