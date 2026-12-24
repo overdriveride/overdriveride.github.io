@@ -54,7 +54,7 @@ function trunks() {
   const box = WL.box = new Map(); for (const p of posts) { const k = Math.floor(p[0] / 4) + ',' + Math.floor(p[1] / 4); box.has(k) ? box.get(k).push(p) : box.set(k, [p]); }
 }
 /* people and the big animals: [kind, how far round the middle] */
-const BODY = {god: 0.4, adam: 0.35, eve: 0.35, elephantwalk: 1.25, giraffe: 0.6, bearwalk: 0.6, lionwalk: 0.55, cowwalk: 0.6, sheepwalk: 0.4, pigwalk: 0.4, boarwalk: 0.5, unicorn: 0.45, horse: 0.45, stagwalk: 0.45, alligator: 0.5, tiger: 0.5, whitedeer: 0.35, sealbeast: 0.45, crowntoad: 0.4, eyecat: 0.35};
+const BODY = {god: 0.4, adam: 0.35, eve: 0.35, elephantwalk: 1.25, giraffe: 0.6, bearwalk: 0.6, lionwalk: 0.55, cowwalk: 0.6, sheepwalk: 0.4, pigwalk: 0.4, boarwalk: 0.5, unicorn: 0.45, horse: 0.45, stagwalk: 0.45, alligator: 0.5, tiger: 0.5, camel: 0.75, whitedeer: 0.35, sealbeast: 0.45, crowntoad: 0.4, eyecat: 0.35};
 let bodies = [], count = 0;
 const gather = () => { bodies = []; for (const k in BODY) for (const g of KIND[k] || []) bodies.push([g, BODY[k] * Math.min(1, (g.userData.h || 2) / 1.2)]); };
 

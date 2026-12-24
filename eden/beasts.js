@@ -403,11 +403,11 @@ function herdOne(h, dt) {
   switch (h.act) {
     case 'flee': if (it.p.lie > 0.2) break; if (it.tx === null || h.stuck > 5) { h.stuck = 0; if (d < 26) bolt(h); else choose(h, 'look'); } if (it.v > 3.4 && Math.random() < dt * 0.6) leap(it, rnd(2.2, 3.2)); if (t > 20 && d > 14) choose(h, 'look'); break;
     case 'drink': { const q = Math.hypot(h.home[0] - it.x, h.home[1] - it.z); if (q > 0.7 && it.tx === null) go(it, ...h.home, h.v); if (it.tx === null) { it.face = h.face; const down = Math.abs(wrap(h.face - it.yaw)) < 0.25 && (it.ph % 11) < 8.4 && t < h.len - 1.2; it.to.head = down ? 1.06 + Math.sin(it.ph * 5) * 0.02 : 0; it.to.look = down ? 0 : Math.sin(it.ph * 1.1) * 0.4; } break; }
-    case 'call': it.to.head = t > 0.3 && t < h.len - 1 ? -0.3 : 0; if (t > 0.8 && !h.n) { h.n = 1; ({cow: moo, calfling: moo, sheep: baa, lamb: baa}[h.kind] || grunt)(it, h.ma ? 1.7 : 1); } break;
+    case 'call': it.to.head = t > 0.3 && t < h.len - 1 ? -0.3 : 0; if (t > 0.8 && !h.n) { h.n = 1; ({cow: moo, calfling: moo, sheep: baa, lamb: baa}[h.kind] || h.voice || grunt)(it, h.ma ? 1.7 : 1); } break;
     case 'dung': { it.lift = t > 0.3 && t < h.len - 2 ? 1 : 0; it.to.look = Math.sin(t * 0.6) * 0.25; if (window.PASTURE && t > 2 + h.n * 0.45 && h.n < 6) { h.n++; const q = it.hip.z - it.L * 0.3; PASTURE.drop(it.x + Math.sin(it.yaw) * q, height(it.x, it.z) + it.hip.y * 0.95, it.z + Math.cos(it.yaw) * q); } break; }   // and a few seconds later … (pasture.js)
     case 'shake': it.to.head = 0.2 + Math.sin(t * 9) * 0.12; it.to.look = t < h.len - 0.8 ? Math.sin(t * 13) * 0.35 : 0; if (!h.n) { h.n = 1; huff(it, true); } break;
     case 'roam': if (still && (h.wait -= dt) <= 0) { h.wait = rnd(0.8, 3); walkOff(h, h.v * rnd(0.8, 1.15), h.r); } it.to.look = it.tx === null ? Math.sin(t * 0.8) * 0.4 : 0; it.to.head = h.ma ? 0 : 0.12; break;
-    case 'come': { const m = h.ma.it, q = Math.hypot(m.x - it.x, m.z - it.z); it.tx = m.x; it.tz = m.z; it.face = null; it.chase = true; it.want = h.v * (q > h.near + 3 ? 2 : 1.2); if (q < h.near + 1 || t > 25) choose(h, 'roam'); break; }
+    case 'come': { if (!h.ma) { choose(h, 'roam'); break; } const m = h.ma.it, q = Math.hypot(m.x - it.x, m.z - it.z); it.tx = m.x; it.tz = m.z; it.face = null; it.chase = true; it.want = h.v * (q > h.near + 3 ? 2 : 1.2); if (q < h.near + 1 || t > 25) choose(h, 'roam'); break; }
     case 'eat': if (big) { const T0 = it.trunk; it.to.head = 0.15; if (T0) { const k = t % 5; T0.tr = k < 2.4 ? 1 : 0; T0.tc = k > 2.6 && k < 4.6 ? 1.35 : 0; T0.ta = k > 2.6 && k < 4.6 ? -0.12 : 0; } }
       else { it.to.head = t < h.len - 1 ? 1 + Math.sin(it.ph * (rooter(h) ? 9 : 4)) * 0.05 : 0; it.to.bow = t < h.len - 1 && !h.long ? 0.33 : 0; it.to.look = Math.sin(t * 0.9) * 0.22; if (still && t > 3 && Math.random() < dt * 0.35) walkOff(h, h.v * 0.5, h.ma ? 1 : 2); if (rooter(h) && t > h.n * 4 + 1) { h.n++; grunt(it); } } break;
     case 'look': if (d < 16) { lookAt(it, me.x, me.z, 0.6); if (d < 9) it.face = toward(it, me.x, me.z); } else it.to.look = Math.sin(t * 0.7) * 0.5; if (it.trunk) it.trunk.ta = 0.35 + Math.sin(t * 1.3) * 0.12; break;
@@ -487,6 +487,7 @@ function setupHerd(K, all) { BS.all = all;
       h.dry = 1.05; while (h.dry > 0.85 && !onLand(it.x, it.z, h.dry)) h.dry -= 0.01; h.dry -= 0.01; }   /* those who live on the bank may walk along it */
     HERD.push(h); choose(h, kind === 'steed' ? 'drink' : 'eat'); h.t = rnd(0, 5);
     const n = named.find(q => q.g === g); if (n && !n.use && HLINES[kind]) { n.use = () => { say(n.name, HLINES[kind][0], 4500); choose(h, 'look'); }; } return h; };
+  BS.join = join; BS.DAYS = DAYS;                            // camels.js
   BS.late = (g, r, av, h) => join(g, DEER2, 'tame', r, 0.85, 0.72 * h, av);      // for those who come after the others (desert.js)
   for (const g of K.playdeer || []) if (g !== D2?.g && !(g.position.x > 62 || (g.position.x < -57 && g.position.z > -34))) { const n = named.find(q => q.g === g), tame = g.position.z > -40; join(g, DEER2, tame ? 'tame' : 'deer', tame ? 4 : 8, 0.85, 0.9); }
   for (const [k, o] of [['horse', HORSE], ['unicorn', UNI]]) for (const g of K[k] || []) { const n = named.find(q => q.g === g); if (n && / drinking$/.test(n.name)) join(g, o, 'steed', 8, 0.9); }
