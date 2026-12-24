@@ -1,5 +1,5 @@
 /* The harp of Hell, as Bosch painted it: it grows out of the soundhole of an upright lute, a black serpent binds the two, and a man is threaded on the
-   strings with his arms spread and his back to us. The instruments are built here, string by string; the man is the figure used for the souls.
+   strings with his arms spread. Bosch shows only his back; here he faces whoever comes, follows them with his eyes and begs to be taken down. The instruments are built here, string by string; the man is the figure used for the souls.
    Every string can sound (E), and he feels each one. Placed by the 'harpist' line of CAST in the main script, which also calls pose(). ---------- */
 (() => {
 const HH = window.HELLHARP = {err: null, g: null}, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), TAU = Math.PI * 2, N = 23, mixN = (a, b, k) => a + (b - a) * k;
@@ -62,16 +62,31 @@ function build() {
 /* the man: threaded on the strings, one arm along the pillar, the other out towards the far horn */
 const a1 = V(), a2 = V(), a3 = V(), q1 = new T.Quaternion(), q2 = new T.Quaternion(), q3 = new T.Quaternion(), MAN = 2.15;
 function aim(b, end, to) { b.updateWorldMatrix(true, true); b.getWorldPosition(a1); end.getWorldPosition(a2).sub(a1).normalize(); a3.copy(to).sub(a1).normalize(); q1.setFromUnitVectors(a2, a3); b.getWorldQuaternion(q2).premultiply(q1); b.parent.getWorldQuaternion(q3).invert(); b.quaternion.copy(q3.multiply(q2)); b.updateMatrixWorld(true); }
-HH.join = q => { const {g} = q, h = build(); h.position.copy(g.position); h.rotation.y = g.rotation.y; g.parent.add(h); h.add(g); g.position.set(0.3, 2.0, FRONT); g.rotation.set(0, 0, 0); g.scale.setScalar(1); q.k = MAN / q.h; g.scale.setScalar(q.k); g.quaternion.setFromEuler(new T.Euler(0, 0, -0.34)).multiply(new T.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.PI / 2)); HH.q0 = g.quaternion.clone();
-  if (q.idle) q.idle.setEffectiveWeight(0); if (q.walk) q.walk.setEffectiveWeight(0); if (q.shade) q.shade.visible = false; const s = HELL.shade.clone(); s.position.set(0.1, 0.02, -0.05); s.scale.set(2.6, 2, 1); h.add(s); const n = named.find(e => e.g === g); if (n) { n.g = h; n.r = 2; n.use = () => { play(); say('The harp', 'He is the tune. Whoever plays it, plays him.', 5000); }; } h.updateMatrixWorld(true); };
+HH.aim = aim;
+HH.join = q => { const {g} = q, h = build(); h.position.copy(g.position); h.rotation.y = g.rotation.y; g.parent.add(h); h.add(g); g.position.set(0.3, 2.0, FRONT); g.rotation.set(0, 0, 0); g.scale.setScalar(1); q.k = MAN / q.h; g.scale.setScalar(q.k); g.quaternion.setFromEuler(new T.Euler(0, 0, -0.34)).multiply(new T.Quaternion().setFromAxisAngle(V(0, 1, 0), -Math.PI / 2)); HH.q0 = g.quaternion.clone();
+  if (q.idle) q.idle.setEffectiveWeight(0); if (q.walk) q.walk.setEffectiveWeight(0); if (q.shade) q.shade.visible = false; const s = HELL.shade.clone(); s.position.set(0.1, 0.02, -0.05); s.scale.set(2.6, 2, 1); h.add(s); const n = named.find(e => e.g === g); if (n) { n.g = h; n.r = 2; n.use = () => { play(); say('The harp', 'He is the tune. Whoever plays it, plays him.', 5000); plea = 6.5; }; } h.updateMatrixWorld(true); };
+/* his gaze and his pleading */
+const BEG = ['You there. Please. Take me down.', 'Do not play it. Just loosen one string. Only one.', 'Everyone stops to listen. Nobody ever stops to help.', 'I only wanted to hear the music. Please. My arms.', 'Look at me. I am still a man. Help me.'];
+const gaze = V(), F = V(), D = V(), C = V(), hp = V(); let fl = null, seen = 0, reach = 0, plea = 0, begs = 0, close = false, begging = 0;
+function stare(q, h, d, dt) {
+  const H = q.bones.Head; H.getWorldPosition(hp); C.set(0, 0, 1).transformDirection(h.matrixWorld); seen += ((d < 17 ? 1 : 0) - seen) * (1 - Math.exp(-2.2 * dt)); H.getWorldQuaternion(q2); F.copy(fl).applyQuaternion(q2);
+  D.copy(camera.position).sub(hp).normalize(); const a = C.angleTo(D), most = 1.35; if (a > most) { a1.crossVectors(C, D); if (a1.lengthSq() < 1e-6) a1.set(0, 1, 0); D.copy(C).applyAxisAngle(a1.normalize(), most); }      // no neck turns further than this
+  D.lerp(F, 1 - seen).normalize(); if (!gaze.lengthSq()) gaze.copy(F); gaze.lerp(D, 1 - Math.exp(-4.5 * dt)).normalize(); q1.setFromUnitVectors(F, gaze); q2.premultiply(q1); H.parent.getWorldQuaternion(q3).invert(); H.quaternion.copy(q3.multiply(q2)); H.updateMatrixWorld(true); HH.off = F.copy(fl).applyQuaternion(H.getWorldQuaternion(q2)).angleTo(a1.copy(camera.position).sub(hp));
+}
+function beg(d, dt) {
+  begging = Math.max(0, begging - dt); reach += ((begging > 0 && d < 9 ? 1 : 0) - reach) * (1 - Math.exp(-2.5 * dt)); if (!HELL.in) return; const quiet = document.querySelector('#say').hidden; plea -= dt;
+  if (d < 7.5 && quiet && plea < 0 && !tune.length) { close = true; plea = 13 + Math.random() * 6; begging = 5; hurt = Math.min(1, hurt + 0.35); touch(Math.random() * N | 0, 0.25); say('The man on the harp', BEG[begs++ % BEG.length], 5200); }
+  else if (close && d > 12) { close = false; if (quiet) say('The man on the harp', 'No. Come back. Please, come back.', 4200); plea = 5; }
+}
 let hurt = 0, idle = 6, tune = [], was = 0;
 HH.pose = (q, t) => { try {
-  if (!HH.g) { if (!HELL.shade) return; HH.join(q); } const h = HH.g, B = q.bones, dt = Math.min(0.1, Math.max(0, t - was)); was = t; TIME.value = t; const d = Math.hypot(me.x - h.position.x, me.z - h.position.z); for (let i = 0; i < age.length; i++) age[i] += dt; if (d > 42) return;
+  if (!HH.g) { if (!HELL.shade) return; HH.join(q); } const h = HH.g, B = q.bones, dt = Math.min(0.1, Math.max(0, t - was)); was = t; TIME.value = t; const d = Math.hypot(me.x - h.position.x, me.z - h.position.z); for (let i = 0; i < age.length; i++) age[i] += dt; if (d > 42) return; beg(d, dt);
   while (tune.length && tune[0][0] <= t) touch(tune.shift()[1], 1); if ((idle -= dt) < 0) { idle = 2.5 + Math.random() * 5; touch(Math.random() * N | 0, d < 12 ? 0.35 : 0); } hurt *= Math.exp(-1.5 * dt);
-  const br = Math.sin(t * 1.7), w = hurt * Math.sin(t * 21); for (const n in q.rest) B[n].quaternion.copy(q.rest[n]); if (!B.Spine01) return; q.g.quaternion.copy(HH.q0); q.g.updateMatrixWorld(true); const W = (x, y, z) => h.localToWorld(V(x, y, z)), ax = V(0, 0, 1).transformDirection(h.matrixWorld), sx = V(1, 0, 0).transformDirection(h.matrixWorld);
-  bendBone(B.Spine01, ax, -0.13 + 0.02 * w); bendBone(B.Spine02, ax, -0.14 - 0.03 * w); bendBone(B.Spine01, sx, 0.05 + 0.03 * br + 0.09 * hurt); bendBone(B.Head, ax, -0.3 + 0.13 * Math.sin(t * 0.6) + 0.1 * w); bendBone(B.Head, sx, -0.36 + 0.06 * br + 0.5 * hurt);
-  const up = W(0.92 + 0.02 * w, 4.72, FRONT + 0.03), out = W(2.02, 4.06 + 0.03 * w, FRONT + 0.03); aim(B.L_Upperarm, B.L_Forearm, up); aim(B.L_Forearm, B.L_Hand, up); aim(B.R_Upperarm, B.R_Forearm, out); aim(B.R_Forearm, B.R_Hand, out);
-  const kl = W(0.38, 2.62, FRONT - 0.05), kr = W(0.5, 2.6, FRONT - 0.1), fl = W(0.2, 2.02, FRONT + 0.1), fr = W(0.27, 1.98 + 0.05 * hurt, FRONT + 0.0); aim(B.L_Thigh, B.L_Calf, kl); aim(B.R_Thigh, B.R_Calf, kr); aim(B.L_Calf, B.L_Foot, fl); aim(B.R_Calf, B.R_Foot, fr);
+  const br = Math.sin(t * 1.7), w = hurt * Math.sin(t * 21); for (const n in q.rest) B[n].quaternion.copy(q.rest[n]); if (!B.Spine01) return; q.g.quaternion.copy(HH.q0); q.g.updateMatrixWorld(true); if (!fl) fl = V(1, 0, 0).applyQuaternion(q.g.getWorldQuaternion(q1)).applyQuaternion(B.Head.getWorldQuaternion(q2).invert()); const W = (x, y, z) => h.localToWorld(V(x, y, z)), ax = V(0, 0, 1).transformDirection(h.matrixWorld), sx = V(1, 0, 0).transformDirection(h.matrixWorld);
+  bendBone(B.Spine01, ax, -0.13 + 0.02 * w); bendBone(B.Spine02, ax, -0.14 - 0.03 * w); bendBone(B.Spine01, sx, -0.05 - 0.03 * br - 0.09 * hurt + 0.1 * reach); bendBone(B.Head, ax, -0.3 + 0.13 * Math.sin(t * 0.6) + 0.1 * w); bendBone(B.Head, sx, 0.36 - 0.06 * br - 0.3 * hurt); stare(q, h, d, dt);
+  const up = W(0.92 + 0.02 * w, 4.72, FRONT + 0.03), out = W(2.02, 4.06 + 0.03 * w, FRONT + 0.03); if (reach > 0.01) { B.L_Upperarm.getWorldPosition(hp); a1.copy(camera.position).sub(hp); a1.y -= 0.25; a1.normalize(); a2.copy(out).sub(hp).normalize(); if (a1.dot(ax) < 0.35) a1.addScaledVector(ax, 0.35 - a1.dot(ax)).normalize(); a2.lerp(a1, reach * 0.82).normalize(); out.copy(hp).addScaledVector(a2, 1.2); }      // the free arm comes off the strings, towards you
+  aim(B.R_Upperarm, B.R_Forearm, up); aim(B.R_Forearm, B.R_Hand, up); aim(B.L_Upperarm, B.L_Forearm, out); aim(B.L_Forearm, B.L_Hand, out);
+  const kl = W(0.38, 2.62, FRONT - 0.05), kr = W(0.5, 2.6, FRONT - 0.1), f1 = W(0.2, 2.02, FRONT + 0.1), f2 = W(0.27, 1.98 + 0.05 * hurt, FRONT + 0.0); aim(B.R_Thigh, B.R_Calf, kl); aim(B.L_Thigh, B.L_Calf, kr); aim(B.R_Calf, B.R_Foot, f1); aim(B.L_Calf, B.L_Foot, f2);
 } catch (e) { HH.err = e.stack; HH.pose = () => {}; console.warn('harp', e); } };
 /* a plucked string, worked out the way a string does it: a burst that runs to and fro and loses its edge each time */
 const tape = {}, SCALE = [0, 2, 3, 5, 7, 8, 10];
