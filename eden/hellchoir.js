@@ -1,60 +1,76 @@
-/* The people with the books. They used to be one lump of half-bodies; now each is a whole person standing on his own feet, with his own hood, book, voice
-   and pace. Placed by the 'reader' lines of CAST in the main script, which also calls pose(). The bending of arms comes from hellharp.js. ---------- */
+/* The singers beside the lute, set out as in the painting. A man lies crushed under the lute with a tune written on his backside. The front singer kneels
+   and points at the notes; a black whiskered demon with a shut book on its head grips him by the shoulders; the rest lean in, one hugs himself and stares
+   at you. The pink monster leads, a beaded cord running from its throat to the notes. The big book lies open under the lute.
+   Everything stands in the space of the harp (hellharp.js): x to the right, z towards the viewer. The figures are the 'choir' lines of CAST. --- */
 (() => {
-const HC = window.HELLCHOIR = {err: null, list: []}, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
-const LINES = ['The same page. Every day, the same page.', 'We sing what was written on him. We never asked who wrote it.', 'Hold your own book. Nobody here can hold it for you.', 'I lost the place long ago. I move my lips.', 'If we stop, they will put us on the strings.'];
-const CLOTH = [0x3a2a22, 0x2c3436, 0x4a2420, 0x37301c, 0x2a2233];
-const a = V(), b = V(), q1 = new T.Quaternion(), q2 = new T.Quaternion(), UP = V(0, 1, 0), SIDE = V(0, 0, 1);
-let was = 0, mats = null;
-function scored() {                                                        // a page of square notes on red staves
-  const c = document.createElement('canvas'); c.width = 128; c.height = 160; const x = c.getContext('2d'); x.fillStyle = '#d9c69a'; x.fillRect(0, 0, 128, 160);
-  for (let i = 0; i < 6; i++) { x.strokeStyle = '#8e2c1c'; x.lineWidth = 1; for (let k = 0; k < 4; k++) { x.beginPath(); x.moveTo(12, 16 + i * 24 + k * 4); x.lineTo(116, 16 + i * 24 + k * 4); x.stroke(); } x.fillStyle = '#1d120a'; for (let k = 0; k < 9; k++) x.fillRect(16 + k * 11 + Math.random() * 3, 13 + i * 24 + (Math.random() * 4 | 0) * 4, 5, 5); }
-  const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; return t;
+const HC = window.HELLCHOIR = {err: null, list: []}, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), TAU = Math.PI * 2, BEAT = 0.62;
+/*           x     z    turn  height drop  skin       head: width length nose jaw   what he says */
+const WHO = [
+  {x: 1.95, z: 0.12, r: -122, h: 1.72, drop: 0.26, tint: '#ecc39a', f: [1, 1, 0, 0.98], say: 'Do not look at me. Look at the notes. They are written on him.'},
+  {x: 2.3, z: -0.62, r: -108, h: 1.7, drop: 0.13, tint: '#060506', f: [1, 1, 0, 1], demon: true, say: 'It keeps the book shut. It knows all the words.'},
+  {x: 1.5, z: -0.95, r: -72, h: 1.66, drop: 0.12, tint: '#a8744f', f: [0.93, 1.09, 0.008, 0.88], say: 'Who wrote it on him? Nobody signs these things.'},
+  {x: 3.05, z: -0.4, r: -158, h: 1.68, drop: 0.05, tint: '#dcae84', f: [0.96, 1.04, 0.012, 1.06], say: 'Louder. It hurts less when it is loud.'},
+  {x: 2.45, z: -1.75, r: -92, h: 1.86, drop: 0, tint: '#b98560', f: [1.1, 0.97, 0.003, 1.14], say: 'You can read. Come here and sing.'},
+  {x: 3.4, z: -1.5, r: -112, h: 1.76, drop: 0, tint: '#94664a', f: [0.92, 1.12, 0.006, 0.9], say: 'I only ever hummed. Look where it brought me.'},
+  {x: 4.2, z: -1.05, r: -100, h: 1.6, drop: 0, tint: '#7c5238', f: [1.07, 0.94, 0.0, 1.05], blue: true, say: 'If we stop, they will put us on the strings.'}];
+const a = V(), b = V(), c = V(), q1 = new T.Quaternion(), q2 = new T.Quaternion(), UP = V(0, 1, 0); let was = 0, cue = -99, asked = false, monster = null;
+const lin = h => new T.Color(h).convertSRGBToLinear();
+/* one body, seven faces: the skull is reshaped while it is drawn */
+function face(q, f, head) { q.g.traverse(o => { if (!o.isSkinnedMesh) return; const m = o.material = o.material.clone(), old = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { if (old) old.call(m, s, r); s.uniforms.fh = {value: head}; s.uniforms.ff = {value: new T.Vector4(...f)}; s.vertexShader = 'uniform vec3 fh;uniform vec4 ff;\n' + s.vertexShader.replace('#include <skinning_vertex>', `{vec3 p=transformed-fh;float k=smoothstep(-.03,.015,p.y)*step(abs(p.z),.09);p.z*=mix(1.,ff.x*mix(ff.w,1.,smoothstep(-.005,.05,p.y)),k);p.y*=mix(1.,ff.y,k);p.x+=k*ff.z*smoothstep(.055,.085,p.x)*smoothstep(.018,.004,abs(p.z))*smoothstep(.0,.02,p.y)*smoothstep(.06,.035,p.y);transformed=p+fh;}\n#include <skinning_vertex>`); }; const key = 'choirface' + (old ? old.toString().length : 0); m.customProgramCacheKey = () => key; m.needsUpdate = true; }); }
+function mesh(g, geo, m, x = 0, y = 0, z = 0) { const k = new T.Mesh(geo, m); k.position.set(x, y, z); k.castShadow = true; g.add(k); return k; }
+function shutBook() { const g = new T.Group(), skin = new T.MeshStandardMaterial({color: lin('#6e2f33'), roughness: 0.55}), page = new T.MeshStandardMaterial({color: lin('#cbb27a'), roughness: 0.9}), gilt = new T.MeshStandardMaterial({color: lin('#c39a3c'), roughness: 0.4}); mesh(g, new T.BoxGeometry(0.3, 0.014, 0.42), skin, 0, 0.007); mesh(g, new T.BoxGeometry(0.28, 0.062, 0.4), page, 0.006, 0.045); mesh(g, new T.BoxGeometry(0.3, 0.014, 0.42), skin, 0, 0.083); mesh(g, new T.BoxGeometry(0.014, 0.09, 0.42), skin, -0.148, 0.045); for (const z of [-0.12, 0.12]) mesh(g, new T.BoxGeometry(0.02, 0.05, 0.03), gilt, 0.142, 0.045, z); return g; }
+/* the demon's head: a black hood of a skull, white whiskers, a white grin */
+function demonHead(u) { const g = new T.Group(), k = new T.MeshStandardMaterial({color: 0x020202, roughness: 0.5}), w = new T.MeshStandardMaterial({color: 0xcfc8b4, roughness: 0.6, emissive: 0x3a352a}); mesh(g, new T.SphereGeometry(0.092 * u, 20, 16), k, 0.012 * u, 0.055 * u).scale.set(1.05, 1.08, 0.95); mesh(g, new T.SphereGeometry(0.05 * u, 14, 10), k, 0.082 * u, 0.028 * u).scale.set(1, 0.72, 1.15);
+  for (const s of [-1, 1]) { mesh(g, new T.SphereGeometry(0.0095 * u, 8, 6), w, 0.1 * u, 0.082 * u, s * 0.036 * u); const ear = mesh(g, new T.ConeGeometry(0.024 * u, 0.08 * u, 8), k, -0.01 * u, 0.11 * u, s * 0.085 * u); ear.rotation.x = s * 1.1; for (let i = 0; i < 4; i++) { const y = 0.05 - i * 0.012, L = 0.13 + 0.03 * (i % 2); mesh(g, new T.TubeGeometry(new T.QuadraticBezierCurve3(V(0.118 * u, y * u, s * 0.02 * u), V(0.14 * u, (y + 0.02) * u, s * 0.08 * u), V(0.1 * u, (y + 0.012 - i * 0.012) * u, s * L * u)), 8, 0.0016 * u, 4), w); } }
+  const grin = new T.TorusGeometry(0.034 * u, 0.0028 * u, 5, 16, Math.PI); const t = mesh(g, grin, w, 0.122 * u, 0.018 * u); t.rotation.set(0, Math.PI / 2, Math.PI, 'YXZ'); for (let i = 0; i < 7; i++) { const e = (i / 6 - 0.5) * 2.3, n = mesh(g, new T.ConeGeometry(0.0042 * u, 0.017 * u, 5), w, 0.123 * u, (0.018 - 0.034 * Math.cos(e) + 0.008) * u, 0.034 * Math.sin(e) * u); n.rotation.z = 0; } return g; }
+function claws(u) { const g = new T.Group(), k = new T.MeshStandardMaterial({color: 0x050505, roughness: 0.25}); for (let i = 0; i < 4; i++) { const p = mesh(g, new T.TubeGeometry(new T.QuadraticBezierCurve3(V(0, 0.01, (i - 1.5) * 0.026), V(0.06, 0.035, (i - 1.5) * 0.034), V(0.105, -0.025, (i - 1.5) * 0.038)), 8, 0.0062, 5), k); p.scale.setScalar(u / 1.7); } return g; }
+function mantle(u) { const P = [], I = [], R = 24, prof = [[0.075, 0.08], [0.13, 0.045], [0.17, 0.0], [0.18, -0.08], [0.172, -0.17]]; prof.forEach(([r, y], i) => { const o = 0.5 + 0.5 * Math.min(1, i / 2); for (let j = 0; j <= R; j++) { const t = o + j / R * (TAU - 2 * o), w = r * (1 + 0.05 * i / 4 * Math.sin(t * 9)); P.push((Math.cos(t) * w - 0.015) * u, y * u, Math.sin(t) * w * u); if (i < 4 && j < R) { const n = i * (R + 1) + j; I.push(n, n + 1, n + R + 1, n + 1, n + R + 2, n + R + 1); } } }); const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return new T.Mesh(g, new T.MeshStandardMaterial({color: lin('#2f5f8c'), roughness: 0.8, side: T.DoubleSide})); }
+const shadow = (to, w, d, x = 0, z = 0) => { const s = HELL.shade.clone(); s.position.set(x, 0.018, z); s.scale.set(w, d, 1); to.add(s); return s; };
+/* the talking prompt measures from places in the world, not places inside the harp */
+function spot(o, h) { const s = new T.Group(); o.updateWorldMatrix(true, false); o.getWorldPosition(s.position); s.position.y = HY; s.userData.h = h; hellScene.add(s); return s; }
+function join(q, H) {
+  const {g, bones: B} = q, k = +q.state.split(':')[1], w = WHO[k], u = w.h, r = q.reader = {k, w, ph: k * 1.7, look: 0}; if (q.idle) q.idle.setEffectiveWeight(0); if (q.walk) q.walk.setEffectiveWeight(0);
+  H.add(g); g.position.set(w.x, -w.drop * u, w.z); g.rotation.set(0, r.yaw = w.r * Math.PI / 180, 0); for (const n in q.rest) B[n].quaternion.copy(q.rest[n]); g.updateMatrixWorld(true);
+  let sk = null; g.traverse(o => { if (o.isSkinnedMesh && !sk) sk = o.skeleton; }); face(q, w.f, V().setFromMatrixPosition(sk.boneInverses[sk.bones.indexOf(B.Head)].clone().invert()));
+  g.getWorldQuaternion(q1).invert(); const rel = n => q1.clone().multiply(B[n].getWorldQuaternion(q2)).invert(); r.on = [];
+  if (w.demon) { const h = demonHead(u); r.book = shutBook(); r.book.position.set(0.0, 0.148 * u, 0); h.add(r.book); r.on.push([h, 'Head', rel('Head'), 0]); r.claw = [claws(u), claws(u)]; H.add(...r.claw); } if (w.blue) r.on.push([mantle(u), 'Spine02', rel('Spine02'), 0.09]); for (const e of r.on) g.add(e[0]);
+  r.shade = shadow(H, 1.15, 0.95, w.x, w.z); HC.list.push(q); q.g.userData.h = u; const n = named.find(e => e.g === g); if (n) { n.g = spot(g, u); n.name = w.demon ? 'The demon with the book' : 'A singer'; n.r = 0.6; n.use = () => { if (!w.demon) cue = was; say(n.name, w.say, 4600); }; }
 }
-function book(k) {
-  const g = new T.Group(), leaf = [];
-  for (const s of [-1, 1]) { const half = new T.Group(); half.rotation.x = s * 0.2; g.add(half);
-    const put = (w, h, d, m, y) => { const p = new T.Mesh(new T.BoxGeometry(w, h, d), m); p.position.set(0, y, s * d / 2); p.castShadow = true; half.add(p); return p; };
-    put(0.31, 0.014, 0.225, new T.MeshStandardMaterial({color: new T.Color(CLOTH[(k + 2) % 5]).convertSRGBToLinear(), roughness: 0.7}), 0); put(0.285, 0.03, 0.205, mats.page, 0.02);
-    const f = new T.Mesh(new T.PlaneGeometry(0.2, 0.28), mats.score); f.rotation.set(-Math.PI / 2, 0, Math.PI / 2, 'YXZ'); f.position.set(0, 0.037, s * 0.104); half.add(f); }
-  const turn = new T.Group(), p = new T.Mesh(new T.PlaneGeometry(0.2, 0.28), mats.score); p.rotation.set(-Math.PI / 2, 0, Math.PI / 2, 'YXZ'); p.position.z = 0.104; turn.position.y = 0.04; turn.add(p); turn.visible = false; g.add(turn); g.turn = turn; return g;
+/* the three painted things, carved from the picture itself: the monster, the man under the lute, the open book */
+async function painted(H) {
+  const put = async (key, size, x, z, yaw, along) => { const m = await loadHellFigure(key), g = new T.Group(); if (key === 'notesman') m.geometry.rotateZ(0.43); m.geometry.computeBoundingBox(); const bb = m.geometry.boundingBox, s = bb.getSize(V()), k = size / (along ? s.x : s.y); m.scale.setScalar(k); m.position.copy(bb.getCenter(V())).multiplyScalar(-k); m.position.y = -bb.min.y * k; if (key === 'notesman') { m.position.x = -bb.min.x * k; } g.add(m); g.position.set(x, 0, z); g.rotation.y = yaw * Math.PI / 180; H.add(g); hellMotion.bind(key, m); shadow(g, s.x * k * 1.5, s.z * k * 1.6 + 0.2, key === 'notesman' ? size / 2 : 0); m.castShadow = true; return g; };
+  const tell = (g, name, r, line, x = 0) => named.push({g: spot(g, 1.4), name, r, use: () => { cue = was; if (hellMotion.cue) for (const k of ['singer', 'songbook']) hellMotion.cue(k, HELL.pitTime || was); if (name === 'The singer') HELLHARP.play(); say(name, line, 4600); }});
+  monster = await put('singer', 1.85, 3.75, 0.7, -4); tell(monster, 'The singer', 0.5, 'Again, from the first note. All of you.');
+  const man = await put('notesman', 1.75, 0.38, -0.02, -24, true); man.position.y = -0.03; tell(man, 'The man with the music', 0.6, 'They know every note on me. Nobody asked my name.');
+  const bk = await put('songbook', 1.35, -0.5, 0.52, 4, true); bk.position.y = -0.02; tell(bk, 'The open score', 0.9, 'The same song, over and over. The last page is missing.');
+  /* the beaded cord from the monster's throat to the notes */
+  const cv = new T.CatmullRomCurve3([V(3.38, 1.42, 1.08), V(3.24, 1.12, 1.2), V(2.95, 0.6, 1.05), V(2.7, 0.2, 0.8), V(2.5, 0.03, 0.55), V(2.3, 0.025, 0.42)]), cord = new T.Mesh(new T.TubeGeometry(cv, 50, 0.007, 5), new T.MeshStandardMaterial({color: lin('#7a1f1c'), roughness: 0.6})), bead = new T.InstancedMesh(new T.SphereGeometry(0.019, 9, 7), new T.MeshStandardMaterial({color: lin('#ead9a8'), roughness: 0.3}), 24), M = new T.Matrix4(); for (let i = 0; i < 24; i++) { const p = cv.getPointAt(0.03 + i / 24 * 0.95); bead.setMatrixAt(i, M.makeTranslation(p.x, p.y, p.z)); } bead.frustumCulled = false; H.add(cord, bead); HC.painted = true;
 }
-/* a hood with a cape over the shoulders, open in front */
-function hood(k, u) {
-  const m = new T.MeshStandardMaterial({color: new T.Color(CLOTH[k]).convertSRGBToLinear(), roughness: 0.95, side: T.DoubleSide}), cowl = new T.Mesh(undefined, m);
-  const shell = (prof, open, fold) => { const P = [], I = [], R = 30, n = prof.length; prof.forEach(([r, y, back = 0], i) => { for (let j = 0; j <= R; j++) { const o = typeof open === 'function' ? open(i / (n - 1)) : open, t = o + j / R * (Math.PI * 2 - 2 * o), w = r * (1 + fold * i / n * Math.sin(t * 9 + k)); P.push(Math.cos(t) * w * u - back * u, y * u, Math.sin(t) * w * u); if (i < n - 1 && j < R) { const q = i * (R + 1) + j; I.push(q, q + 1, q + R + 1, q + 1, q + R + 2, q + R + 1); } } }); const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g; };
-  cowl.geometry = shell([[0.004, 0.185, 0.02], [0.05, 0.176, 0.015], [0.082, 0.145, 0.01], [0.094, 0.1, 0.01], [0.093, 0.05, 0.012], [0.086, 0.0, 0.015], [0.088, -0.035, 0.015]], t => 0.25 + 0.6 * Math.min(1, t * 1.6), 0.02);
-  const cape = new T.Mesh(shell([[0.075, 0.075, 0.01], [0.12, 0.045, 0.01], [0.165, 0.005, 0.01], [0.178, -0.07, 0.015], [0.172, -0.2, 0.03], [0.178, -0.36, 0.04], [0.19, -0.5, 0.05]], t => 0.55 + 0.75 * Math.min(1, t * 2), 0.12), m);
-  cowl.castShadow = cape.castShadow = true; return {cowl, cape};
-}
-function join(q) {
-  const {g, bones: B} = q, k = HC.list.length, u = q.h; mats ||= {page: new T.MeshStandardMaterial({color: 0x9c8450, roughness: 0.9}), score: new T.MeshStandardMaterial({map: scored(), roughness: 0.9, side: T.DoubleSide})};
-  if (q.idle) q.idle.setEffectiveWeight(0); if (q.walk) q.walk.setEffectiveWeight(0);
-  for (const n in q.rest) B[n].quaternion.copy(q.rest[n]); g.updateMatrixWorld(true);
-  const r = q.reader = {k, ...hood(k % 5, u), book: book(k % 5), yaw: g.rotation.y, look: 0, flip: 3 + k * 1.7, pace: 0.75 + k * 0.11};
-  g.getWorldQuaternion(q1).invert(); r.head0 = q1.clone().multiply(B.Head.getWorldQuaternion(q2)).invert(); r.chest0 = q1.clone().multiply(B.Spine02.getWorldQuaternion(q2)).invert();
-  g.add(r.cowl, r.cape, r.book); const s = HELL.shade.clone(); s.position.set(0, 0.018, 0); s.scale.set(1.3, 1.1, 1); g.add(s); HC.list.push(q);
-  const n = named.find(e => e.g === g); if (n) { n.r = 1; n.use = () => { r.flip = 0; say(n.name, LINES[k % 5], 4600); }; }
-}
-/* the three robed singers beside them stood shoulder in shoulder: give each his own ground */
-let spread = false;
-function part() { hellScene.traverse(o => { if (spread || o.children.length !== 3 || !o.children.every((c, i) => c.isGroup && Math.abs(c.rotation.y + 0.79 + 0.17 * i) < 0.002)) return; spread = true; o.children.forEach((c, i) => c.position.set(0.75 + i * 1.15, 0, 0.75 - i * 0.45)); }); }
-let tries = 0;
+/* the three robed singers of the larger Hell stood shoulder in shoulder: give each his own ground */
+let spread = false, tries = 0;
+function part() { hellScene.traverse(o => { if (spread || o.children.length !== 3 || !o.children.every((e, i) => e.isGroup && Math.abs(e.rotation.y + 0.79 + 0.17 * i) < 0.002)) return; spread = true; o.children.forEach((e, i) => e.position.set(0.75 + i * 1.15, 0, 0.75 - i * 0.45)); }); }
 HC.pose = (q, t) => { try {
-  if (!q.reader) { if (!HELL.shade || !q.bones.Spine02) return; join(q); }
-  const {g, bones: B, reader: r, h: u} = q, first = q === HC.list[0], dt = Math.min(0.1, Math.max(0, t - (r.t ?? t))); r.t = t; if (first && !spread && tries < 40 && t - was > 1) { was = t; tries++; part(); }
-  const d = Math.hypot(me.x - g.position.x, me.z - g.position.z); if (d > 45 && r.done) return; r.done = true;
-  const p = t * r.pace + r.k * 2.1, sing = Math.max(0, Math.sin(p * 0.9)), br = Math.sin(p * 1.6);
-  for (const n in q.rest) B[n].quaternion.copy(q.rest[n]); g.rotation.y = r.yaw + 0.05 * Math.sin(p * 0.37); g.updateMatrixWorld(true);
-  const S = a.copy(SIDE).transformDirection(g.matrixWorld).clone(), F = V(1, 0, 0).transformDirection(g.matrixWorld);
-  bendBone(B.Spine01, S, -0.05 + 0.02 * br); bendBone(B.Spine02, S, -0.04 + 0.05 * sing); bendBone(B.Spine01, F, 0.03 * Math.sin(p * 0.5));
-  /* he reads, lifts his face to sing, and now and then looks at whoever stands close */
-  r.look += ((d < 4.5 && Math.sin(p * 0.33) > -0.2 ? 1 : 0) - r.look) * (1 - Math.exp(-2 * dt)); b.set(me.x, 0, me.z); g.worldToLocal(b); const side = Math.max(-0.95, Math.min(0.95, Math.atan2(-b.z, b.x)));
-  bendBone(B.Head, UP, side * r.look + 0.07 * Math.sin(p * 0.8) * (1 - r.look)); bendBone(B.Head, S, (-0.36 + 0.42 * sing) * (1 - r.look));
-  const W = (x, y, z) => g.localToWorld(V(x * u, y * u, z * u)), by = 0.7 + 0.006 * br, aim = HELLHARP.aim;
-  for (const [s, L] of [[-1, 'L_'], [1, 'R_']]) { aim(B[L + 'Upperarm'], B[L + 'Forearm'], W(0.06, 0.6, s * 0.155)); aim(B[L + 'Forearm'], B[L + 'Hand'], W(0.215, by - 0.005, s * 0.085)); }
-  r.book.position.set(0.215 * u, (by + 0.025) * u, 0); r.book.rotation.set(0, 0, 0.62 + 0.03 * br); r.book.scale.setScalar(u / 1.7);
-  if ((r.flip -= dt) < 0) { const f = -r.flip / 1.1; r.book.turn.visible = f < 1; r.book.turn.rotation.x = -Math.PI * smooth(0, 1, f); if (f >= 1) r.flip = 6 + Math.random() * 9; }
-  g.getWorldQuaternion(q1).invert(); for (const [m, n, z] of [[r.cowl, 'Head', r.head0], [r.cape, 'Spine02', r.chest0]]) { m.quaternion.copy(q1).multiply(B[n].getWorldQuaternion(q2)).multiply(z); g.worldToLocal(B[n].getWorldPosition(m.position)); } r.cowl.visible = r.k !== 1; r.cape.position.y += 0.09 * u;
+  const H = window.HELLHARP && HELLHARP.g; if (!H || !HELL.shade || !q.bones.Spine02) return; if (!q.reader) join(q, H); const {g, bones: B, reader: r} = q, {w, k} = r, u = w.h;
+  if (!asked && HELL.in) { asked = true; painted(H).catch(e => { HC.err = e.stack; }); } if (k === 0) { if (!spread && tries < 40 && t - was > 1) { tries++; part(); } was = t; }
+  g.getWorldPosition(a); const d = Math.hypot(me.x - a.x, me.z - a.z); if (d > 45 && r.done) return; r.done = true; const dt = Math.min(0.1, Math.max(0, t - (r.t ?? t))); r.t = t;
+  /* they sing on one beat, each a little early or late; asked, they sing it out */
+  const loud = smooth(0, 0.4, t - cue) * (1 - smooth(4, 5.2, t - cue)), n = t / BEAT + r.ph * 0.09, note = (0.5 - 0.5 * Math.cos(n * TAU)) * (Math.sin(n * TAU / 8 + k) > -0.6 ? 1 : 0.2) * (0.6 + 0.6 * loud), sway = Math.sin(t * 0.9 + r.ph), br = Math.sin(t * 1.5 + r.ph);
+  for (const e in q.rest) B[e].quaternion.copy(q.rest[e]); g.rotation.y = r.yaw + 0.04 * sway; g.updateMatrixWorld(true);
+  const S = V(0, 0, 1).transformDirection(g.matrixWorld), F = V(1, 0, 0).transformDirection(g.matrixWorld), W = (x, y, z) => g.localToWorld(V(x * u, (y + w.drop) * u, z * u)), aim = HELLHARP.aim, sh = 0.77 - w.drop, tilt = (e, x) => bendBone(B[e], S, x), lean = (e, x) => bendBone(B[e], F, x), arm = (s, e, h) => { aim(B[s + '_Upperarm'], B[s + '_Forearm'], W(...e)); aim(B[s + '_Forearm'], B[s + '_Hand'], W(...h)); };
+  const back = [-0.16, -0.24, -0.2, -0.1, 0.02, -0.08, -0.03][k]; tilt('Spine01', back * 0.6 + 0.012 * br); tilt('Spine02', back * 0.4 + 0.05 * note); lean('Spine01', [0.06, 0, -0.14, 0.04, 0, 0.08, -0.05][k] + 0.03 * sway);
+  /* legs: one kneels, the others bend as deep as they crouch */
+  for (const [s, z] of [['L', -0.055], ['R', 0.055]]) { if (k === 0) { aim(B[s + '_Thigh'], B[s + '_Calf'], W(0.075, 0.035, z * 1.6)); aim(B[s + '_Calf'], B[s + '_Foot'], W(-0.2, 0.04, z * 1.4)); } else if (w.drop) { const h = (0.45 - w.drop) / 2, f = Math.sqrt(Math.max(0, 0.05 - h * h)); aim(B[s + '_Thigh'], B[s + '_Calf'], W(f, 0.05 + h, z * 1.7)); aim(B[s + '_Calf'], B[s + '_Foot'], W(-0.01, 0.05, z * 1.4)); } }
+  const tap = 0.03 * note;
+  if (k === 0) { arm('R', [0.07, sh - 0.13, 0.17], [0.2, sh - 0.23, 0.26]); aim(B.L_Upperarm, B.L_Forearm, W(0.1, sh - 0.2, -0.17)); aim(B.L_Forearm, B.L_Hand, c.set(1.15, 0.42 + tap, 0.42).applyMatrix4(H.matrixWorld)); }      // his finger follows the notes
+  else if (k === 2) { arm('L', [0.03, sh - 0.19, -0.14], [0.16, sh - 0.33, -0.08]); arm('R', [0.03, sh - 0.19, 0.14], [0.15, sh - 0.34, 0.09]); }
+  else if (k === 3) { arm('L', [0.02, sh - 0.2, -0.13], [0.16, sh - 0.25 + tap, -0.0]); arm('R', [0.02, sh - 0.2, 0.13], [0.15, sh - 0.29 + tap, 0.02]); }
+  else if (k === 4) { arm('L', [0.09, sh - 0.17, -0.14], [0.13, sh - 0.12, 0.07]); arm('R', [0.1, sh - 0.19, 0.14], [0.15, sh - 0.2, -0.08]); }       // hugging himself
+  else if (k === 5) { arm('L', [0.03, sh - 0.2, -0.14], [0.06, sh - 0.38, -0.13]); arm('R', [0.08, sh - 0.18, 0.13], [0.14, sh - 0.12 + tap, -0.03]); }
+  else if (k === 6) { arm('L', [0.0, sh - 0.2, -0.13], [0.05, sh - 0.38, -0.12]); arm('R', [0.0, sh - 0.2, 0.13], [0.05, sh - 0.38, 0.12]); }
+  else { const front = HC.list.find(e => e.reader.k === 0); if (front) [['L', 'R'], ['R', 'L']].forEach(([s, o], i) => { const to = front.bones[o + '_Upperarm'].getWorldPosition(V()); to.y += 0.055 * u; aim(B[s + '_Upperarm'], B[s + '_Forearm'], W(0.1, sh - 0.06, (i ? 1 : -1) * 0.17)); aim(B[s + '_Forearm'], B[s + '_Hand'], to); const cl = r.claw[i]; H.worldToLocal(cl.position.copy(to)); cl.position.y += 0.012; cl.rotation.set(0, r.yaw, -0.25 - 0.25 * note); }); }
+  /* heads: most bend to the notes, one watches you, one glances over */
+  const eye = [0, 0, 0, 0, 1, 0, 0.55 + 0.45 * Math.sin(t * 0.4)][k]; b.copy(camera.position); g.worldToLocal(b); const side = Math.max(-1, Math.min(1, Math.atan2(-b.z, b.x))); r.look += ((d < 14 ? Math.max(0, eye) : 0) - r.look) * (1 - Math.exp(-2.5 * dt));
+  bendBone(B.Head, UP, side * r.look + (1 - r.look) * ([0.12, 0.1, -0.35, 0.05, 0, -0.1, -0.35][k] + 0.05 * sway)); tilt('Head', (1 - r.look) * [-0.42, -0.05, -0.38, -0.12, 0, -0.36, -0.12][k] + 0.2 * note); lean('Head', [0.08, 0, 0.3, 0, 0.06, 0.14, -0.1][k]);
+  g.getWorldQuaternion(q1).invert(); for (const [m, e, z, y] of r.on) { m.quaternion.copy(q1).multiply(B[e].getWorldQuaternion(q2)).multiply(z); g.worldToLocal(B[e].getWorldPosition(m.position)); m.position.y += y * u; } if (r.book) r.book.rotation.set(0.05 * Math.sin(t * 2.1), 0.5 + 0.06 * sway, 0.12 - 0.12 * note);
 } catch (e) { HC.err = e.stack; HC.pose = () => {}; console.warn('choir', e); } };
 })();
