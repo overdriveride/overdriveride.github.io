@@ -598,7 +598,7 @@ const CAST = [
   {k: 'soul', h: 1.6, at: [HX + 4, HZ], y: HY, soul: true},
   {k: 'treeman', name: 'The Tree-Man', h: 9, at: [HX - 13, HZ - 12], y: HY, r: 35},
   {k: 'ears',    name: 'The ears with the knife', h: 3.6, at: [HX + 12, HZ + 3], y: HY, r: -40},
-  {k: 'harp',    name: 'The harp', h: 4.6, at: [HX - 13.4, HZ - 1.7], y: HY, r: -54},
+  {k: 'soul',    name: 'The harp', h: 1.95, at: [HX - 16.6, HZ - 2.1], y: HY, r: 50, pitRole: 'harpist'},      // the harp itself is built in hellharp.js
   {k: 'vomiter', h: 1.55, at: [HX + 3.6, HZ - 8.4], y: HY + 0.25, r: -148},
   {k: 'soul', h: 1.95, at: [HX + 3.6, HZ - 8.4], y: HY, pitRole: 'retching'},
   {k: 'soul', h: 1.6, at: [HX + 1.12, HZ - 6.04], y: HY, r: -79, pitRole: 'miser'},
@@ -2551,6 +2551,7 @@ function pitPose(t) {
   const duck = falling ? 1-smooth(0.34,1.14,falling.from.y-HY) : 1-smooth(0.7,2.7,since);
   for (const q of HELL.pitPeople) {
     const {g,bones:B,state} = q;
+    if (state === 'harpist') { if (window.HELLHARP) HELLHARP.pose(q,t); continue; }
     if (state === 'retching') {
       if (g.visible) retchPose(q,heave);
       continue;
@@ -3133,6 +3134,7 @@ renderer.setAnimationLoop(() => {
 <script src="mangrove.js"></script>
 <script src="tigers.js"></script>
 <script src="camels.js"></script>
+<script src="hellharp.js"></script>
 <script src="quest.js"></script>
 <script src="painting.js"></script>
 <script src="walls.js"></script>

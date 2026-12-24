@@ -25,7 +25,7 @@ const PT = {
   // who is who
   "God": "Deus", "Adam": "Adão", "Eve": "Eva",
   "The blue mountains": "As montanhas azuis", "The Prince of Hell": "O Príncipe do Inferno", "The Tree-Man": "O Homem-Árvore",
-  "The ears with the knife": "As orelhas com a faca", "The harp": "A harpa", "The dragon tree": "A árvore-dragão",
+  "The ears with the knife": "As orelhas com a faca", "The harp": "A harpa", "He is the tune. Whoever plays it, plays him.": "Ele é a música. Quem toca a harpa, toca nele.", "The dragon tree": "A árvore-dragão",
   "The Fountain of Life": "A Fonte da Vida", "The owl": "A coruja", "The rock with the palm": "A rocha com a palmeira",
   "The serpent": "A serpente", "The rock of birds": "A rocha dos pássaros", "The giraffe": "A girafa", "The unicorn": "O unicórnio",
   "The elephant": "O elefante", "The deer": "O cervo", "The white deer": "O cervo branco", "The egret": "A garça-branca",
