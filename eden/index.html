@@ -1258,9 +1258,9 @@ const HELL_FIGURES = [
   ['sleeper','The sleeper',1.23,10.8,-5.5,-53,0.46]
 ];
 // Read the same compact position/UV/index blocks as viewer/index.html.
-async function loadHellFigure(key) {
+async function loadHellFigure(key, most = 512) {
   const tag = document.createElement('script');
-  tag.src = (['singer','notesman','songbook'].includes(key) ? 'hellfig/' : '../viewer/m/') + key + '.js';
+  tag.src = (/^(singer|notesman|songbook|face\d)$/.test(key) ? 'hellfig/' : '../viewer/m/') + key + '.js';
   try {
     await new Promise((resolve,reject) => {
       tag.onload = resolve; tag.onerror = reject; document.body.append(tag);
@@ -1278,7 +1278,7 @@ async function loadHellFigure(key) {
     geo.setIndex(new T.BufferAttribute(idx,1));
     geo.computeVertexNormals();
     const img = new Image(); img.src = url; await img.decode();
-    const size = Math.min(img.width,512);
+    const size = Math.min(img.width,most);
     const bitmap = await createImageBitmap(img,{resizeWidth:size,resizeHeight:Math.round(size*img.height/img.width),resizeQuality:'high'});
     const map = new T.Texture(bitmap);
     map.encoding = T.sRGBEncoding; map.flipY = false; map.needsUpdate = true;
