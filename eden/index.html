@@ -598,14 +598,7 @@ const CAST = [
   {k: 'soul', h: 1.6, at: [HX + 4, HZ], y: HY, soul: true},
   {k: 'treeman', name: 'The Tree-Man', h: 9, at: [HX - 13, HZ - 12], y: HY, r: 35},
   {k: 'ears',    name: 'The ears with the knife', h: 3.6, at: [HX + 12, HZ + 3], y: HY, r: -40},
-  {k: 'soul', name: 'A singer', h: 1.72, at: [HX - 13, HZ - 1], y: HY, tint: '#ecc39a', pitRole: 'choir:0'},
-  {k: 'soul', name: 'A singer', h: 1.7, at: [HX - 13, HZ - 1], y: HY, tint: '#060506', pitRole: 'choir:1'},
-  {k: 'soul', name: 'A singer', h: 1.66, at: [HX - 13, HZ - 1], y: HY, tint: '#a8744f', pitRole: 'choir:2'},
-  {k: 'soul', name: 'A singer', h: 1.68, at: [HX - 13, HZ - 1], y: HY, tint: '#dcae84', pitRole: 'choir:3'},
-  {k: 'soul', name: 'A singer', h: 1.86, at: [HX - 13, HZ - 1], y: HY, tint: '#b98560', pitRole: 'choir:4'},
-  {k: 'soul', name: 'A singer', h: 1.76, at: [HX - 13, HZ - 1], y: HY, tint: '#94664a', pitRole: 'choir:5'},
-  {k: 'soul', name: 'A singer', h: 1.6, at: [HX - 13, HZ - 1], y: HY, tint: '#7c5238', pitRole: 'choir:6'},      // set out as in the painting: hellchoir.js
-  {k: 'soul',    name: 'The harp', h: 1.95, at: [HX - 15.8, HZ - 0.6], y: HY, r: 28, pitRole: 'harpist'},      // the harp itself is built in hellharp.js
+  {k: 'soul',    name: 'The harp', h: 1.95, at: [HX - 15.8, HZ - 0.6], y: HY, r: 50, pitRole: 'harpist'},      // the harp itself is built in hellharp.js
   {k: 'vomiter', h: 1.55, at: [HX + 3.6, HZ - 8.4], y: HY + 0.25, r: -148},
   {k: 'soul', h: 1.95, at: [HX + 3.6, HZ - 8.4], y: HY, pitRole: 'retching'},
   {k: 'soul', h: 1.6, at: [HX + 1.12, HZ - 6.04], y: HY, r: -79, pitRole: 'miser'},
@@ -2554,7 +2547,6 @@ function pitPose(t) {
   const duck = falling ? 1-smooth(0.34,1.14,falling.from.y-HY) : 1-smooth(0.7,2.7,since);
   for (const q of HELL.pitPeople) {
     const {g,bones:B,state} = q;
-    if (state.startsWith('choir')) { if (window.HELLCHOIR) HELLCHOIR.pose(q,t); continue; }
     if (state === 'harpist') { if (window.HELLHARP) HELLHARP.pose(q,t); continue; }
     if (state === 'retching') {
       if (g.visible) retchPose(q,heave);
