@@ -95,7 +95,7 @@ export class Sim {
       if (this.state === 'ride' && gapS < 0 && gapL < 0 && p.safe <= 0) {
         const rel = p.v - c.v * c.d;
         if (c.side != null && c.side > -.05 || rel < 5) { const o = Math.sign(p.l - c.l) || 1; this.hurt('car', { side: -o }); p.vl = o * 6; p.l = c.l + o * (c.W / 2 + .4); if (rel < 5 && c.d > 0 && ds > 0) p.v = Math.max(16, c.v - 4); else p.v *= .86; }
-        else { this.fall(c.d > 0 ? 'rear' : 'head'); return; }
+        else { p.s = Math.min(p.s, c.s - c.L / 2 - 1.5); p.v = c.d > 0 ? Math.max(5, c.v * .7) : 5; c.brake = 1; this.fall(c.d > 0 ? 'rear' : 'head'); return; }
       }
       c.side = gapL;
       if (c.was != null && c.was > 0 && ds <= 0 && this.state === 'ride' && gapL < 1.15 && gapL > -.05 && p.safe <= 0) { this.near++; this.gain(c.d > 0 ? 7 : 13, c.d > 0 ? 100 : 250, c.d > 0 ? 'near' : 'head', { side: Math.sign(c.l - p.l), big: c.L > 7 }); }
@@ -155,7 +155,7 @@ export class Sim {
     this.hunters = this.hunters.filter(m => m.s > p.s - 160 && !(m.state === 'dead' && m.t > 9));
   }
   falling(dt) {
-    const p = this.p; p.down += dt; p.v = Math.max(0, p.v - (p.v * .75 + 9) * dt); p.s += p.v * dt; p.l = clamp(p.l + p.vl * dt, -EDGE, EDGE); p.vl *= 1 - dt; this.traffic(dt, false);
+    const p = this.p; p.down += dt; p.v = Math.max(0, p.v - (p.v * .75 + 9) * dt); p.s += p.v * dt; p.l = clamp(p.l + p.vl * dt, -EDGE, EDGE); p.vl *= 1 - dt; this.traffic(dt, false); this.clear();
     for (const m of this.hunters) { m.v = Math.max(0, m.v - 14 * dt); m.s += m.v * dt; m.t += dt; } for (const w of this.waves) w.t += dt;
     if (p.down > 2.7) {
       if (p.glass > 0 && this.fallTook !== this.t) p.glass--; if (p.glass <= 0) { p.glass = 0; this.state = 'over'; return this.say('over'); }
@@ -164,6 +164,8 @@ export class Sim {
       this.cars = this.cars.filter(c => c.s < p.s - 30 || c.s > p.s + 130); this.hunters = []; this.hunterT = 6; this.waves = []; this.state = 'ride'; this.say('again');
     }
   }
+  // nobody drives over a fallen rider, nor through the eye behind the bike
+  clear() { const p = this.p; for (const c of this.cars) { if (Math.abs(c.l - p.l) > c.W / 2 + 1.2) continue; const ds = c.s - p.s, room = c.L / 2 + (ds >= 0 ? 1.5 : 7); if (Math.abs(ds) < room) { c.s = p.s + (ds >= 0 ? room : -room); if ((ds < 0) === (c.d > 0)) c.v = Math.min(c.v, p.v); c.brake = 1; } } }
   // a rider for the title screen and for the tests
   auto() {
     const p = this.p, b = this.blocks.find(b => !b.passed && b.s > p.s - 2 && b.s - p.s < 260), inp = { x: 0, gas: 1, brake: 0, slide: false, flash: false }; let best = -1e9, to = p.l;
