@@ -1,0 +1,180 @@
+// The rules of the ride. No drawing here, so that it can be tested by itself.
+import { TOTAL, LANES, EDGE, BLOCKS, curve, isOpen, actAt } from './track.js';
+export const KINDS = {
+  sedan: { L: 4.75, W: 1.86, H: 1.45 }, wagon: { L: 4.85, W: 1.88, H: 1.52 }, van: { L: 6.0, W: 2.05, H: 2.7 },
+  bus: { L: 12.6, W: 2.55, H: 3.6 }, tanker: { L: 16.2, W: 2.55, H: 3.6 },
+};
+export const HUNTER = { L: 4.7, W: 1.95 };
+export const BLOCK = { mid: 7.0, half: 2.3, low: 1.15 };   // the way under a crossed tanker
+export const FACETS = 5;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v, G = 9.81;
+const WAVE_HALF = 17;
+export class Sim {
+  constructor({ seed = 1, from = 0 } = {}) {
+    this.r = seed >>> 0 || 1; this.t = 0; this.events = []; this.cars = []; this.hunters = []; this.waves = []; this.id = 0;
+    this.p = { s: from, l: LANES[1], v: 38, vl: 0, lean: 0, slide: 0, slideT: 0, cool: 0, light: 30, glass: FACETS, safe: 2, draft: 0, down: 0, wet: 0, pitch: 0 };
+    this.score = 0; this.combo = 0; this.comboT = 0; this.best = 0; this.near = 0; this.kills = 0; this.contra = 0; this.act = actAt(from); this.state = 'ride';
+    this.hunterT = 14; this.flash = 0; this.nextWave = from + 700; this.blocks = BLOCKS.map(b => ({ s: b.s, mid: BLOCK.mid, passed: b.s < from }));
+    this.gaps = {}; for (const d of [1, -1]) for (let i = 0; i < 3; i++) this.gaps[d * (i + 1)] = 60 + this.rnd() * 60;
+    for (const d of [1, -1]) for (let i = 0; i < 3; i++) for (let s = from + (d > 0 ? 70 : 200) + this.rnd() * 60; s < from + 880; s += this.gap(d)) this.spawn(d, i, s);
+  }
+  rnd() { let t = this.r += 0x6D2B79F5; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }
+  say(type, o = {}) { this.events.push({ type, ...o }); }
+  gap(d) { const a = this.act; return (d > 0 ? [82, 72, 66][a] : [120, 104, 96][a]) * (.6 + this.rnd() * .95); }
+  spawn(d, lane, s) {
+    if (s > TOTAL - 420) return;
+    if (d > 0) for (const b of this.blocks) if (s > b.s - 620 && s < b.s + 45) return;
+    const k = this.rnd(), kind = lane === 0 ? (k < .5 ? 'sedan' : k < .92 ? 'wagon' : 'van') : lane === 1 ? (k < .34 ? 'sedan' : k < .66 ? 'wagon' : k < .88 ? 'van' : 'bus') : (k < .2 ? 'sedan' : k < .36 ? 'wagon' : k < .56 ? 'van' : k < .74 ? 'bus' : 'tanker');
+    const base = (d > 0 ? [33, 28.5, 24] : [31, 27, 24])[lane] * (.95 + this.rnd() * .1);
+    this.cars.push({ id: ++this.id, kind, ...KINDS[kind], d, lane, s, l: d * LANES[lane], v: base, want: base, tint: this.rnd(), brake: 0, blink: 0, hop: 6 + this.rnd() * 30, was: null, seen: false });
+  }
+  hurt(why, x = {}) {
+    const p = this.p; if (p.safe > 0) return false;
+    p.glass--; p.safe = 1.3; this.combo = 0; this.say('crack', { why, ...x }); if (p.glass <= 0) this.fall('glass'); return true;
+  }
+  fall(why) { const p = this.p; if (this.state !== 'ride') return; this.state = 'fall'; p.down = 0; this.combo = 0; this.say('fall', { why, v: p.v }); }
+  // the height of a breaking wave at l, t seconds after it was let loose
+  static swell(w, l) {
+    const c = 23 - 11.5 * (w.t - 1), x = w.side * l - c; const h = 2.7 * clamp(1.15 - (23 - c) / 52, 0, 1) * clamp(w.t * 1.2, 0, 1);
+    return h * Math.exp(-(x < 0 ? x * x / 3.2 : x * x / 26));
+  }
+  // water left on the road by a wave
+  water(s, l) { let m = 0; for (const w of this.waves) { const c = 23 - 11.5 * (w.t - 1); if (w.side * l > c) m = Math.max(m, clamp(1 - (Math.abs(s - w.s) - WAVE_HALF * .8) / 8, 0, 1) * clamp(1 - (w.t - 4) / 7, 0, 1)); } return m; }
+  step(dt, input) {
+    this.t += dt; const p = this.p, a = actAt(p.s);
+    if (a !== this.act) { this.act = a; p.glass = Math.min(FACETS, p.glass + 2); this.say('act', { act: a }); }
+    if (this.state === 'fall') return this.falling(dt);
+    if (this.state === 'over') return;
+    const end = this.state === 'end'; if (end) input = { x: clamp((LANES[1] - p.l) * .4, -1, 1), gas: 0, brake: p.v > 26 ? .4 : 0 };
+    p.safe = Math.max(0, p.safe - dt); p.cool = Math.max(0, p.cool - dt); this.flash = Math.max(0, this.flash - dt * 1.4);
+    // sliding on the side of the tyres, the bike almost on the road
+    if (input.slide && !p.slideT && !p.cool && p.v > 22) { p.slideT = .001; p.slideSide = input.x < -.1 ? -1 : input.x > .1 ? 1 : (p.vl < 0 ? -1 : 1); this.say('slide'); }
+    if (p.slideT) { p.slideT += dt; if ((!input.slide && p.slideT > .35) || p.slideT > 1.7) { p.slideT = 0; p.cool = .55; } }
+    p.slide += ((p.slideT ? 1 : 0) - p.slide) * (1 - Math.exp(-dt * (p.slideT ? 13 : 8)));
+    // speed
+    p.wet = this.water(p.s, p.l);
+    const top = 59 + p.draft * 13, gas = input.brake ? 0 : input.gas ? 1 : .35;
+    let acc = (input.gas ? 13 : 7) * gas * (1 - (p.v / top) ** 2) - (input.brake || 0) * 19 - p.slide * 5.5 - p.wet * 5;
+    if (!input.gas && !input.brake && p.v > 44) acc = -3; if (end && !input.brake) acc = p.v < 24 ? 3 : 0;
+    p.v = clamp(p.v + acc * dt, end ? 12 : 16, 76); p.acc = acc;
+    // steering: the bike leans first, then the road moves sideways
+    const grip = (1 - p.wet * .62) * (1 - p.slide * .55), want = input.x * (7.5 + 6.5 * clamp(p.v / 55, 0, 1)) * (input.brake ? 1.12 : 1), old = p.vl;
+    p.vl += (want - p.vl) * (1 - Math.exp(-dt * 6.2 * grip)); p.l += p.vl * dt;
+    const side = (p.vl - old) / dt + p.v * p.v * curve(p.s), lean = Math.atan(side / G * .62) * .8 + p.vl * .042;
+    p.lean += (clamp(lean, -.95, .95) - p.lean) * (1 - Math.exp(-dt * 9)); p.pitch += (clamp(-acc * .006, -.09, .11) - p.pitch) * (1 - Math.exp(-dt * 7));
+    const before = p.s; p.s += p.v * dt;
+    // the parapet and the middle barrier
+    if (Math.abs(p.l) > EDGE) { const o = Math.sign(p.l); p.l = o * EDGE; if (Math.abs(p.vl) > 7.5) this.hurt('wall', { side: o }); p.vl = -o * Math.min(4, Math.abs(p.vl) * .5); p.v *= .985; this.say('scrape', { side: o }); }
+    if (!isOpen(p.s) && Math.abs(p.l) < .75) { const o = Math.sign(p.l) || 1; if (isOpen(before) && Math.abs(p.l) < .35) this.fall('median'); else { if (Math.abs(p.vl) > 8.5) this.hurt('median', { side: -o }); p.l = o * .75; p.vl = o * 2.5; p.v *= .99; this.say('scrape', { side: -o }); } }
+    const wrong = p.l < -.4; if (wrong) this.contra += dt; this.wrong = wrong;
+    this.comboT -= dt; if (this.comboT < 0) this.combo = 0;
+    this.score += p.v * dt * (wrong ? 2 : 1) * .5; p.light = clamp(p.light + dt * (1.2 + (wrong ? 2.2 : 0) + p.draft * 7), 0, 100);
+    this.traffic(dt, end); if (this.state === 'fall') return;
+    // under the crossed tankers
+    for (const b of this.blocks) if (!b.passed && p.s > b.s - 2.2) {
+      if (p.s > b.s + 2.2) { b.passed = true; if (p.l > -.6) { this.near++; this.gain(30, 600, 'under'); } }
+      else if (p.l > -1.1 && p.safe <= 0 && !(p.slide > .62 && Math.abs(p.l - b.mid) < BLOCK.half)) { b.passed = true; return this.fall('block'); }
+    }
+    this.sea(dt); if (!end) this.hunt(dt);
+    if (input.flash && p.light >= 40 && !end) { p.light -= 40; this.flash = 1; let n = 0; for (const h of this.hunters) if (h.state !== 'dead' && Math.abs(h.s - p.s) < 75) { h.state = 'blind'; h.t = 0; h.turn = this.rnd() < .5 ? -1 : 1; n++; } this.say('flash', { n }); }
+    if (this.state === 'ride' && p.s > TOTAL - 230) { this.state = 'end'; this.endT = 0; this.say('end'); } if (this.state === 'end') this.endT += dt;
+  }
+  gain(light, pts, what, o = {}) { this.combo++; this.best = Math.max(this.best, this.combo); this.comboT = 3.2; const m = 1 + Math.min(9, this.combo - 1) * .25; this.score += pts * m; this.p.light = Math.min(100, this.p.light + light); this.say('gain', { what, pts: Math.round(pts * m), combo: this.combo, ...o }); }
+  traffic(dt, end) {
+    const p = this.p; let draft = 0;
+    for (const d of [1, -1]) for (let i = 0; i < 3; i++) { let far = -1e9; for (const c of this.cars) if (c.d === d && c.lane === i && c.s > far) far = c.s; const k = d * (i + 1); if (far < p.s + 900 - this.gaps[k]) { this.spawn(d, i, p.s + 900); this.gaps[k] = this.gap(d); } }
+    for (const c of this.cars) {
+      let want = c.want, near = 1e9; for (const o of this.cars) if (o !== c && o.d === c.d && Math.abs(o.l - c.l) < 1.7) { const g = (o.s - c.s) * c.d - (o.L + c.L) / 2; if (g > -2 && g < near) { near = g; if (g < 6 + c.v * .75) want = Math.min(want, o.v * clamp(g / (4 + c.v * .55), 0, 1.02)); } }
+      if (c.d > 0) for (const b of this.blocks) { const g = b.s - c.s - c.L / 2 - 26; if (g > -20 && g < 170) { want = Math.min(want, Math.sqrt(Math.max(0, 2 * 4.2 * (g - c.lane * 7)))); } if (g > -20 && g < 420 && c.lane === 1) { c.lane = this.rnd() < .5 ? 0 : 2; c.blink = Math.sign(LANES[c.lane] - LANES[1]); } }
+      const acc = clamp((want - c.v) * 1.6, -9, 2.5); c.v = Math.max(0, c.v + acc * dt); c.brake += ((acc < -1.2 || c.v < 1 ? 1 : 0) - c.brake) * Math.min(1, dt * 10);
+      c.hop -= dt; if (c.hop < 0 && c.v > 10) { c.hop = 9 + this.rnd() * 26; if (c.L < 7) { const to = c.lane + (c.lane === 0 ? 1 : c.lane === 2 ? -1 : this.rnd() < .5 ? 1 : -1), L = c.d * LANES[to]; if (!this.cars.some(o => o !== c && o.d === c.d && Math.abs(o.l - L) < 2.4 && Math.abs(o.s - c.s) < 22) && !(Math.abs(p.l - L) < 2.4 && (p.s - c.s) * c.d < 14 && (p.s - c.s) * c.d > -75) && !(c.d > 0 && this.blocks.some(b => b.s > c.s && b.s < c.s + 700))) { c.next = to; c.blink = Math.sign(L - c.l) * c.d; c.blinkT = 1.5; } } }
+      if (c.next != null && (c.blinkT -= dt) < 0) { c.lane = c.next; c.next = null; }
+      const L = c.d * LANES[c.lane], dl = clamp((L - c.l) * 1.1, -2, 2); c.yaw = dl / Math.max(12, c.v) * c.d; c.l += dl * dt * Math.min(1, c.v / 12); if (Math.abs(L - c.l) < .08 && c.next == null) c.blink = 0;
+      c.s += c.v * c.d * dt;
+      const ds = c.s - p.s, gapS = Math.abs(ds) - c.L / 2 - .95, gapL = Math.abs(c.l - p.l) - c.W / 2 - .36 - p.slide * .25;
+      if (this.state === 'ride' && gapS < 0 && gapL < 0 && p.safe <= 0) {
+        const rel = p.v - c.v * c.d;
+        if (c.side != null && c.side > -.05 || rel < 5) { const o = Math.sign(p.l - c.l) || 1; this.hurt('car', { side: -o }); p.vl = o * 6; p.l = c.l + o * (c.W / 2 + .4); if (rel < 5 && c.d > 0 && ds > 0) p.v = Math.max(16, c.v - 4); else p.v *= .86; }
+        else { this.fall(c.d > 0 ? 'rear' : 'head'); return; }
+      }
+      c.side = gapL;
+      if (c.was != null && c.was > 0 && ds <= 0 && this.state === 'ride' && gapL < 1.15 && gapL > -.05 && p.safe <= 0) { this.near++; this.gain(c.d > 0 ? 7 : 13, c.d > 0 ? 100 : 250, c.d > 0 ? 'near' : 'head', { side: Math.sign(c.l - p.l), big: c.L > 7 }); }
+      c.was = ds; if (c.d > 0 && ds > 0 && gapS < 21 && Math.abs(c.l - p.l) < 1.25) draft = Math.max(draft, clamp(1 - gapS / 24, 0, 1) * (c.H > 2 ? 1 : .55));
+    }
+    p.draft += (draft - p.draft) * Math.min(1, dt * (draft > p.draft ? 1.6 : .55));
+    this.cars = this.cars.filter(c => c.s > p.s - 170 && c.s < p.s + 1150);
+  }
+  sea(dt) {
+    const p = this.p; if (p.s + p.v * 3.6 > this.nextWave && this.nextWave < TOTAL - 500) {
+      const s = this.nextWave; this.nextWave += [720, 480, 330][this.act] * (.7 + this.rnd() * .7);
+      if (!this.blocks.some(b => Math.abs(b.s - s) < 130)) { const w = { id: ++this.id, s: s + 12, side: this.rnd() < .5 ? 1 : -1, t: 0, hit: false }; this.waves.push(w); this.say('wave', { side: w.side, s: w.s }); }
+    }
+    for (const w of this.waves) {
+      w.t += dt; const over = (s, l) => Sim.swell(w, l) * clamp((WAVE_HALF + 3 - Math.abs(s - w.s)) / 5, 0, 1);
+      const h = over(p.s, p.l); if (h > .55 && w.t < 4.6) { p.vl -= w.side * h * 26 * dt; p.v = Math.max(24, p.v - h * 16 * dt); if (!w.hit) { w.hit = true; this.say('soak', { h }); if (h > 1.5) this.hurt('wave', { side: w.side }); } }
+      for (const m of this.hunters) if (m.state !== 'dead' && over(m.s, m.l) > .7) this.kill(m, 'wave', -w.side);
+    }
+    this.waves = this.waves.filter(w => w.t < 11.5 && w.s > p.s - 200);
+  }
+  kill(m, how, side = 0) { m.state = 'dead'; m.t = 0; m.how = how; m.spin = (this.rnd() < .5 ? -1 : 1) * (2 + this.rnd() * 3); m.push = side * 8; this.kills++; this.gain(18, 750, 'kill', { how }); this.say('kill', { how, s: m.s, l: m.l }); }
+  // the best way through the traffic near where a Moreia wants to be
+  path(m, want) {
+    let best = 1e9, to = want, slow = 0, first = 0; const block = this.blocks.find(b => b.s > m.s - 2 && b.s - m.s < 230), closed = !isOpen(m.s + 12);
+    for (let i = -1; i < 25; i++) {
+      const l = i < 0 ? clamp(want, -12, 12) : i - 12; if (Math.abs(l) < 1.6 && closed || closed && l * m.l < 0) continue; let c = Math.abs(l - want) + Math.abs(l - m.l) * .15, s = 0; if (block && l > -2.6) c += 60;
+      const lo = Math.min(l, m.l), hi = Math.max(l, m.l);
+      for (const o of this.cars) { const rel = m.v - o.v * o.d, g = o.s - m.s - (o.L + HUNTER.L) / 2; if (g < -o.L - HUNTER.L) continue; const t = Math.max(0, g) / Math.max(4, rel), w = (o.W + HUNTER.W) / 2 + .3; if (t < 1.9 && Math.abs(o.l - l) < w) { c += 30 * (2 - t); if (t < .5 && o.d > 0) s = o.v - 1; } else if (t < .45 && o.l + w > lo && o.l - w < hi) c += 22; }
+      if (i < 0) first = c; if (c < best) { best = c; to = l; slow = s; }
+    } return { l: to, slow, close: first > 24 };
+  }
+  hunt(dt) {
+    const p = this.p, max = [1, 2, 3][this.act], live = this.hunters.filter(m => m.state !== 'dead');
+    this.hunterT -= dt; if (this.hunterT < 0 && live.length < max && p.s < TOTAL - 900) { this.hunterT = [11, 9, 6.5][this.act]; const m = { id: ++this.id, s: p.s - 60, l: clamp(p.l + (this.rnd() < .5 ? 3.6 : -3.6), -11, 11), v: p.v + 14, state: 'chase', t: 0, vl: 0, side: this.rnd() < .5 ? 1 : -1, wait: .8 + this.rnd() * 1.1, dodge: this.rnd() < .94, warn: 0 }; if (!isOpen(m.s) && Math.abs(m.l) < 2) m.l = Math.sign(p.l || 1) * 3; this.hunters.push(m); this.say('hunter'); }
+    for (const m of this.hunters) {
+      m.t += dt; const ds = m.s - p.s; m.warn = 0; let wv = p.v, wl = m.l, k = 3;
+      if (m.state === 'dead') { m.v = Math.max(0, m.v - (m.how === 'wave' ? 26 : 19) * dt); m.push = (m.push || 0) * (1 - dt * 1.1); m.l += m.push * dt; m.s += m.v * dt; continue; }
+      if (m.state === 'chase' || m.state === 'flank') {
+        const flank = m.state === 'flank', at = flank ? -.6 : -13; wv = p.v + clamp((at - ds) * .9, -16, 17); let side = m.side; const goal = p.l + side * 3.1; if (Math.abs(goal) > 12) side = m.side = -side; wl = flank ? p.l + side * 3.1 : p.l + side * 2;
+        if (!flank && Math.abs(ds - at) < 9) { m.wait -= dt; if (m.wait < 0) { m.state = 'flank'; m.t = 0; } }
+        m.cd = (m.cd || 0) - dt; if (flank && m.cd < 0 && Math.abs(ds - at) < 2.6 && Math.abs(m.l - wl) < 1.3) { m.state = 'aim'; m.t = 0; this.say('aim', { side }); }
+        if (flank && m.t > 7) { m.state = 'chase'; m.wait = 1; }
+        k = 2.6;
+      } else if (m.state === 'aim') { m.warn = Math.min(1, m.t / .85); if (m.t < .4) { wv = p.v + clamp((-.4 - ds) * 1.6, -10, 10); wl = p.l + m.side * 3.3; } else { wv = m.v; wl = m.l; } k = 4; if (m.t > .85) { m.state = 'lunge'; m.t = 0; m.vl = -m.side * 13.5; m.hit = false; } }
+      else if (m.state === 'lunge') { wl = null; wv = m.v; if (m.t > .5) { m.state = 'rest'; m.t = 0; } }
+      else if (m.state === 'rest') { wv = p.v - 9; if (m.t > 1.7) { m.state = 'chase'; m.wait = [2.2, 1.6, 1][this.act] * (.7 + this.rnd() * .8); m.side = this.rnd() < .5 ? 1 : -1; } }
+      else if (m.state === 'blind') { wv = m.v - 6 * dt; wl = null; m.vl += m.turn * 9 * dt; m.vl += Math.sin(m.t * 9) * 20 * dt; }
+      // it sees slow cars, but not always
+      if (wl != null && m.dodge) { const g = this.path(m, wl); if (Math.abs(g.l - wl) > .6) { if (m.state === 'aim' && g.close) { m.state = 'flank'; m.t = 0; m.warn = 0; m.cd = .7; } if (m.state !== 'aim') { wl = g.l; k = 6; if (m.state === 'flank' && g.close) { wl = p.l; wv = p.v + clamp((-8 - ds) * 1.4, -16, 10); } } } if (g.slow) wv = Math.min(wv, g.slow); }
+      if (wl != null) m.vl += (clamp((wl - m.l) * k, -10, 10) - m.vl) * Math.min(1, dt * 7); m.v += clamp(wv - m.v, -18 * dt, 15 * dt); const was = m.l; m.l += m.vl * dt; m.s += m.v * dt;
+      if (Math.abs(m.l) > 12.75) { const o = Math.sign(m.l); if (m.state === 'blind' || (m.state === 'lunge' && Math.abs(m.vl) > 9)) { this.kill(m, 'wall', o); continue; } m.l = o * 12.75; m.vl *= -.3; }
+      if (!isOpen(m.s) && Math.abs(m.l) < 1.4) { const o = Math.sign(was) || 1; if (Math.abs(m.vl) > 9 || m.state === 'blind') { this.kill(m, 'median', -o * .3); continue; } m.l = o * 1.4; m.vl = o; }
+      const soft = m.state === 'lunge' || m.state === 'blind' ? .12 : .5, c = m.s > p.s - 16 && this.cars.find(c => Math.abs(c.s - m.s) < (c.L + HUNTER.L) / 2 - .2 && Math.abs(c.l - m.l) < (c.W + HUNTER.W) / 2 - soft); if (c) { c.v *= .8; c.brake = 1; this.kill(m, 'car', Math.sign(m.l - c.l)); continue; }
+      if (m.s > p.s - 16 && this.blocks.some(b => m.l > -1.5 && Math.abs(b.s - m.s) < 3)) { this.kill(m, 'block'); continue; }
+      if (Math.abs(m.s - p.s) < (m.state === 'lunge' ? 2.4 : 3) && Math.abs(m.l - p.l) < HUNTER.W / 2 + .36) { const o = Math.sign(p.l - m.l) || 1; if (m.state === 'lunge' && !m.hit) { m.hit = true; this.hurt('hunter', { side: -o }); p.vl = o * 9; this.say('ram', { side: -o }); } else p.vl += o * 14 * dt; m.l = p.l - o * (HUNTER.W / 2 + .36); m.vl *= -.2; }
+    }
+    this.hunters = this.hunters.filter(m => m.s > p.s - 160 && !(m.state === 'dead' && m.t > 9));
+  }
+  falling(dt) {
+    const p = this.p; p.down += dt; p.v = Math.max(0, p.v - (p.v * .75 + 9) * dt); p.s += p.v * dt; p.l = clamp(p.l + p.vl * dt, -EDGE, EDGE); p.vl *= 1 - dt; this.traffic(dt, false);
+    for (const m of this.hunters) { m.v = Math.max(0, m.v - 14 * dt); m.s += m.v * dt; m.t += dt; } for (const w of this.waves) w.t += dt;
+    if (p.down > 2.7) {
+      if (p.glass > 0 && this.fallTook !== this.t) p.glass--; if (p.glass <= 0) { p.glass = 0; this.state = 'over'; return this.say('over'); }
+      for (const b of this.blocks) if (!b.passed && b.s - p.s < 200 && b.s > p.s - 5) b.passed = false;
+      const b = this.blocks.find(b => Math.abs(b.s - p.s) < 14); if (b) p.s = b.s + 14; Object.assign(p, { l: LANES[1], v: 34, vl: 0, lean: 0, slide: 0, slideT: 0, safe: 3, down: 0, draft: 0, light: Math.max(p.light, 40) });
+      this.cars = this.cars.filter(c => c.s < p.s - 30 || c.s > p.s + 130); this.hunters = []; this.hunterT = 6; this.waves = []; this.state = 'ride'; this.say('again');
+    }
+  }
+  // a rider for the title screen and for the tests
+  auto() {
+    const p = this.p, b = this.blocks.find(b => !b.passed && b.s > p.s - 2 && b.s - p.s < 260), inp = { x: 0, gas: 1, brake: 0, slide: false, flash: false }; let best = -1e9, to = p.l;
+    for (let l = -12.4; l <= 12.4; l += .8) {
+      if (!isOpen(p.s + 5) && Math.sign(l) !== Math.sign(p.l)) continue; if (Math.abs(l) < 1.2) continue; let c = -Math.abs(l - p.l) * .55 - (l < 0 ? 3 : 0) - Math.abs(l - 6.7) * .05; if (!isOpen(p.s + 60) && Math.sign(l) !== Math.sign(p.l)) c -= 30;
+      for (const o of this.cars) { const rel = p.v - o.v * o.d, g = o.s - p.s - o.L / 2 - 1; if (g < -o.L - 1.5) continue; const t = g / Math.max(3, rel), lo = Math.min(l, p.l), hi = Math.max(l, p.l), w = o.W / 2 + .75; if (t < 3 && o.l > l - w && o.l < l + w) c -= 26 * (3.1 - Math.max(0, t)); if (t < .55 && o.l + w > lo && o.l - w < hi && Math.abs(o.l - p.l) > w - .3) c -= 45; }
+      for (const w of this.waves) if (w.s > p.s - 10) { const t = (w.s - p.s) / p.v; if (t < 1.2) c -= Sim.swell({ ...w, t: w.t + t }, l) * 25; }
+      if (b && b.s - p.s < 230) c -= Math.abs(l - b.mid) * 6; if (c > best) { best = c; to = l; }
+    }
+    inp.x = clamp((to - p.l) * .75 - p.vl * .06, -1, 1); if (b && b.s - p.s < p.v * .5) inp.slide = true;
+    for (const o of this.cars) { const g = o.s - p.s - o.L / 2 - 1; if (o.d > 0 && g > 0 && g < (p.v - o.v) * 1.1 && Math.abs(o.l - p.l) < o.W / 2 + .5) inp.brake = 1; }
+    if (this.hunters.some(m => m.state === 'aim' || m.state === 'flank') && p.light >= 40 && this.rnd() < .03) inp.flash = true; return inp;
+  }
+}

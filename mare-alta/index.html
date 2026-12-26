@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Maré Alta</title>
+<meta name="claude:search" content="Maré Alta is an original photorealistic 3D motorcycle chase game in the browser. The player rides a cafe racer over a long sea bridge at sunset, dusk and night, weaving through traffic, dodging waves and driverless hunter cars. Racing, arcade, bike game, Three.js, in Portuguese.">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600&family=Italiana&display=swap">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%23ff7a3c'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23f4ead6'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/jsm/"}}</script></head>
+<body>
+<canvas id="view"></canvas>
+<div id="hud" hidden>
+  <div id="route"><i></i><i></i><i></i><b id="here"></b><span id="left"></span></div>
+  <div id="score"><strong id="pts">0</strong><span id="combo"></span></div>
+  <canvas id="lens" width="300" height="300"></canvas>
+  <div id="speed"><strong id="kmh">0</strong><span>km/h</span></div>
+  <div id="behind"><i></i><i></i><i></i></div>
+  <p id="say" aria-live="polite"></p><p id="tip"></p>
+</div>
+<section id="title" hidden>
+  <h1>Maré Alta</h1>
+  <p class="lead">Íris leva a última lente do farol pela ponte que o mar está engolindo. As Moreias vêm atrás.</p>
+  <button id="go">Acelerar</button>
+  <dl>
+    <div><dt>A D ou ← →</dt><dd>inclinar</dd></div><div><dt>W ou ↑</dt><dd>acelerar</dd></div><div><dt>S ou ↓</dt><dd>frear</dd></div>
+    <div><dt>Shift</dt><dd>raspar no chão</dd></div><div><dt>Espaço</dt><dd>clarão da lente</dd></div><div><dt>C, M, P</dt><dd>câmera, música, pausa</dd></div>
+  </dl>
+</section>
+<section id="pause" hidden><h2>Pausa</h2><button id="back">Voltar à ponte</button><button id="again" class="quiet">Recomeçar</button>
+  <label>Sons <input type="range" id="vols" min="0" max="130" value="100"></label><label>Música <input type="range" id="volm" min="0" max="130" value="100"></label>
+  <label>Imagem <select id="quality"><option value="0">Leve</option><option value="1">Alta</option><option value="2">Ultra</option></select></label></section>
+<section id="end" hidden><h2 id="endh"></h2><p id="endp"></p><ul id="stats"></ul><button id="retry">De novo</button></section>
+<div id="touch" hidden><div id="stick"></div><button id="tb">Frear</button><button id="ts">Raspar</button><button id="tf">Clarão</button></div>
+<div id="load"><h1>Maré Alta</h1><div><i id="bar"></i></div><p id="what">Enchendo o mar</p></div>
+<script type="module" src="js/main.js"></script>
+</body></html>
