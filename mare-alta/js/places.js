@@ -48,13 +48,14 @@ vec3 triN(sampler2D t,vec3 p,vec3 b,vec3 n){vec2 x=texture2D(t,p.zy).xy*2.-1.,z=
 vec3 g=normalize(vG),bl=pow(abs(g),vec3(4.));bl/=bl.x+bl.y+bl.z;float D=length(vW-cameraPosition),near=1.-smoothstep(60.,240.,D);
 float n1=texture2D(waves,vW.xz*.0041).b,n2=texture2D(waves,vW.xz*.021+.4).b,n3=texture2D(waves,(vW.xz+vW.y*.7)*.083).b;
 float steep=1.-g.y,rock=smoothstep(.20,.34,steep+(n2-.5)*.22+(n3-.5)*.14),bare=smoothstep(.42,.62,steep+(n1-.5)*.2);
-vec3 q=vW/5.2,q2=vW/27.;vec3 R=vec3(.1),Mo=vec3(.1);if(rock>.004){R=mix(tri(rd,q,bl),tri(rd,q2,bl),.5)*vec3(.62,.66,.7);Mo=mix(tri(md,vW/6.5,bl),tri(md,vW/31.,bl),.5)*vec3(.78,.9,.72);}
+vec3 q=vW/5.2,q2=vW/27.;vec3 R=vec3(.1),Mo=vec3(.1);float farR=smoothstep(90.,330.,D);if(rock>.004&&farR<.995){R=mix(tri(rd,q,bl),tri(rd,q2,bl),.5)*vec3(.62,.66,.7);Mo=mix(tri(md,vW/6.5,bl),tri(md,vW/31.,bl),.5)*vec3(.78,.9,.72);}
+if(rock>.004&&farR>.01){vec3 q3=vW/97.;q3.xz=mat2(.82,.57,-.57,.82)*q3.xz;float cr=texture2D(waves,vec2(dot(vW.xz,vec2(.71,.7))*.0061,vW.y*.0137)).b,cr2=texture2D(waves,vec2(dot(vW.xz,vec2(.6,-.8))*.017+.3,vW.y*.029)).b,lay=.5+.5*sin(vW.y*.21+n1*9.+cr*5.);float k=smoothstep(.25,.75,cr*.55+cr2*.45);vec3 fr=tri(rd,q3,bl)*mix(vec3(.30,.31,.33),vec3(.92,.88,.82),k)*(.78+.3*lay);fr=mix(fr,vec3(.035,.055,.02),smoothstep(.5,.72,cr2+(.5-steep)*.5+(n2-.5)*.5)*.85);R=mix(R,fr,farR);}
 vec3 F=mix(texture2D(fd,vW.xz/3.6).rgb,texture2D(fd,vW.xz/23.).rgb,.5)*vec3(.62,.86,.46);
-vec3 c=mix(F,mix(Mo,R,bare),rock);float streak=texture2D(waves,vec2(dot(vW.xz,vec2(.7,.7))*.05,vW.y*.004)).b;c*=mix(1.,.55+.8*streak,rock*bare*(.15+.85*near));
+vec3 c=mix(F,mix(Mo,R,max(bare,farR)),rock);float streak=texture2D(waves,vec2(dot(vW.xz,vec2(.7,.7))*.05,vW.y*.004)).b;c*=mix(1.,.55+.8*streak,rock*bare*(.15+.85*near));
 // from afar the woods are a rough dark skin, lit on the crowns
 float wood=(1.-smoothstep(.30,.55,steep+(n2-.5)*.2))*smoothstep(110.,330.,D);vec2 w1=mat2(.8,.6,-.6,.8)*vW.xz*.0173,w2=mat2(.28,.96,-.96,.28)*vW.xz*.0391;float crown=texture2D(waves,w1).b*.5+texture2D(waves,w2).b*.5;c=mix(c,mix(vec3(.012,.026,.010),vec3(.075,.115,.032),smoothstep(.3,.72,crown))*(.8+.5*n1),wood*.92);
 diffuseColor.rgb=c*(1.-.35*wet);gR=mix(.95,.62,rock*wet);
-vec3 dn=vec3(0.);if(near>.004)dn=(triN(rn,q,bl,g)*rock*1.15+triN(fn,vW/3.6,bl,g)*(1.-rock)*.8)*near;if(rock>.004)dn+=triN(rn,q2,bl,g)*rock*.8;
+vec3 dn=vec3(0.);if(near>.004)dn=(triN(rn,q,bl,g)*rock*1.15+triN(fn,vW/3.6,bl,g)*(1.-rock)*.8)*near;if(rock>.004&&D<900.)dn+=triN(rn,q2,bl,g)*rock*.8*(1.-smoothstep(500.,900.,D));
 float e=1.8;vec2 cg=vec2(texture2D(waves,w1+vec2(.012,0.)).b-texture2D(waves,w1-vec2(.012,0.)).b,texture2D(waves,w1+vec2(0.,.012)).b-texture2D(waves,w1-vec2(0.,.012)).b)*mat2(.8,.6,-.6,.8);
 gN=normalize(g+dn-vec3(cg.x,0.,cg.y)*wood*e);`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;').replace('#include <normal_fragment_maps>', 'normal=normalize((viewMatrix*vec4(gN,0.)).xyz);');
@@ -157,8 +158,8 @@ if(abs(vN2.y)>.5){diffuseColor.rgb=vec3(.10,.10,.105)*(.5+con);gR=.95;}else{
  vec2 ed=smoothstep(hw+aa,hw-aa,abs(f));float win=ed.x*ed.y;win=mix(win,4.*hw.x*hw.y,blur);if(ty>.5&&ty<2.5){float mu=abs(fract((f.x+.5)*cell.x/1.3)-.5);float mw=fwidth(u)/1.3;win*=mix(1.-smoothstep(.46-mw,.47,mu)*.85,.93,smoothstep(.1,.4,mw));}float bare=step(vDim.y-1.6,y)+step(y,1.);win*=1.-min(1.,bare);
  float hh=h2(id+sd*17.+face*5.3),h3=h2(id*1.7+sd*3.+face),h4=h2(vec2(id.y,sd+face));
  // walls: slabs, joints, water stains, a shade under each sill
- float slab=smoothstep(.5-.055,.5-.05,abs(f.y));wall*=1.-.35*slab*(ty<1.5?1.:.4);wall*=1.-.4*smoothstep(-hw.y-.1,-hw.y,f.y)*step(f.y,-hw.y)*ed.x;float drip=texture2D(cd,vec2(u*.7,y*.03)).r;wall*=.6+.65*drip;
- if(ty<.5){float bal=step(abs(f.x),.42)*step(f.y,-.12)*step(.35,h2(vec2(id.x,sd)));wall=mix(wall,tn*.42*(.5+con),bal*.75);win*=1.-bal*.8;}
+ float slab=smoothstep(.5-.055,.5-.05,abs(f.y));float fine=1.-smoothstep(.18,.6,aa.y),fineX=1.-smoothstep(.18,.6,aa.x);slab=mix(.105,slab,fine);wall*=1.-.35*slab*(ty<1.5?1.:.4);wall*=1.-.4*smoothstep(-hw.y-.1,-hw.y,f.y)*step(f.y,-hw.y)*ed.x*fine*fineX;float drip=texture2D(cd,vec2(u*.7,y*.03)).r;wall*=.6+.65*drip;
+ if(ty<.5){float bal=step(abs(f.x),.42)*step(f.y,-.12)*step(.35,h2(vec2(id.x,sd)));bal=mix(.2,bal,fine*fineX);wall=mix(wall,tn*.42*(.5+con),bal*.75);win*=1.-bal*.8*fine*fineX;}
  // rooms behind the glass: a box for each, found by the line of sight
  vec3 r=normalize(vec3(sx?vRay.z:vRay.x,vRay.y,-dot(vRay,vN2)*-1.));r.z=abs(dot(vRay,vN2))/length(vRay)+.02;vec3 room=vec3(cell,4.5+2.*h3);vec3 p=vec3((f.x+.5)*cell.x,(f.y+.5)*cell.y,0.);vec3 t3=vec3((r.x>0.?room.x-p.x:-p.x)/(abs(r.x)<1e-4?1e-4:r.x),(r.y>0.?room.y-p.y:-p.y)/(abs(r.y)<1e-4?1e-4:r.y),room.z/r.z);float t=min(t3.x,min(t3.y,t3.z));vec3 q=p+r*t;
  vec3 ic=t==t3.z?vec3(.75)*(.6+.5*step(.5,fract(q.x*.8+h3*3.))*step(q.y,cell.y*.6)):t==t3.y?(r.y>0.?vec3(1.)+3.5*smoothstep(.5,.2,length(q.xz-room.xz*.5)):vec3(.32)):vec3(.6);ic*=mix(1.3,.55,q.z/room.z);vec3 warm=mix(vec3(1.,.62,.28),h4<.35&&ty>.5?vec3(.75,.9,1.):vec3(1.,.8,.55),h3);

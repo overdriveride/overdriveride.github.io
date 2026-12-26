@@ -3,6 +3,7 @@ import * as T from 'three';
 import { U, SKY, skyUniforms, lit } from './gfx.js';
 import { place, heading, isOpen, TOTAL, TUNNELS, ROUTES, route, slope, inside } from './track.js';
 import { Serra, Cidade } from './places.js';
+import { Props } from './props.js';
 import { Sim } from './sim.js';
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), P = v3(), Q = v3(), M = new T.Matrix4(), M2 = new T.Matrix4(), E1 = new T.Euler(), UP = v3(0, 1, 0), QT = new T.Quaternion(), ONE = v3(1, 1, 1);
 export const SEA = [-8.5, -7, -5];
@@ -25,7 +26,7 @@ export class World {
   // each place is fetched, then built once, the first time it is visited
   async fetch(id) { const C = { serra: Serra, cidade: Cidade }[id]; if (C) (this.got ||= {})[id] ||= await C.load(new T.TextureLoader()); }
   use(id) {
-    this.set = null; const S = this.sets ||= {}; if (!S[id]) { if (id === 'ponte') { this.root = new T.Group(); this.bridge(); S.ponte = { root: this.root, step() {}, reset() {} }; } else { S[id] = new { serra: Serra, cidade: Cidade }[id](this); S[id].build(this.got[id]); } this.signs(S[id].root); this.scene.add(S[id].root); }
+    this.set = null; const S = this.sets ||= {}; if (!S[id]) { if (id === 'ponte') { this.root = new T.Group(); this.bridge(); S.ponte = { root: this.root, step() {}, reset() {} }; } else { S[id] = new { serra: Serra, cidade: Cidade }[id](this); S[id].build(this.got[id]); } this.signs(S[id].root); Props.ramps(S[id].root); this.scene.add(S[id].root); }
     for (const k in S) S[k].root.visible = k === id; this.set = S[id]; this.set.reset(); this.ocean.visible = ROUTES[id].sea; for (const w of this.windows) { w.last = null; w.m.visible = !w.only || w.only === id; } for (const c of this.pool) c.s0 = null; this.ready = false; for (let i = 0; i < 4; i++) { const t = TUNNELS[i]; this.tun.value[i].set(t ? t[0] : -1e6, t ? t[1] : -1e6); }
   }
   async load() {

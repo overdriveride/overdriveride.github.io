@@ -13,6 +13,7 @@
 <div id="hud" hidden>
   <div id="route"><i></i><i></i><i></i><b id="here"></b><span id="left"></span></div>
   <div id="score"><strong id="pts">0</strong><span id="combo"></span></div>
+  <div id="gem"><i></i><b>0</b></div><div id="mae" hidden><span>Moreia-Mãe</span><i></i><i></i><i></i></div>
   <canvas id="lens" width="300" height="300"></canvas>
   <div id="speed"><strong id="kmh">0</strong><span>km/h</span><div id="turbo"><i></i></div></div>
   <div id="spot" hidden></div><div id="tags"></div>
@@ -24,18 +25,19 @@
   <p class="lead">Íris leva a última lente do farol: desce das nuvens, cruza a cidade e atravessa a ponte. As Moreias vêm atrás.</p>
   <div id="places" class="pick" role="group" aria-label="Lugar"><button type="button" data-r="serra">Serra</button><button type="button" data-r="cidade">Cidade</button><button type="button" data-r="ponte">Ponte</button><p></p></div>
   <div id="kinds" class="pick" role="group" aria-label="Modo de jogo"><button type="button" data-k="run">Fuga</button><button type="button" data-k="race">Corrida bruta</button><p></p></div>
+  <ul class="goals" aria-label="Metas do capítulo"></ul>
   <div class="levels pick" role="group" aria-label="Dificuldade"></div>
   <div class="row"><button id="go">Acelerar</button><button id="garagem" class="quiet">Garagem</button><button type="button" class="quiet full">Tela cheia</button></div>
   <dl>
     <div><dt>Clique à esquerda ou à direita</dt><dd>trocar de faixa</dd></div><div><dt>← → ou A D</dt><dd>inclinar livre</dd></div><div><dt>S ou ↓</dt><dd>frear (ela acelera sozinha)</dd></div><div><dt>Turbo, W ou ↑</dt><dd>gasta a barra</dd></div>
-    <div><dt>Raspar ou Shift</dt><dd>raspar no chão</dd></div><div><dt>Espaço</dt><dd>clarão na Fuga, golpe na Corrida</dd></div><div><dt>Lento ou E</dt><dd>câmera lenta</dd></div><div><dt>C, M, P</dt><dd>câmera, música, pausa</dd></div>
+    <div><dt>Raspar ou Shift</dt><dd>raspar no chão, mortal no ar</dd></div><div><dt>Espaço</dt><dd>clarão na Fuga, golpe na Corrida</dd></div><div><dt>Lento ou E</dt><dd>câmera lenta</dd></div><div><dt>C, M, P</dt><dd>câmera, música, pausa</dd></div>
   </dl>
 </section>
-<section id="pause" hidden><h2>Pausa</h2><button id="back">Voltar à estrada</button><button type="button" class="quiet full">Tela cheia</button><button id="shoot" class="quiet">Tirar foto</button><button id="again" class="quiet">Recomeçar</button>
+<section id="pause" hidden><h2>Pausa</h2><ul class="goals" aria-label="Metas do capítulo"></ul><button id="back">Voltar à estrada</button><button type="button" class="quiet full">Tela cheia</button><button id="shoot" class="quiet">Tirar foto</button><button id="again" class="quiet">Recomeçar</button>
   <label>Sons <input type="range" id="vols" min="0" max="130" value="100"></label><label>Música <input type="range" id="volm" min="0" max="130" value="100"></label>
   <label>Imagem <select id="quality"><option value="0">Leve</option><option value="1">Alta</option><option value="2">Ultra</option></select></label></section>
-<section id="end" hidden><h2 id="endh"></h2><p id="endp"></p><ul id="stats"></ul><div class="levels pick" role="group" aria-label="Dificuldade"></div><div class="row"><button id="retry">De novo</button><button id="togarage" class="quiet">Garagem</button></div></section>
-<section id="garage" hidden><p id="bcount"></p><h2 id="bname"></h2><p id="babout"></p><div class="row"><button id="bprev" class="quiet" aria-label="Moto anterior">‹</button><button id="bnext" class="quiet" aria-label="Próxima moto">›</button><button id="ride">Escolher</button></div><dl id="bars"></dl><h3>Oficina <span><b id="pearls">0</b> pérolas</span></h3><div id="parts"></div></section>
+<section id="end" hidden><h2 id="endh"></h2><p id="endp"></p><ul id="stats"></ul><ul class="goals" aria-label="Metas do capítulo"></ul><div class="levels pick" role="group" aria-label="Dificuldade"></div><div class="row"><button id="retry">De novo</button><button id="togarage" class="quiet">Garagem</button></div></section>
+<section id="garage" hidden><p id="bcount"></p><h2 id="bname"></h2><p id="babout"></p><div class="row"><button id="bprev" class="quiet" aria-label="Moto anterior">‹</button><button id="bnext" class="quiet" aria-label="Próxima moto">›</button><button id="ride">Escolher</button><button id="suit" class="quiet" hidden></button></div><dl id="bars"></dl><h3>Oficina <span><b id="pearls">0</b> pérolas</span></h3><div id="parts"></div></section>
 <div id="photo" hidden><p>Arraste para girar, role para aproximar</p><button id="snap">Salvar foto</button><button id="unshoot">Voltar</button></div>
 <div id="touch" hidden><div class="half" data-dir="-1"></div><div class="half right" data-dir="1"></div><button id="al" class="arrow" data-dir="-1" tabindex="-1" aria-label="Esquerda"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M31 7 14 24l17 17"/></svg></button><button id="ar" class="arrow" data-dir="1" tabindex="-1" aria-label="Direita"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M17 7l17 17-17 17"/></svg></button><button id="tb" tabindex="-1">Frear</button><button id="ts" tabindex="-1">Raspar</button><button id="tf" tabindex="-1">Clarão</button><button id="tm" tabindex="-1">Lento</button><button id="tt" tabindex="-1">Turbo</button></div>
 <div id="how" hidden role="status"></div>
