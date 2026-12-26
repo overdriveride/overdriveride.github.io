@@ -1,7 +1,7 @@
 // The rules of the ride. No drawing here, so that it can be tested by itself.
 import { tuned } from './bikes.js';
 import { Race } from './race.js';
-import { TOTAL, LANES, EDGE, BLOCKS, curve, isOpen, actAt } from './track.js';
+import { ROUTES, route, TOTAL, LANES, EDGE, BLOCKS, curve, isOpen, actAt } from './track.js';
 export const KINDS = {
   sedan: { L: 4.75, W: 1.86, H: 1.45 }, wagon: { L: 4.85, W: 1.88, H: 1.52 }, van: { L: 6.0, W: 2.05, H: 2.7 },
   bus: { L: 12.6, W: 2.55, H: 3.6 }, tanker: { L: 16.2, W: 2.55, H: 3.6 },
@@ -131,7 +131,7 @@ export class Sim {
     this.cars = this.cars.filter(c => c.s > p.s - 170 && c.s < p.s + 1150);
   }
   sea(dt) {
-    const p = this.p; if (p.s + p.v * 3.6 > this.nextWave && this.nextWave < TOTAL - 500) {
+    const p = this.p; if (!ROUTES[route].sea) return; if (p.s + p.v * 3.6 > this.nextWave && this.nextWave < TOTAL - 500) {
       const s = this.nextWave; this.nextWave += [720, 480, 330][this.act] * this.lv.sea * (.7 + this.rnd() * .7);
       if (!this.blocks.some(b => Math.abs(b.s - s) < 130)) { const w = { id: ++this.id, s: s + 12, side: this.rnd() < .5 ? 1 : -1, t: 0, hit: false }; this.waves.push(w); this.say('wave', { side: w.side, s: w.s }); }
     }

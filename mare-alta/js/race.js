@@ -1,7 +1,7 @@
 // The rough race: five rivals, fists, stolen weapons. No drawing here.
 import { LANES, ACTS, TOTAL, isOpen, actAt } from './track.js';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
-export const STAGES = ACTS.map((a, i) => ({ name: a.name, from: a.from + (i ? 40 : 60), to: i < 2 ? a.to - 120 : TOTAL - 420 }));
+export const STAGES = [0, 1, 2].map(i => ({ get name() { return ACTS[i].name; }, get from() { return ACTS[i].from + (i ? 40 : 60); }, get to() { return i < 2 ? ACTS[i].to - 120 : TOTAL - 420; } }));
 export const POINTS = [10, 7, 5, 3, 2, 1], PRIZE = [500, 320, 220, 140, 90, 60], KO = 45;
 export const RIVALS = [
   { name: 'Nilo', bike: 'garoa', suit: [.05, .42, .42], k: .975, hp: 70, bad: .55, arm: null },

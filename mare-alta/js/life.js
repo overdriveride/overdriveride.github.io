@@ -1,9 +1,9 @@
 // What lives around the bridge: gulls that keep the rider company at sunset, and a whale that leaps beside the road.
 import * as T from 'three';
 import { U, lit } from './gfx.js';
-import { place, heading } from './track.js';
+import { place, heading, ROUTES, route } from './track.js';
 const N = 16, P = new T.Vector3(), M = new T.Matrix4(), Q = new T.Quaternion(), E = new T.Euler(), S = new T.Vector3();
-const FLOCKS = [[350, 1250, 1], [1900, 2700, -1], [3350, 4250, 1], [4500, 5000, -1]], LEAPS = [[2620, 1], [4860, -1], [7350, 1], [9050, -1]], R = Math.random;
+const HAWKS = [[500, 1500, 1], [8050, 9000, -1], [10300, 11300, 1]], FLOCKS = [[350, 1250, 1], [1900, 2700, -1], [3350, 4250, 1], [4500, 5000, -1]], LEAPS = [[2620, 1], [4860, -1], [7350, 1], [9050, -1]], R = Math.random;
 export class Life {
   constructor(scene, actors) {
     this.scene = scene; this.a = actors; this.birds(); this.whales(); this.reset(0);
@@ -27,9 +27,9 @@ export class Life {
   // returns 'leap' at the moment the whale comes out of the water
   step(sim, dt, sea) {
     const p = sim.p, env = this.scene.environmentIntensity; let said = null;
-    let k = 0, side = 1; for (const [a, b, d] of FLOCKS) { const x = Math.min((p.s - a) / 260, (b - p.s) / 200); if (x > k) { k = Math.min(1, x); side = d; } } k = k * k * (3 - 2 * k); this.gulls.visible = k > .01;
+    let k = 0, side = 1; for (const [a, b, d] of ROUTES[route].sea ? FLOCKS : route === 'serra' ? HAWKS : []) { const x = Math.min((p.s - a) / 260, (b - p.s) / 200); if (x > k) { k = Math.min(1, x); side = d; } } k = k * k * (3 - 2 * k); this.gulls.visible = k > .01;
     if (k > .01) { const t = U.time.value; this.b.forEach((b, i) => { const s = p.s + b.s + Math.sin(t * b.f + b.p) * 5 + (1 - k) * 50, l = side * (15.2 + b.l + Math.sin(t * b.f * 1.7 + b.p * 2) * 1.6 + (1 - k) * 55), y = b.y + Math.sin(t * b.f * 2.1 + b.p) * .8 + (1 - k) * 16; place(s, l, y, P); E.set(Math.cos(t * b.f * 2.1 + b.p) * .12, -heading(s) - side * Math.cos(t * b.f * 1.7 + b.p * 2) * .12, -side * Math.sin(t * b.f * 1.7 + b.p * 2) * -.3, 'YXZ'); M.compose(P, Q.setFromEuler(E), S.setScalar(1.35)); this.gulls.setMatrixAt(i, M); }); this.gulls.instanceMatrix.needsUpdate = true; }
-    const n = LEAPS[this.next]; if (n && p.s > n[0] && sim.state === 'ride') { this.next++; this.w = { s: p.s + p.v * 2.2 + 30, l: n[1] * 27, side: n[1], t: 0, out: false, fell: false, shown: false }; }
+    const n = ROUTES[route].sea && LEAPS[this.next]; if (n && p.s > n[0] && sim.state === 'ride') { this.next++; this.w = { s: p.s + p.v * 2.2 + 30, l: n[1] * 27, side: n[1], t: 0, out: false, fell: false, shown: false }; }
     const w = this.w; this.look = 0; if (w) {
       w.t += dt; this.t.value = w.t; const t = w.t, y = sea - 9.5 + 21.6 * t - 4.9 * t * t, roll = Math.min(1, Math.max(0, (t - .9) / 3.1)); this.whale.visible = t > .15 && t < 5.3; place(w.s + t * 2.5, w.l + w.side * t * .8, y, this.whale.position); this.whale.rotation.set(1.3 - 1.4 * Math.max(0, (t - .8) / 3.3), -heading(w.s) - w.side * -.55, w.side * -1.9 * roll * roll);
       const a = this.a, c = { r: .5 + env * .5, g: .55 + env * .5, b: .6 + env * .5 }, big = (n, up, out, size, spread) => { for (let i = 0; i < n; i++) { const an = R() * 6.28, d = R() ** .5 * spread; a.spray(w.s + t * 2.5 + Math.cos(an) * d, w.l + Math.sin(an) * d, sea + .3 + R() * 1.5, 1, up, Math.sin(an) * out, Math.cos(an) * out, { ...c, size: size * (.4 + R()), grow: 1.3, a: .16 + R() * .22, life: 1 + R() * 1.4, w: 9, drag: .5 }); } }, rate = r => { const x = dt * r; return R() < x % 1 ? Math.ceil(x) : x | 0; };

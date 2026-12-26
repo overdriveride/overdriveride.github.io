@@ -4,7 +4,7 @@
 h1,h2{font-family:Italiana,Georgia,serif;font-weight:400;line-height:1}
 #title,#pause,#end{position:fixed;inset:0;padding:clamp(20px,5vw,72px);display:flex;flex-direction:column;align-items:flex-start;gap:18px}
 #title{justify-content:flex-end;background:linear-gradient(90deg,#05080cb8,#05080c40 45%,#0000 70%)}
-#title h1{font-size:clamp(64px,12vw,184px);margin-left:-.04em;text-shadow:0 2px 60px #0006}.lead{max-width:25em;font-size:clamp(18px,1.6vw,24px);text-shadow:0 1px 12px #000a}
+#title h1{font-size:clamp(56px,min(12vw,17vh),184px);margin-left:-.04em;text-shadow:0 2px 60px #0006}.lead{max-width:25em;font-size:clamp(18px,1.6vw,24px);text-shadow:0 1px 12px #000a}
 button{font:600 21px/1 "Barlow Condensed","Arial Narrow",Arial,sans-serif;color:#1b0d05;background:var(--flame);border:0;border-radius:2px;padding:17px 34px;min-height:48px;cursor:pointer;transition:background .15s}
 button:hover{background:#ff9560}button:focus-visible,select:focus-visible{outline:3px solid var(--cream);outline-offset:3px}button.quiet{background:#f4ead622;color:var(--cream)}
 dl{display:flex;flex-wrap:wrap;gap:8px 30px;margin-top:10px;font-size:17px}dl div{display:flex;gap:9px}dt{font-weight:600;color:var(--cream)}dd{color:#f4ead6b8}
@@ -12,7 +12,7 @@ dl{display:flex;flex-wrap:wrap;gap:8px 30px;margin-top:10px;font-size:17px}dl di
 #stats{list-style:none;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:12px 44px;font-size:17px;color:#f4ead6b8}#stats b{display:block;font-size:46px;line-height:1.05;font-weight:500;color:var(--cream);font-variant-numeric:tabular-nums}
 input[type=range]{width:220px;height:44px;accent-color:var(--flame)}label{display:flex;gap:12px;align-items:center}select{font:inherit;color:var(--cream);background:#10161b;border:1px solid #f4ead655;padding:10px 14px;min-height:44px}
 #hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 1px 8px #000b}
-#route{position:absolute;top:26px;left:50%;width:min(44vw,620px);transform:translateX(-50%);display:grid;grid-template-columns:4300fr 5000fr 5700fr;gap:5px}#route i{height:3px;background:#f4ead655}#here{position:absolute;top:-4px;width:3px;height:11px;background:var(--flame)}#left{position:absolute;top:12px;left:50%;transform:translateX(-50%);font-size:17px}
+#route{position:absolute;top:26px;left:50%;width:min(44vw,620px);transform:translateX(-50%);display:grid;grid-template-columns:var(--acts,1fr 1fr 1fr);gap:5px}#route i{height:3px;background:#f4ead655}#here{position:absolute;top:-4px;width:3px;height:11px;background:var(--flame)}#left{position:absolute;top:12px;left:50%;transform:translateX(-50%);font-size:17px}
 #score{position:absolute;top:18px;right:28px;text-align:right}#score strong{font-size:38px;line-height:1;font-weight:500;font-variant-numeric:tabular-nums}#combo{display:block;color:var(--teal);font-size:22px;min-height:1.4em}
 #lens{position:absolute;left:22px;bottom:18px;width:150px;height:150px}#speed{position:absolute;right:28px;bottom:22px;text-align:right}#kmh{font-size:92px;line-height:.85;font-weight:500;font-variant-numeric:tabular-nums}#speed span{display:block;font-size:19px;color:#f4ead6c0}
 #say{position:absolute;top:21%;left:50%;transform:translateX(-50%);font-size:clamp(24px,3vw,42px);font-weight:500;text-align:center;opacity:0;transition:opacity .25s;white-space:nowrap}#say.act{font:400 clamp(56px,9vw,130px)/1 Italiana,Georgia,serif}#say.on{opacity:1}#tip{position:absolute;bottom:7%;left:50%;transform:translateX(-50%);font-size:23px;text-align:center;width:min(90vw,34em);opacity:0;transition:opacity .3s}#tip.on{opacity:1}
@@ -46,3 +46,6 @@ input[type=range]{width:220px;height:44px;accent-color:var(--flame)}label{displa
 #hud.over~#touch{display:none}
 @media(max-width:720px) and (min-height:521px){#tip{bottom:auto;top:116px}}
 @media(max-height:520px){#touch #tt{bottom:280px;right:114px}}
+
+#how{position:fixed;z-index:5;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(92vw,30em);padding:16px 20px;background:#f4ead6;color:#1b0d05;border-radius:4px;font-size:19px;cursor:pointer}button:disabled{opacity:.6;cursor:default}
+#hud,#touch{inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
