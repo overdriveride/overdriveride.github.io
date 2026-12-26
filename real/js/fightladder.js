@@ -20,7 +20,7 @@
   const POINTS = { damage: 10, combo: 20, win: 1000, health: 10, second: 20, perfect: 1000 };
   const times = (level) => 1 + HARDER * (level - 1);
   // How the opponent of a level is: how hard it hits, how well it sees blows coming, how much it attacks.
-  const tough = (level) => ({ hits: Math.min(2, 0.6 + 0.08 * (level - 1)), react: Math.min(1.5, 0.45 + 0.08 * (level - 1)), aggr: Math.min(1.4, 0.6 + 0.07 * (level - 1)) });
+  const tough = (level) => Math.min(1.5, -0.8 + 0.25 * (level - 1));      // (added to the level chosen in the menu: fightbrain.js)
 
   // A fighter's edge multiplies what its blows and throws take.
   for (const name of ["land", "grab"]) {
@@ -58,9 +58,7 @@
       const f = this.fight, [me, other] = f.fighters;
       if (this.men !== f.fighters) {                            // a new round: set this opponent up
         this.men = f.fighters; this.round = 0; this.settled = false; this.hp = [HEALTH, HEALTH]; this.combo = 0;
-        const t = tough(this.level), temper = other.style.temper;
-        other.style = { ...other.style, temper: { ...temper, react: Math.min(0.97, temper.react * t.react), aggr: temper.aggr * t.aggr } };
-        other.edge = t.hits;
+        f.grade_more = tough(this.level);
       }
       if (this.lost) return;
       if (!f.over && f.intro <= 0) this.seconds += dt;

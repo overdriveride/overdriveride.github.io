@@ -844,8 +844,9 @@
     from_art(seq, x, d, dist, { other = null, quick = false, want = null } = {}) {
       const out = [];
       let last = x;
-      const keep = ["katana", "staff"].includes(this.weapon) ? 0.38 : 0.22;
-      const room = Math.max(0.0, dist - keep);
+      const keep = ["katana", "staff"].includes(this.weapon) ? 0.38 : 0.28;
+      const feet = seq.some((st) => st.hit === "foot" && st.kw.at === "air") ? 0.66 * this.size / S : 0;      // (a drop kick arrives with the feet, not with the hips)
+      const room = Math.max(0.0, dist - Math.max(keep, feet));
       seq.forEach((st, i) => {
         const start = last;
         last = _clamp(x + d * Math.min(st.dx, room));
@@ -960,7 +961,7 @@
       const guard = this.style.guard;
       if (name === "left" || name === "right") {
         let dx = name === "left" ? -0.14 : 0.14;
-        if (dx * d > 0) dx = Math.min(dx * d, Math.max(0.0, dist - 0.2)) * d;   // no walking through the opponent
+        if (dx * d > 0) dx = Math.min(dx * d, Math.max(0.0, dist - 0.29)) * d;   // no walking through the opponent
         const to = _clamp(x + dx);
         return [M(stride_pose(guard), { x: x + (to - x) * 0.6, face: d, steps: 1, tag: "ready" }),
                 M(guard, { x: to, face: d, steps: 1, tag: "ready" })];
@@ -1065,7 +1066,7 @@
 
     // Step in and reach for a hold (see LiveFight.grab); a miss grabs air.
     move_throw(x, d, dist, other) {
-      const reach = dist > 0.15 ? _clamp(other.x - d * 0.15) : x;
+      const reach = dist > 0.22 ? _clamp(other.x - d * 0.22) : x;
       return [M(GRAB, { x: reach, face: d, steps: 2, tag: "attack", grab: true, curve: "in" }), this.g(reach, d, { steps: 3 })];
     }
 

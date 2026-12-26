@@ -168,7 +168,7 @@
       this.angle += (this.want - this.angle) * (1 - Math.exp(-dt * (this.turning || 20)));
       const c = Math.cos(this.angle), s = Math.sin(this.angle);
       const F = this.F = [c, 0, s], L = this.L = [-s, 0, c];
-      const H = this.H = [hip[0] * K, (GROUND - hip[1]) * K, 0];
+      const o = this.off || ZERO, H = this.H = [hip[0] * K + o[0], (GROUND - hip[1]) * K, o[2]];      // (off: making room for the other, fightapart.js)
       this.pose = pose; this.turned = turn;
       const k = this.k = f.size / S;                   // (some arts are taller)
       const side = this.side;

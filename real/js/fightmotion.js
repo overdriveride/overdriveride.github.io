@@ -263,7 +263,8 @@
   // Where the engine has a blow land: the limb's end, in the world.
   Pose.prototype.landing = function (m) {
     const f = this.f, pts = body(m.pose, m.face, f.look, 0, { weapon: null, size: f.size }), [x, y] = place(m, f.look, { size: f.size }), e = pts[ENDS[m.hit] || "fa2"];
-    return [(x + e[0]) * K, (GROUND - y - e[1]) * K, 0];
+    const o = this.rival && this.rival.off || [0, 0, 0];                          // (the other may have made way)
+    return [(x + e[0]) * K + o[0], (GROUND - y - e[1]) * K, o[2]];
   };
 
   // The trunk in the world from its directions: the frames of the hips, waist and chest, and where the neck is.
@@ -343,10 +344,16 @@
     let leap = false;
     if (mo.last_V && dt > 0) if (!(act && act.free)) for (const i of LEAPS) if (Math.hypot(V[i] - mo.last_V[i], V[i + 1] - mo.last_V[i + 1], V[i + 2] - mo.last_V[i + 2]) > (i === 36 || i === 45 ? 0.3 : 0.62) * Math.max(1, dt * 60)) { leap = true; break; }
     (mo.last_V = mo.last_V || new Float64Array(N)).set(V);
+    // (a spin cut short: what was seen, as it looks from the way the body faces now)
+    const swung = mo.was && this.was_angle != null ? this.angle - this.was_angle : 0;
+    if (Math.cos(swung) < 0.8) {
+      const c = Math.cos(swung), n = Math.sin(swung) * side;
+      for (const i of [...DIRS, HIP, LEG.fl, LEG.bl]) { const a = mo.out[i], z = mo.out[i + 2]; mo.out[i] = a * c - z * n; mo.out[i + 2] = z * c + a * n; }
+      leap = true;
+    }
     if ((key !== mo.key || leap) && mo.was) {
       for (let i = 0; i < N; i++) mo.off[i] = mo.out[i] - V[i];
       mo.off_t = 0; mo.cut = false; mo.off_for = key === mo.key ? 0.15 : act && act.fade ? act.fade + 0.05 : air ? 0.13 : 0.26;
-      if (this.was_angle != null && Math.cos(this.was_angle - this.angle) < 0.7) { mo.off.fill(0); mo.cut = true; }
     }
     mo.key = key; mo.was = true; this.was_angle = this.angle;
     mo.off_t += dt;
@@ -398,6 +405,7 @@
       aim = to >= 0 ? smooth(1 - to / Math.min(6, act.lead)) : 1 - smooth(-to / 7);
       if (aim > 0) {
         spot = this.landing(act.hit);
+        if (this.skin && act.limb) spot = this.skin(spot, J[act.limb + "0"]);
         const limb = act.limb && !two ? act.limb : null;
         if (limb) {
           const legs = limb[1] === "l", A = J[limb + "0"], l = act.joint ? (legs ? thigh : upper) : legs ? leg : upper + fore, d = sub(spot, A), far = Math.hypot(d[0], d[2]), reach = Math.sqrt(Math.max(0.01, (l * 0.96) ** 2 - d[1] ** 2));

@@ -79,7 +79,7 @@
   const more = {
     //                     power aggression  height build tempo            the combo's name    outfits
     "Wing Chun": [0.72, 1.3, { height: 0.95, build: 0.88, tempo: 1.18 }, "Thousand Hands", ["Jade", "Plum", "Ink"]],
-    "Sumo": [1.65, 1.5, { height: 1.02, build: 1.5, tempo: 0.95 }, "Rolling Thunder", ["Yokozuna", "Rising sun", "Night"]],
+    "Sumo": [1.5, 1.5, { height: 1.02, build: 1.5, tempo: 0.95 }, "Rolling Thunder", ["Yokozuna", "Rising sun", "Night"]],
     "Mixed Martial Arts": [0.9, 1.4, { height: 1.0, build: 1.02, tempo: 1.06 }, "No Way Out", ["Orange corner", "Blue corner", "Red corner"]],
     "Lucha Libre": [1.3, 1.4, { height: 1.03, build: 1.2, tempo: 1.02 }, "Tres Caídas", ["Turquesa", "Rudo", "Sol"]],
     "Krav Maga": [0.85, 1.5, { height: 1.02, build: 1.08, tempo: 1.08 }, "Last Resort", ["Instructor", "Desert", "Night shift"]],
@@ -93,5 +93,6 @@
     OUTFITS[a.name] = names.map((name) => ({ name, hair: "short", hat: null, wear: [], colours: Object.fromEntries(ROLES.map((r, i) => [r, PLAIN[i]])) }));
   }
   ART_POWER["Boxing"] *= 1.3;                                  // (it lost two fights of three)
+  ART_POWER["Shaolin Staff"] *= 1.15;
   MR.fightnew = { NEW };
 })();

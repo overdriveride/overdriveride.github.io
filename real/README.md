@@ -20,6 +20,8 @@ The keys are the original's: ← → ↑ ↓ to ride, `v` for the view, `c` show
 | The Fight: all the fighters on one screen (`f`, or click a name), and the Cup, a knock-out of all sixteen (`k`) | `js/fightcup.js`, `models/portraits.js` |
 | The Fight: seven arenas | `models/sets/*.js`, `js/fightsets.js` |
 | The Fight: real movements for blows, blocks, blows taken, falls, runs, backflips, throws, flying kicks and getting up; feet that step instead of sliding | `models/motion.js`, `js/fightmotion.js` |
+| The Fight: the bodies keep apart; blows end on the skin (`?merge`: as it was) | `js/fightapart.js` |
+| The Fight: a computer that sees blows coming, guards, strikes back and follows up; four levels (`d` or the LEVEL button in the menu, or `?level=hard`) | `js/fightbrain.js` |
 | The Fight: recorded blows, voices, blades, cloth and steps | `models/sounds.js`, `js/fightvoices.js` |
 | The ride: the white Cadillac with its own health bar, nitro (`g`), combos, tricks in the air (kick keys: roll; U-turn key: backflip), a challenge with a star in every stage, photo mode (`h`) | `models/rogue.js`, `js/extras.js` |
 

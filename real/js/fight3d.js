@@ -547,6 +547,7 @@
       const men = fight.fighters;
       for (const f of this.poses.keys()) if (!men.includes(f)) this.poses.delete(f);
       const poses = men.map((f, i) => this.pose_of(f, i).solve(gdt, t));
+      if (this.apart) this.apart(fight, poses, gdt);            // (fightapart.js: no body goes through the other)
 
       this.look(fight, dt, t, W / H, menu);
       const { eye, vp } = this;

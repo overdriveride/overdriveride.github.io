@@ -2,7 +2,7 @@
 // Two things more for The Fight: choosing a fighter from all their portraits, and the Cup, a knock-out of
 // all sixteen: four matches, each harder, the last two over the best of three rounds.
 (function () {
-  const { ARTS, ART_POWER } = MR.fight, { ARENA_NAMES } = MR.arenas, { OUTFITS } = MR.costumes, { tough } = MR.fightladder;
+  const { ARTS, ART_POWER } = MR.fight, { ARENA_NAMES } = MR.arenas, { OUTFITS } = MR.costumes;
   const App = MR.fightapp.FightApp.prototype, FACES = MR.portraits || {};
   const kept = () => { try { return JSON.parse(localStorage.getItem("mlo.cups")) || {}; } catch (e) { return {}; } };
   const keep = (v) => { try { localStorage.setItem("mlo.cups", JSON.stringify(v)); } catch (e) { /* (private mode) */ } };
@@ -84,7 +84,7 @@
   };
 
   // --- the Cup --------------------------------------------------------------------------------------------
-  const ROUNDS = ["FIRST ROUND", "QUARTER-FINAL", "SEMI-FINAL", "THE FINAL"], NEED = [1, 1, 2, 2], HARD = [2, 4, 6, 9];
+  const ROUNDS = ["FIRST ROUND", "QUARTER-FINAL", "SEMI-FINAL", "THE FINAL"], NEED = [1, 1, 2, 2], HARD = [-0.5, -0.1, 0.3, 0.8];
   class Cup {
     constructor(fight) {
       this.fight = fight; this.art = fight.arts[0]; this.outfit = fight.fighters[0].outfit; this.round = 0; this.state = "draw";
@@ -118,8 +118,7 @@
       const f = this.fight, other = f.fighters[1];
       if (this.men !== f.fighters) {
         this.men = f.fighters; this.counted = false;
-        const t = tough(HARD[this.round]), temper = other.style.temper;
-        other.style = { ...other.style, temper: { ...temper, react: Math.min(0.97, temper.react * t.react), aggr: temper.aggr * t.aggr } }; other.edge = t.hits;
+        f.grade_more = HARD[this.round];
       }
       if (!f.over || this.counted) return;
       this.counted = true;
@@ -164,7 +163,14 @@
 
   // --- in the app -------------------------------------------------------------------------------------------
   const { begin, leave, step, down, page } = App;
+  const choose = App.choose;
+  App.choose = function (what) {
+    if (what !== "level") return choose.call(this, what);
+    const { LEVELS } = MR.fightbrain; this.fight.grade = (this.fight.grade + 1) % LEVELS.length; this.sounds.cue("move"); this.tell_level();
+    try { localStorage.setItem("mlo.real.level", LEVELS[this.fight.grade]); } catch (e) { /* (private mode) */ }
+  };
   App.begin = function (how) {
+    this.fight.grade_more = 0;                                    // (the Ladder and the Cup get harder as you go)
     if (how !== "cup") return begin.call(this, how);
     const f = this.fight; this.menu = false; this.paused = false; this.held.clear();
     f.player = 0; f.chosen = true; this.before = f.arena; f.time_scale = 1;
@@ -182,7 +188,7 @@
   App.down = function (k) {
     if (is_open()) return;
     const low = k.length === 1 ? k.toLowerCase() : k;
-    if (this.menu && !this.help) { if (low === "f") { this.sounds.cue("move"); this.roster(k === "F" ? 1 : 0); return; } if (low === "k") { this.choose("cup"); return; } }
+    if (this.menu && !this.help) { if (low === "f") { this.sounds.cue("move"); this.roster(k === "F" ? 1 : 0); return; } if (low === "k") { this.choose("cup"); return; } if (low === "d") { this.choose("level"); return; } }
     if (this.cup && ["j", "r", "t", "b", "g", "1", "2", "!", "@"].includes(low)) return;     // (the Cup chooses)
     return down.call(this, k);
   };
@@ -190,7 +196,13 @@
     page.call(this);
     const climb = this.menu_el.querySelector("[data-do=ladder]"), cup = el("button", "climb", "CUP"); cup.dataset.do = "cup"; climb.after(cup);
     for (const [k, who] of [["you", 0], ["them", 1]]) { const b = this.menu_el.querySelector(`[data-show=${k}]`); b.title = "All the fighters"; b.addEventListener("click", () => { this.sounds.wake(); this.sounds.cue("move"); this.roster(who); }); }
-    const p = this.menu_el.querySelector("p"); p.innerHTML = p.innerHTML.replace("b arena", "f all the fighters &nbsp; b arena").replace("l ladder", "l ladder &nbsp; k cup");
+    const { LEVELS } = MR.fightbrain, level = el("button", "climb"); level.dataset.do = "level"; level.title = "How good the computer is";
+    this.menu_el.querySelector("[data-do=fight]").before(level);
+    this.tell_level = () => { level.textContent = "LEVEL: " + LEVELS[this.fight.grade]; };
+    let was = null; try { was = localStorage.getItem("mlo.real.level"); } catch (e) { /* (private mode) */ }
+    const at = LEVELS.indexOf((new URLSearchParams(location.search).get("level") || was || "NORMAL").toUpperCase());
+    this.fight.grade = at < 0 ? 1 : at; this.tell_level();
+    const p = this.menu_el.querySelector("p"); p.innerHTML = p.innerHTML.replace("b arena", "f all the fighters &nbsp; b arena").replace("enter fight", "d level &nbsp; enter fight").replace("l ladder", "l ladder &nbsp; k cup");
   };
   MR.fightcup = { Cup, is_open };
 })();
