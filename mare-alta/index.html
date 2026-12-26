@@ -21,15 +21,15 @@
   <p class="lead">Íris leva a última lente do farol pela ponte que o mar está engolindo. As Moreias vêm atrás.</p>
   <button id="go">Acelerar</button>
   <dl>
-    <div><dt>A D ou ← →</dt><dd>inclinar</dd></div><div><dt>W ou ↑</dt><dd>acelerar</dd></div><div><dt>S ou ↓</dt><dd>frear</dd></div>
-    <div><dt>Shift</dt><dd>raspar no chão</dd></div><div><dt>Espaço</dt><dd>clarão da lente</dd></div><div><dt>C, M, P</dt><dd>câmera, música, pausa</dd></div>
+    <div><dt>Clique à esquerda ou à direita</dt><dd>trocar de faixa</dd></div><div><dt>← → ou A D</dt><dd>inclinar livre</dd></div><div><dt>S ou ↓</dt><dd>frear (ela acelera sozinha)</dd></div>
+    <div><dt>Raspar ou Shift</dt><dd>raspar no chão</dd></div><div><dt>Clarão ou Espaço</dt><dd>clarão da lente</dd></div><div><dt>C, M, P</dt><dd>câmera, música, pausa</dd></div>
   </dl>
 </section>
 <section id="pause" hidden><h2>Pausa</h2><button id="back">Voltar à ponte</button><button id="again" class="quiet">Recomeçar</button>
   <label>Sons <input type="range" id="vols" min="0" max="130" value="100"></label><label>Música <input type="range" id="volm" min="0" max="130" value="100"></label>
   <label>Imagem <select id="quality"><option value="0">Leve</option><option value="1">Alta</option><option value="2">Ultra</option></select></label></section>
 <section id="end" hidden><h2 id="endh"></h2><p id="endp"></p><ul id="stats"></ul><button id="retry">De novo</button></section>
-<div id="touch" hidden><div id="stick"></div><button id="tb">Frear</button><button id="ts">Raspar</button><button id="tf">Clarão</button></div>
+<div id="touch" hidden><div class="half" data-dir="-1"></div><div class="half right" data-dir="1"></div><button id="al" class="arrow" data-dir="-1" tabindex="-1" aria-label="Esquerda"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M31 7 14 24l17 17"/></svg></button><button id="ar" class="arrow" data-dir="1" tabindex="-1" aria-label="Direita"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M17 7l17 17-17 17"/></svg></button><button id="tb" tabindex="-1">Frear</button><button id="ts" tabindex="-1">Raspar</button><button id="tf" tabindex="-1">Clarão</button></div>
 <div id="load"><h1>Maré Alta</h1><div><i id="bar"></i></div><p id="what">Enchendo o mar</p></div>
 <script type="module" src="js/main.js"></script>
 </body></html>
