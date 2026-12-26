@@ -22,6 +22,9 @@ On a phone: drag sideways to steer, up and down for speed, tap to ride off; butt
 Ride up the gold ramps of the ramp trucks and off the top; take the magenta ramps onto the
 overpasses and the cyan ones across to the bridge. Drop a music file of your own on the game to
 ride to it.
+**The Real version** (https://overdriveride.github.io/real/ and https://overdriveride.github.io/real/fight.html): both
+games again with photoreal models, sixteen fighters and a Cup. It is a separate copy, in `real/`.
+
 **The Fight** (https://overdriveride.github.io/fight.html): ten martial arts in neon 3D, against the
 computer, in training or just to watch; `h` shows the moves, and a phone has buttons. LADDER is one
 opponent after another, each harder, until you lose a round, with a leaderboard of its own.
