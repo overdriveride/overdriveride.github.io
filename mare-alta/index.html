@@ -11,7 +11,7 @@
 <body>
 <canvas id="view"></canvas>
 <div id="hud" hidden>
-  <div id="route"><i></i><i></i><i></i><b id="here"></b><span id="left"></span></div>
+  <div id="route"><i></i><i></i><i></i><b id="here"></b><em id="past" hidden></em><span id="left"></span></div>
   <div id="score"><strong id="pts">0</strong><span id="combo"></span></div>
   <div id="gem"><i></i><b>0</b></div><div id="mae" hidden><span>Moreia-Mãe</span><i></i><i></i><i></i></div>
   <canvas id="lens" width="300" height="300"></canvas>
@@ -24,7 +24,7 @@
   <h1>Maré Alta</h1>
   <p class="lead">Íris leva a última lente do farol: desce das nuvens, cruza a cidade e atravessa a ponte. As Moreias vêm atrás.</p>
   <div id="places" class="pick" role="group" aria-label="Lugar"><button type="button" data-r="serra">Serra</button><button type="button" data-r="cidade">Cidade</button><button type="button" data-r="ponte">Ponte</button><p></p></div>
-  <div id="kinds" class="pick" role="group" aria-label="Modo de jogo"><button type="button" data-k="run">Fuga</button><button type="button" data-k="race">Corrida bruta</button><p></p></div>
+  <div id="kinds" class="pick" role="group" aria-label="Modo de jogo"><button type="button" data-k="run">Fuga</button><button type="button" data-k="race">Corrida bruta</button><button type="button" data-k="time">Contra o tempo</button><p></p></div>
   <ul class="goals" aria-label="Metas do capítulo"></ul>
   <div class="levels pick" role="group" aria-label="Dificuldade"></div>
   <div class="row"><button id="go">Acelerar</button><button id="garagem" class="quiet">Garagem</button><button type="button" class="quiet full">Tela cheia</button></div>

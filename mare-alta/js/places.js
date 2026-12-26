@@ -43,6 +43,8 @@ export class Serra {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 uniform sampler2D rd,md,fd,rn,mn,fn,waves;uniform float wet;varying vec3 vW,vG;vec3 gN;float gR;
 vec3 tri(sampler2D t,vec3 p,vec3 b){return texture2D(t,p.zy).rgb*b.x+texture2D(t,p.xy).rgb*b.z+texture2D(t,p.xz).rgb*b.y;}
+// the crowns of a wood seen from above: x, y towards the middle of the nearest crown, z how far, w which one
+vec4 crowns(vec2 p){vec2 i=floor(p),f=p-i;vec4 r=vec4(0.,0.,9.,0.);for(int a=-1;a<2;a++)for(int b=-1;b<2;b++){vec2 o=vec2(float(a),float(b)),c=i+o;vec3 h=fract(sin(vec3(dot(c,vec2(127.1,311.7)),dot(c,vec2(269.5,183.3)),dot(c,vec2(419.2,371.9))))*43758.5);vec2 q=o+.15+.7*h.xy-f;float d=length(q)/(.72+.4*h.z);if(d<r.z)r=vec4(q,d,h.z);}return r;}
 vec3 triN(sampler2D t,vec3 p,vec3 b,vec3 n){vec2 x=texture2D(t,p.zy).xy*2.-1.,z=texture2D(t,p.xy).xy*2.-1.,y=texture2D(t,p.xz).xy*2.-1.;return vec3(0.,x.y,x.x)*b.x+vec3(z.x,z.y,0.)*b.z+vec3(y.x,0.,y.y)*b.y;}`)
         .replace('#include <map_fragment>', `
 vec3 g=normalize(vG),bl=pow(abs(g),vec3(4.));bl/=bl.x+bl.y+bl.z;float D=length(vW-cameraPosition),near=1.-smoothstep(60.,240.,D);
@@ -53,11 +55,12 @@ if(rock>.004&&farR>.01){vec3 q3=vW/97.;q3.xz=mat2(.82,.57,-.57,.82)*q3.xz;float 
 vec3 F=mix(texture2D(fd,vW.xz/3.6).rgb,texture2D(fd,vW.xz/23.).rgb,.5)*vec3(.62,.86,.46);
 vec3 c=mix(F,mix(Mo,R,max(bare,farR)),rock);float streak=texture2D(waves,vec2(dot(vW.xz,vec2(.7,.7))*.05,vW.y*.004)).b;c*=mix(1.,.55+.8*streak,rock*bare*(.15+.85*near));
 // from afar the woods are a rough dark skin, lit on the crowns
-float wood=(1.-smoothstep(.30,.55,steep+(n2-.5)*.2))*smoothstep(110.,330.,D);vec2 w1=mat2(.8,.6,-.6,.8)*vW.xz*.0173,w2=mat2(.28,.96,-.96,.28)*vW.xz*.0391;float crown=texture2D(waves,w1).b*.5+texture2D(waves,w2).b*.5;c=mix(c,mix(vec3(.012,.026,.010),vec3(.075,.115,.032),smoothstep(.3,.72,crown))*(.8+.5*n1),wood*.92);
+float foot=max(length(dFdx(vW.xz)),length(dFdy(vW.xz)));float wood=(1.-smoothstep(.30,.55,steep+(n2-.5)*.2))*smoothstep(80.,210.,D)*smoothstep(.22,.42,n1*.6+n2*.4+.1);vec2 w1=mat2(.8,.6,-.6,.8)*vW.xz*.0173,w2=mat2(.28,.96,-.96,.28)*vW.xz*.0391;float crown=texture2D(waves,w1).b*.5+texture2D(waves,w2).b*.5;c=mix(c,mix(vec3(.012,.026,.010),vec3(.075,.115,.032),smoothstep(.3,.72,crown))*(.8+.5*n1),wood*.92);
+vec2 lump=vec2(0.);if(wood>.01){vec2 wp=vW.xz+(vec2(texture2D(waves,vW.xz*.047).b,texture2D(waves,vW.zx*.047+.37).b)-.5)*13.+vec2(.5,-.3)*vW.y;float lf=texture2D(waves,vW.xz*.19+vW.y*.11).b-.5,lf2=texture2D(waves,vW.xz*.071+.6).b-.5;float k1=1.-smoothstep(1.6,4.2,foot),k2=1.-smoothstep(6.,16.,foot);if(k1>.01){vec4 r=crowns(wp/6.2);r.z+=lf*1.1+lf2*.7;lump-=(r.xy+vec2(lf,lf2)*1.1)*k1*.85;c*=mix(1.,mix(1.2,.34,smoothstep(.3,1.05,r.z))*(.7+.5*r.w)*(1.+lf*1.3),k1*wood);c.r*=1.+(r.w-.4)*.7*k1*wood;}if(k2>.01){vec4 r=crowns(wp/31.+7.3);r.z+=lf2*.9;lump-=r.xy*k2*.55;c*=mix(1.,mix(1.2,.5,smoothstep(.4,.95,r.z))*(.8+.4*r.w),k2*wood);}}
 diffuseColor.rgb=c*(1.-.35*wet);gR=mix(.95,.62,rock*wet);
 vec3 dn=vec3(0.);if(near>.004)dn=(triN(rn,q,bl,g)*rock*1.15+triN(fn,vW/3.6,bl,g)*(1.-rock)*.8)*near;if(rock>.004&&D<900.)dn+=triN(rn,q2,bl,g)*rock*.8*(1.-smoothstep(500.,900.,D));
 float e=1.8;vec2 cg=vec2(texture2D(waves,w1+vec2(.012,0.)).b-texture2D(waves,w1-vec2(.012,0.)).b,texture2D(waves,w1+vec2(0.,.012)).b-texture2D(waves,w1-vec2(0.,.012)).b)*mat2(.8,.6,-.6,.8);
-gN=normalize(g+dn-vec3(cg.x,0.,cg.y)*wood*e);`)
+gN=normalize(g+dn+(vec3(lump.x,0.,lump.y)-vec3(cg.x,0.,cg.y)*e)*wood);`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;').replace('#include <normal_fragment_maps>', 'normal=normalize((viewMatrix*vec4(gN,0.)).xyz);');
     } });
     // near land in fine pieces, far land in coarse ones a little lower

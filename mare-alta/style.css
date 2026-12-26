@@ -61,3 +61,10 @@ input[type=range]{width:220px;height:44px;accent-color:var(--flame)}label{displa
 #end .row{justify-content:center}
 @media(min-height:521px) and (max-height:820px) and (min-width:721px){#title{gap:10px;padding-top:16px;padding-bottom:34px}#title h1{font-size:clamp(56px,14vh,110px)}}
 @media(max-height:520px){#pause{flex-direction:row;flex-wrap:wrap;align-content:center;gap:12px 14px}#pause h2,#pause .goals{flex-basis:100%}#pause button{padding:12px 20px;min-height:44px}#pause input[type=range]{width:150px}}
+
+/* time trial, and the clean screen of a rider with a keyboard */
+#past{position:absolute;top:-3px;width:9px;height:9px;margin-left:-4px;border-radius:50%;background:#8fe6ff;box-shadow:0 0 10px #8fe6ff}#spot.low b{color:#ff5a3c}body.clock #tf{display:none}body.clock #spot b{font-variant-numeric:tabular-nums}
+body.keys #touch button:not(.go){opacity:0}
+@media(max-width:720px) and (min-height:521px){body.clock #tip{top:140px}body.clock #say{top:30%}}
+@media(max-width:720px) and (min-height:521px) and (max-height:800px){#title{gap:9px;padding-bottom:16px}#title .lead,#places p{display:none}#title .pick button{padding:9px 16px;min-height:44px}#title .pick p{font-size:16px}#title h1{font-size:52px}#title .row button{padding:13px 22px}}
+@media(max-width:720px) and (min-height:521px) and (max-height:800px){#end{gap:11px;padding:14px}#end h2{font-size:40px}#end p{font-size:18px}#stats{gap:6px 22px;font-size:15px}#stats b{font-size:32px}#end .levels p{display:none}#end .levels button,#end .row button{padding:11px 18px;min-height:44px}}
