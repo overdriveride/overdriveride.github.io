@@ -24,7 +24,7 @@ const Q = [10, 20, 20, 50, 10];
 export const pack = log => { const was = [0, 0, 0, 0, 0]; return log.map(r => r.map((v, i) => { const n = Math.round(v * Q[i]), d = n - was[i]; was[i] = n; return d; }).join()).join(';'); };
 export const unpack = text => { const was = [0, 0, 0, 0, 0]; return text.split(';').map(r => r.split(',').map((v, i) => (was[i] += +v) / Q[i])); };
 export class Ghost {
-  constructor(o) { this.time = o.time; this.bike = o.bike; this.log = unpack(o.log); }
+  constructor(o) { this.time = o.time; this.bike = o.bike; this.log = typeof o.log === 'string' ? unpack(o.log) : o.log; }
   at(t) { const i = Math.floor(t * 4), a = this.log[i], b = this.log[i + 1]; if (!a || !b) return null; const k = t * 4 - i; return a.map((v, j) => v + (b[j] - v) * k); }
   when(s) { const i = this.log.findIndex(r => r[0] >= s); if (i < 1) return i ? this.time : 0; const a = this.log[i - 1][0], b = this.log[i][0]; return (i - 1 + (s - a) / Math.max(.01, b - a)) / 4; }
 }

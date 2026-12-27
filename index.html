@@ -97,5 +97,22 @@
 <script src="js/welcome.js?v=202612171334"></script>
 <script src="js/stats.js?v=202612171334"></script>
 <script src="js/scores.js?v=202612171334"></script>
+<style>
+  #to-mare { position: fixed; right: 12px; top: 296px; font: bold 12px Menlo, Consolas, monospace; padding: .7em 1em; text-decoration: none; color: #ffe2cf; background: rgba(28,10,2,.6); border: 1.5px solid rgba(255,140,70,.8); border-radius: .6em; }
+  #to-mare[hidden] { display: none; }
+  #to-mare:hover, #to-mare:focus-visible { color: #fff; box-shadow: 0 0 16px rgba(255,140,70,.7); }
+  .by-touch #to-mare { top: 250px; }
+</style>
+<script>
+  (function () {                               // (the other bike game: mare-alta/. Its button is there whenever that of The Fight is)
+    const fight = document.getElementById("to-fight");
+    if (!fight) return;
+    const a = document.createElement("a"), same = () => { a.hidden = fight.hidden; };
+    a.id = "to-mare"; a.href = "mare-alta/"; a.textContent = "MARÉ ALTA"; same();
+    a.addEventListener("click", () => { try { if (window.umami) window.umami.track("to mare alta"); } catch (e) { /* (only stats) */ } });
+    fight.after(a);
+    new MutationObserver(same).observe(fight, { attributes: true, attributeFilter: ["hidden"] });
+  })();
+</script>
 </body>
 </html>

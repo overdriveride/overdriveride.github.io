@@ -24,16 +24,18 @@ export class Sim {
   constructor({ seed = 1, from = 0, level = 2, bike = 'hero', up, stage = null, clock = false } = {}) {
     this.bike = tuned(bike, up); this.facets = this.bike.body; if (stage !== null) from = Race.from(stage);
     this.lv = LEVELS[level] || LEVELS[0]; this.level = level; this.clean = 0;
-    this.r = seed >>> 0 || 1; this.t = 0; this.events = []; this.cars = []; this.hunters = []; this.waves = []; this.id = 0;
+    this.seed = seed; this.r = seed >>> 0 || 1; this.t = 0; this.events = []; this.cars = []; this.hunters = []; this.waves = []; this.id = 0;
     this.p = { s: from, l: LANES[1], v: 38, vl: 0, lean: 0, slide: 0, slideT: 0, cool: 0, light: 30, glass: this.facets, safe: 2, turbo: 30, tb: false, draft: 0, down: 0, wet: 0, pitch: 0, y: 0, vy: 0, air: 0, on: null, flip: 0, over: 0 };
     this.lair = LAIR; this.boss = null; this.bossHp = 0; this.clock = clock ? new Clock(from) : null; this.bossDone = stage !== null || clock; this.jumps = 0; this.flips = 0; this.pearl = 0; this.pearls = []; this.lines = {}; this.nextPearl = from + 160; this.nextRamp = from;
     this.score = 0; this.combo = 0; this.comboT = 0; this.best = 0; this.near = 0; this.kills = 0; this.contra = 0; this.act = actAt(from); this.state = 'ride';
     this.hunterT = 14; this.flash = 0; this.nextWave = from + 700; this.blocks = BLOCKS.map(b => ({ s: b.s, mid: BLOCK.mid, passed: b.s < from }));
-    this.gaps = {}; for (const d of [1, -1]) for (let i = 0; i < 3; i++) this.gaps[d * (i + 1)] = 60 + this.rnd() * 60;
-    for (const d of [1, -1]) for (let i = 0; i < 3; i++) for (let s = from + (d > 0 ? stage === null ? 70 : 150 : 200) + this.rnd() * 60; s < from + 880; s += this.gap(d)) this.spawn(d, i, s);
+    this.gaps = {}; for (const d of [1, -1]) for (let i = 0; i < 3; i++) this.gaps[d * (i + 1)] = 60 + this.own(d * (i + 1), () => this.rnd()) * 60;
+    for (const d of [1, -1]) for (let i = 0; i < 3; i++) { const k = d * (i + 1); for (let s = from + (d > 0 ? stage === null ? 70 : 150 : 200) + this.rnd() * 60; s < from + 880; s += this.own(k, () => (this.spawn(d, i, s), this.gap(d)))); }
     this.race = stage === null ? null : new Race(this, stage); if (this.race) this.state = 'grid';
   }
   rnd() { let t = this.r += 0x6D2B79F5; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }
+  own(k, f) { if (!this.clock) return f(); const keep = this.r, R = this.rs ||= {}; if (Math.abs(k) < 4) { const n = (R[k] || 0) + 1, had = this.cars.length; this.r = Math.imul(this.seed ^ (k + 9) * 7919, 2654435761) + n * 40503 >>> 0 || 1; const v = f(); if (this.cars.length > had) R[k] = n; return this.back(v, keep); } this.r = R[k] ??= (this.seed * 31 + (k + 9) * 7919) >>> 0 || 1; const v = f(); R[k] = this.r; return this.back(v, keep); }
+  back(v, r) { this.r = r; return v; }
   say(type, o = {}) { this.events.push({ type, ...o }); }
   gap(d) { const a = this.act; return (d > 0 ? [82, 72, 66][a] : [120, 104, 96][a]) * this.lv.room * (this.race ? 1.35 : this.clock ? 1.15 : 1) * (.6 + this.rnd() * .95); }
   spawn(d, lane, s) {
@@ -111,7 +113,7 @@ export class Sim {
     const side = (p.vl - old) / dt + p.v * p.v * curve(p.s), lean = Math.atan(side / G * .62) * .8 + p.vl * .042;
     p.lean += (clamp(lean, -.95, .95) - p.lean) * (1 - Math.exp(-dt * 9)); p.pitch += (clamp(-acc * .006, -.09, .11) - p.pitch) * (1 - Math.exp(-dt * 7));
     const before = p.s; p.s += p.v * dt; if (this.lv.heal && p.glass < this.facets && !this.race && !end && (this.clean += p.v * dt) > this.lv.heal) { this.clean = 0; p.glass++; this.say('heal'); }
-    this.fly(dt, input); this.gems(dt);
+    this.fly(dt, input); this.own(7, () => this.gems(dt));
     // the parapet and the middle barrier
     if (Math.abs(p.l) > EDGE) { const o = Math.sign(p.l); p.l = o * EDGE; if (Math.abs(p.vl) > 7.5 && !(this.lv.last && this.t < (this.washed || 0))) this.hurt('wall', { side: o }); p.vl = -o * Math.min(4, Math.abs(p.vl) * .5); p.v *= .985; this.say('scrape', { side: o }); }
     if (!isOpen(p.s) && Math.abs(p.l) < .75 && p.y < 1) { const o = Math.sign(p.l) || 1; if (isOpen(before) && Math.abs(p.l) < .35) this.fall('median'); else { if (Math.abs(p.vl) > 8.5) this.hurt('median', { side: -o }); p.l = o * .75; p.vl = o * 2.5; p.v *= .99; this.say('scrape', { side: -o }); } }
@@ -126,7 +128,7 @@ export class Sim {
     }
     if (done) return; if (this.race && p.s >= this.race.to) { this.race.mine = this.race.time; this.race.spot = this.race.place(); this.state = 'done'; this.endT = 0; this.say('finish', { place: this.race.spot }); return; }
     if (this.clock && p.s >= FINISH()) { this.state = 'done'; this.endT = 0; this.say('finish', {}); return; }
-    this.sea(dt); if (!end && !this.race && !this.clock) this.hunt(dt);
+    this.own(8, () => this.sea(dt)); if (!end && !this.race && !this.clock) this.hunt(dt);
     if (!this.bossDone && !this.boss && this.state === 'ride' && p.s > LAIR[0] && p.s < LAIR[1] - 550) this.boss = new Boss(this, this.bossHp); if (this.boss) this.boss.step(dt);
     if (input.flash && p.light >= 40 && !end && !this.race) { p.light -= 40; this.flash = 1; let n = 0; for (const h of this.hunters) if (h.state !== 'dead' && Math.abs(h.s - p.s) < 75) { h.state = 'blind'; h.t = 0; h.turn = this.rnd() < .5 ? -1 : 1; n++; } if (this.boss?.blinded()) n++; this.say('flash', { n }); }
     if (this.state === 'ride' && p.s > TOTAL - 230) { this.state = 'end'; this.endT = 0; this.say('end'); } if (this.state === 'end') this.endT += dt;
@@ -139,7 +141,7 @@ export class Sim {
   gain(light, pts, what, o = {}) { if (this.clock && BONUS[what]) { o = { ...o, sec: BONUS[what] }; this.clock.add(o.sec); } this.combo++; this.best = Math.max(this.best, this.combo); this.comboT = 3.2; const m = 1 + Math.min(9, this.combo - 1) * .25; this.score += pts * m; this.p.light = Math.min(100, this.p.light + light * this.bike.charge); this.p.turbo = Math.min(100, this.p.turbo + light * 1.1 * this.bike.charge); this.say('gain', { what, pts: Math.round(pts * m), combo: this.combo, ...o }); }
   traffic(dt, end) {
     const p = this.p; let draft = 0;
-    for (const d of [1, -1]) for (let i = 0; i < 3; i++) { let far = -1e9; for (const c of this.cars) if (c.d === d && c.lane === i && c.s > far) far = c.s; const k = d * (i + 1); if (far < p.s + 900 - this.gaps[k]) { this.spawn(d, i, p.s + 900); this.gaps[k] = this.gap(d); } }
+    for (const d of [1, -1]) for (let i = 0; i < 3; i++) { let far = -1e9; for (const c of this.cars) if (c.d === d && c.lane === i && c.s > far) far = c.s; const k = d * (i + 1); if (far < p.s + 900 - this.gaps[k]) this.own(k, () => { this.spawn(d, i, p.s + 900); this.gaps[k] = this.gap(d); }); }
     for (const c of this.cars) {
       let want = c.want, near = 1e9; for (const o of this.cars) if (o !== c && o.d === c.d && Math.abs(o.l - c.l) < 1.7) { const g = (o.s - c.s) * c.d - (o.L + c.L) / 2; if (g > -2 && g < near) { near = g; if (g < 6 + c.v * .75) want = Math.min(want, o.v * clamp(g / (4 + c.v * .55), 0, 1.02)); } }
       if (c.d > 0 && c.next == null) for (const r of RAMPS) { const g = r.s - c.s; if (g > -12 && g < 330 && c.lane === r.lane && !(g > 60 && c.s > p.s - 12 && c.s < p.s + 80 && Math.abs(p.l - c.l) < 6)) { c.lane = r.over ? 0 : r.lane === 1 ? (this.rnd() < .5 ? 0 : 2) : 1; c.blink = Math.sign(LANES[c.lane] - c.l); } }
