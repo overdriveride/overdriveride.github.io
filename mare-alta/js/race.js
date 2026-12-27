@@ -1,26 +1,28 @@
 // The rough race: five rivals, fists, boots, stolen weapons, the patrol and the run back to the bike. No drawing here.
-import { LANES, ACTS, TOTAL, RAMPS, isOpen, actAt } from './track.js';
+import { ROUTES, LANES, ACTS, TOTAL, RAMPS, isOpen, actAt } from './track.js';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const STAGES = [0, 1, 2].map(i => ({ get name() { return ACTS[i].name; }, get from() { return ACTS[i].from + (i ? 40 : 60); }, get to() { return i < 2 ? ACTS[i].to - 120 : TOTAL - 420; } }));
+// the cup: three stages at home, one in each of the other two places
+export const legs = home => { const a = ROUTES[home].next, b = ROUTES[a].next; return [[home, 0], [home, 1], [home, 2], [a, 1], [b, 2]]; }, legName = ([p, a]) => ROUTES[p].acts[a][0], CUP = [1000, 500, 250];
 export const POINTS = [10, 7, 5, 3, 2, 1], PRIZE = [500, 320, 220, 140, 90, 60], KO = 45;
 export const RIVALS = [
-  { name: 'Nilo', bike: 'garoa', suit: [.05, .42, .42], k: .975, hp: 70, bad: .55, arm: null },
+  { name: 'Nilo', bike: 'garoa', suit: [.05, .42, .42], k: .975, hp: 70, bad: .55, arm: 'corrente', since: 2 },
   { name: 'Tainá', bike: 'raio', suit: [.62, .5, .06], k: 1.03, hp: 60, bad: .4, arm: null },
   { name: 'Caju', bike: 'touro', suit: [.5, .035, .03], k: .985, hp: 110, bad: 1, arm: 'remo' },
   { name: 'Duda', bike: 'hero', suit: [.3, .1, .5], k: 1.01, hp: 80, bad: .7, arm: 'cano' },
-  { name: 'Breno', bike: 'touro', suit: [.55, .57, .6], k: .96, hp: 95, bad: .85, arm: null },
+  { name: 'Breno', bike: 'touro', suit: [.55, .57, .6], k: .96, hp: 95, bad: .85, arm: 'capacete', since: 1 },
 ];
-export const ARMS = { punho: { reach: 2.05, hit: 21, uses: 1e9, name: 'Punho' }, cano: { reach: 2.45, hit: 32, uses: 7, name: 'Cano' }, remo: { reach: 3, hit: 38, uses: 6, name: 'Remo' }, bota: { reach: 2.5, hit: 12, uses: 1e9, name: 'Chute', push: 9.5 } };
+export const ARMS = { punho: { reach: 2.05, hit: 21, uses: 1e9, name: 'Punho' }, cano: { reach: 2.45, hit: 32, uses: 7, name: 'Cano' }, remo: { reach: 3, hit: 38, uses: 6, name: 'Remo' }, corrente: { reach: 3.3, hit: 28, uses: 8, name: 'Corrente', her: true, foe: 1.25, drag: 6 }, capacete: { reach: 2.15, hit: 46, uses: 4, name: 'Capacete' }, bota: { reach: 2.5, hit: 12, uses: 1e9, name: 'Chute', push: 9.5 } };
 // the patrol: when it comes (share of the stage), how long it stays, how long it must ride beside you, and the fine
 export const PATROL = { from: .28, to: .5, stay: [15, 18, 20], hold: [8.5, 6.5, 5.2], fine: [40, 80, 140], name: 'Patrulha' };
 const HERO_RUN = 6.4, SPRINT = 3.4;
 const MASS = { hero: 1, raio: .75, touro: 1.7, garoa: 1, policia: 1.35 };
 export class Race {
   static from(stage) { return STAGES[stage].from; }
-  constructor(sim, stage, hate = {}) {
-    this.sim = sim; this.stage = stage; this.from = STAGES[stage].from; this.to = STAGES[stage].to; this.go = false; this.count = 3.6; this.time = 0; this.kos = 0; this.launch = 0; this.early = false; this.money = 0; this.fine = 0; this.busts = 0; this.bust = 0; this.cop = null; this.foot = null; this.hate = { ...hate }; this.copAt = this.from + (this.to - this.from) * (PATROL.from + sim.rnd() * (PATROL.to - PATROL.from));
+  constructor(sim, stage, hate = {}, leg = stage) {
+    this.sim = sim; this.stage = stage; this.leg = leg; this.from = STAGES[stage].from; this.to = STAGES[stage].to; this.go = false; this.count = 3.6; this.time = 0; this.kos = 0; this.launch = 0; this.early = false; this.money = 0; this.fine = 0; this.busts = 0; this.bust = 0; this.cop = null; this.foot = null; this.hate = { ...hate }; this.copAt = this.from + (this.to - this.from) * (PATROL.from + sim.rnd() * (PATROL.to - PATROL.from));
     const p = sim.p; Object.assign(p, { v: 0, l: LANES[1], hp: 100, hurtT: 9, sw: null, cd: 0, arm: null, uses: 0, turbo: 35, safe: 0, last: 1 });
-    this.list = RIVALS.map((r, i) => ({ ...r, i, id: 'r' + i, s: this.from + 5 + (i / 2 | 0) * 6 + (i % 2) * 2, l: LANES[(i * 2 + (i > 2 ? 1 : 0)) % 3] + (i % 2 ? .4 : -.4), v: 0, vl: 0, lean: 0, slide: 0, max: r.hp, uses: r.arm ? ARMS[r.arm].uses : 0, state: 'ride', wait: .12 + sim.rnd() * .5, think: 0, to: 0, slow: 0, anger: 5 + sim.rnd() * 9, fight: 0, wind: 0, sw: null, boost: 0, boostT: 6 + sim.rnd() * 8, down: 0, time: 0 })); for (const r of this.list) { r.to = r.l; r.grudge = this.hate[r.id] || 0; if (r.grudge) r.anger = 1 + sim.rnd() * 3; }
+    this.list = RIVALS.map(r => ({ ...r, arm: leg >= (r.since || 0) ? r.arm : null })).map((r, i) => ({ ...r, i, id: 'r' + i, s: this.from + 5 + (i / 2 | 0) * 6 + (i % 2) * 2, l: LANES[(i * 2 + (i > 2 ? 1 : 0)) % 3] + (i % 2 ? .4 : -.4), v: 0, vl: 0, lean: 0, slide: 0, max: r.hp, uses: r.arm ? ARMS[r.arm].uses : 0, state: 'ride', wait: .12 + sim.rnd() * .5, think: 0, to: 0, slow: 0, anger: 5 + sim.rnd() * 9, fight: 0, wind: 0, sw: null, boost: 0, boostT: 6 + sim.rnd() * 8, down: 0, time: 0 })); for (const r of this.list) { r.to = r.l; r.grudge = this.hate[r.id] || 0; if (r.grudge) r.anger = 1 + sim.rnd() * 3; }
   }
   get all() { return this.cop ? [...this.list, this.cop] : this.list; }
   // before the light turns green. Turbo in the last blink is a perfect launch; too soon, the wheel spins
@@ -46,7 +48,7 @@ export class Race {
     if (w.t > .42) { p.sw = null; p.cd = w.arm === 'bota' ? .5 : w.hit ? .16 : .34; }
   }
   blow(r, w) {
-    const sim = this.sim, p = sim.p, A = ARMS[w.arm], kick = w.arm === 'bota', hard = 1 + (p.tb ? .25 : 0); r.hp -= A.hit * sim.bike.arm * hard; r.vl += w.side * (A.push || 4.5 + A.hit * .09) * Math.sqrt(sim.bike.mass / MASS[r.bike]); r.fight = Math.max(r.fight, 2.5); r.anger = 0; r.dizzy = kick ? .95 : .55; if (kick) p.vl -= w.side * 1.6; let stole = null;
+    const sim = this.sim, p = sim.p, A = ARMS[w.arm], kick = w.arm === 'bota', hard = 1 + (p.tb ? .25 : 0); r.hp -= A.hit * sim.bike.arm * hard; r.vl += w.side * (A.push || 4.5 + A.hit * .09) * Math.sqrt(sim.bike.mass / MASS[r.bike]); r.fight = Math.max(r.fight, 2.5); r.anger = 0; r.dizzy = kick ? .95 : A.drag ? .8 : .55; if (A.drag) r.v = Math.max(8, r.v - A.drag); if (kick) p.vl -= w.side * 1.6; let stole = null;
     if (!kick && r.arm && (r.wind > 0 || r.hp <= 0)) { stole = r.arm; p.arm = r.arm; p.uses = ARMS[r.arm].uses; r.arm = null; } else if (!kick && p.arm && --p.uses <= 0) { p.arm = null; sim.say('broke'); }
     r.wind = 0; r.sw = null; sim.p.turbo = Math.min(100, p.turbo + 5 * sim.bike.charge); sim.score += 80; sim.say('hit', { side: w.side, arm: w.arm, name: r.name, stole, l: r.l, s: r.s }); if (r.hp <= 0) this.drop(r, 'ko');
   }
@@ -80,7 +82,7 @@ export class Race {
       r.safe = Math.max(0, (r.safe || 0) - dt); r.dizzy = (r.dizzy || 0) - dt; const ds = p.s - r.s, act = actAt(r.s), near = Math.abs(ds) < 16 && sim.state === 'ride' && !r.time;
       // the pace: close to the player's own, and it bends a little so that the race stays a race
       r.boostT -= dt; if (r.boostT < 0 && !r.time) { r.boost = 1.6; r.boostT = 9 + sim.rnd() * 9; } r.boost -= dt;
-      let want = lv.top[act] * r.k * ([.99, 1.01, 1.03][H] + this.stage * .012) + clamp(ds * .045, [-7, -8, -3][H], [7, 13, 13][H]) + (r.boost > 0 ? 6 : 0); if (r.time) want = 30; if (r.cop) { const at = this.foot ? this.foot.s : p.s, d = at - r.s; want = r.off ? lv.top[act] * .72 : this.foot || sim.state === 'fall' ? Math.max(5, Math.min(p.v + 30, d * .9 + 6)) : Math.min(lv.top[act] * 1.03 + [4, 6, 7][H], p.v + clamp(ds * .9, -14, 14)); } if (this.ease > 0 && !r.cop && !r.time && ds < -4) want -= [5, 6, 9][H]; if (r.dizzy > 0) want -= r.cop ? 15 : 9;
+      let want = lv.top[act] * r.k * ([.99, 1.01, 1.03][H] + [0, .01, .018, .022, .026][this.leg]) + clamp(ds * .045, [-7, -8, -3][H], [7, 13, 13][H]) + (r.boost > 0 ? 6 : 0); if (r.time) want = 30; if (r.cop) { const at = this.foot ? this.foot.s : p.s, d = at - r.s; want = r.off ? lv.top[act] * .72 : this.foot || sim.state === 'fall' ? Math.max(5, Math.min(p.v + 30, d * .9 + 6)) : Math.min(lv.top[act] * 1.03 + [4, 6, 7][H], p.v + clamp(ds * .9, -14, 14)); } if (this.ease > 0 && !r.cop && !r.time && ds < -4) want -= [5, 6, 9][H]; if (r.dizzy > 0) want -= r.cop ? 15 : 9;
       // temper: now and then one comes for you
       r.anger -= dt; if (near && r.anger < 0 && r.fight <= 0 && this.time > 6 && !sim.blocks.some(b => b.s > p.s - 10 && b.s - p.s < 260) && this.list.filter(o => o.fight > 0).length < [1, 1, 2][H]) { r.fight = 4.5 + r.bad * 3 + (r.grudge ? 2 : 0); if (r.grudge && !r.told) { r.told = true; sim.say('grudge', { name: r.name }); } } let lure = null; if (r.cop && !r.off && r.dizzy <= 0 && near && p.l > .6) { const side = r.l >= p.l ? 1 : -1; lure = p.l + side * 1.9; if (lure > 12.6 || lure < 1.2) lure = p.l - side * 1.9; }
       if (r.fight > 0) { r.fight -= dt; if (!near || p.l < .6 || r.fight <= 0) { r.fight = 0; r.wind = 0; r.anger = ([13, 11, 5][H] + sim.rnd() * 6) / (.5 + r.bad) / (1 + .4 * (r.grudge || 0)); } else { const side = r.l >= p.l ? 1 : -1; lure = p.l + side * 1.6; if (lure > 12.6 || lure < 1.2) lure = p.l - side * 1.6; want = p.v + clamp(ds * 1.1, -14, 13); } }
@@ -93,7 +95,7 @@ export class Race {
       if (!r.safe) for (const c of sim.cars) { if (Math.abs(c.s - r.s) > c.L / 2 + .9 || Math.abs(c.l - r.l) > c.W / 2 + .34) continue; const rel = r.v - c.v * c.d; if (r.dizzy > -1 || rel > 26) { this.drop(r, 'car'); } else { const o = Math.sign(r.l - c.l) || 1; r.l = c.l + o * (c.W / 2 + .36); r.vl = o * 2.5; if (rel > 0) r.v = Math.max(c.v - 1, r.v * .85); } break; }
       if (r.state !== 'ride') continue;
       // their blows: an arm goes up first, long enough to hit back, brake or leave
-      const arm = r.arm || 'punho'; if (r.sw) { r.sw.t += dt; if (!r.sw.hit && r.sw.t > .14) { r.sw.hit = true; if (this.reach(r, p, r.sw.side, arm)) { const m = [7, 11, 16][H] * (r.arm ? 1.5 : 1); if (this.hurt(m, 'punch')) { if (sim.state === 'fall') { this.hate[r.id] = 0; r.grudge = 0; sim.say('even', { name: r.name }); } p.vl += r.sw.side * 5.5 * Math.sqrt(MASS[r.bike] / sim.bike.mass); sim.say('struck', { side: -r.sw.side, name: r.name, arm }); } } else sim.say('miss', { side: r.sw.side }); } if (r.sw.t > .45) { r.sw = null; r.hitT = [1.5, 1.35, .7][H]; } }
+      const arm = r.arm || 'punho'; if (r.sw) { r.sw.t += dt; if (!r.sw.hit && r.sw.t > .14) { r.sw.hit = true; if (this.reach(r, p, r.sw.side, arm)) { const m = [7, 11, 16][H] * (r.arm ? ARMS[r.arm].foe || 1.5 : 1); if (this.hurt(m, 'punch')) { if (sim.state === 'fall') { this.hate[r.id] = 0; r.grudge = 0; sim.say('even', { name: r.name }); } p.vl += r.sw.side * 5.5 * Math.sqrt(MASS[r.bike] / sim.bike.mass); if (ARMS[arm].drag) p.v = Math.max(16, p.v - ARMS[arm].drag * .6); sim.say('struck', { side: -r.sw.side, name: r.name, arm }); } } else sim.say('miss', { side: r.sw.side }); } if (r.sw.t > .45) { r.sw = null; r.hitT = [1.5, 1.35, .7][H]; } }
       else if (r.wind > 0) { r.wind += dt; if (!r.fight) r.wind = 0; else if (r.wind > [.95, .72, .5][H]) { r.wind = 0; r.sw = { t: 0, side: r.ws, hit: false }; } }
       else { r.hitT = (r.hitT || 0) - dt; if (r.fight > 0 && r.hitT < 0 && r.dizzy < 0 && Math.abs(ds) < 2 && Math.abs(p.l - r.l) < ARMS[arm].reach) { r.wind = .001; r.ws = Math.sign(p.l - r.l) || 1; sim.say('wind', { side: -r.ws, name: r.name }); } }
       // shoulder to shoulder

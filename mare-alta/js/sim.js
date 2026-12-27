@@ -21,7 +21,7 @@ export const LEVELS = [
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, G = 9.81;
 const WAVE_HALF = 17, FLY = 11;   // FLY: the pull downwards in a jump
 export class Sim {
-  constructor({ seed = 1, from = 0, level = 2, bike = 'hero', up, stage = null, clock = false, hate } = {}) {
+  constructor({ seed = 1, from = 0, level = 2, bike = 'hero', up, stage = null, clock = false, hate, leg } = {}) {
     this.bike = tuned(bike, up); this.facets = this.bike.body; if (stage !== null) from = Race.from(stage);
     this.lv = LEVELS[level] || LEVELS[0]; this.level = level; this.clean = 0;
     this.seed = seed; this.r = seed >>> 0 || 1; this.t = 0; this.events = []; this.cars = []; this.hunters = []; this.waves = []; this.id = 0;
@@ -31,7 +31,7 @@ export class Sim {
     this.hunterT = 14; this.flash = 0; this.nextWave = from + 700; this.blocks = BLOCKS.map(b => ({ s: b.s, mid: BLOCK.mid, passed: b.s < from }));
     this.gaps = {}; for (const d of [1, -1]) for (let i = 0; i < 3; i++) this.gaps[d * (i + 1)] = 60 + this.own(d * (i + 1), () => this.rnd()) * 60;
     for (const d of [1, -1]) for (let i = 0; i < 3; i++) { const k = d * (i + 1); for (let s = from + (d > 0 ? stage === null ? 70 : 150 : 200) + this.rnd() * 60; s < from + 880; s += this.own(k, () => (this.spawn(d, i, s), this.gap(d)))); }
-    this.race = stage === null ? null : new Race(this, stage, hate); if (this.race) this.state = 'grid';
+    this.race = stage === null ? null : new Race(this, stage, hate, leg); if (this.race) this.state = 'grid';
   }
   rnd() { let t = this.r += 0x6D2B79F5; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }
   own(k, f) { if (!this.clock) return f(); const keep = this.r, R = this.rs ||= {}; if (Math.abs(k) < 4) { const n = (R[k] || 0) + 1, had = this.cars.length; this.r = Math.imul(this.seed ^ (k + 9) * 7919, 2654435761) + n * 40503 >>> 0 || 1; const v = f(); if (this.cars.length > had) R[k] = n; return this.back(v, keep); } this.r = R[k] ??= (this.seed * 31 + (k + 9) * 7919) >>> 0 || 1; const v = f(); R[k] = this.r; return this.back(v, keep); }
