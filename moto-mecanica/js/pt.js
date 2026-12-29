@@ -13,6 +13,7 @@ const DOES = {
   lamp: 'Ilumina a trilha à noite. O original usa lâmpada de 35 watts e fica embutido na carenagem frontal.', battery: '12 volts. A partida é elétrica, então bateria fraca para tudo.', ecu: 'Decide quanta gasolina injetar e quando soltar a faísca.', reg: 'Transforma a corrente do estator em 14 volts estáveis para a bateria.', coil: 'Sobe de 12 volts para milhares, o bastante para pular a abertura da vela.', starter: 'Gira o motor quando você aperta o botão.', harness: 'Todos os fios da moto num feixe só.', pegR: 'Dentes de aço que agarram a bota.', pegL: 'Dobra para cima quando bate numa pedra.', sstand: 'Confira sempre se está recolhido antes de andar.', frame: 'Tubos duplos de aço. Tudo fica preso nele, por isso ele não sai do suporte.' };
 const D = {
   // CB 500X
+  'The old oil runs into the pan.': 'O óleo velho escorre para a bandeja.',
   'Tall screen': 'Para-brisa alto', '46 × 27.5 cm, calmer air': '46 × 27.5 cm, menos vento',
   'From below': 'Ver de baixo',
   'Where does the dust end up? The air filter is behind the right side cover. Nothing else has to come off.': 'Onde a poeira vai parar? O filtro de ar fica atrás da tampa lateral direita. Não precisa tirar mais nada.',

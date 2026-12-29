@@ -1,6 +1,7 @@
 // The workshop around the bike: a real place, photographed all round ("Autoshop 01", Poly Haven, CC0), plus stand and mats.
 import * as T from 'three';
 import { box, merge } from './shapes.js';
+export const PAN = { x: 7.4, y: .09, z: 0, w: 2.52, d: 2.06 };
 export function makeRoom(scene, R, lift, stand = 'cradle') {
   const load = (f, srgb) => { const t = new T.TextureLoader().load('img/' + f, () => scene.userData.ready?.(f)); if (srgb) t.colorSpace = T.SRGBColorSpace; return t; }, TURN = 1.05;
   // Light and reflections. light.webp stores brightness 0-60 as a fourth root, so the lamps keep their real strength.
@@ -15,11 +16,11 @@ export function makeRoom(scene, R, lift, stand = 'cradle') {
   const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'), gr = x.createRadialGradient(128, 128, 40, 128, 128, 127); gr.addColorStop(0, '#fff'); gr.addColorStop(1, '#000'); x.fillStyle = gr; x.fillRect(0, 0, 256, 256);
   const f = add(new T.CircleGeometry(75, 64).rotateX(-Math.PI / 2).translate(7, 0, 0), '#fffaf0', .95, 0, false), rep = t => { t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(6, 6); t.anisotropy = 8; return t; }; Object.assign(f.material, { map: rep(load('floor_diff.webp', 1)), roughnessMap: rep(load('floor_rough.webp')), normalMap: rep(load('floor_nor.webp')), alphaMap: new T.CanvasTexture(c), transparent: true }); f.renderOrder = -5;
   const mat = (x0, x1, z0, z1) => { add(box(x1 - x0 + 1, .06, z1 - z0 + 1, [(x0 + x1) / 2, .05, (z0 + z1) / 2]), '#34363a', .95, 0, false); add(box(x1 - x0 + 1.4, .04, z1 - z0 + 1.4, [(x0 + x1) / 2, .03, (z0 + z1) / 2]), '#8f1420', .9, 0, false); }; mat(-6, 22, 6.2, 15); mat(-8, 26, -17, -6);
-  // Oil pan on the floor.
-  add([box(2.6, .06, 1.7, [7.6, .06, .2]), box(2.6, .4, .08, [7.6, .22, 1.02]), box(2.6, .4, .08, [7.6, .22, -.62]), box(.08, .4, 1.7, [6.33, .22, .2]), box(.08, .4, 1.7, [8.87, .22, .2])], '#8b9096', .5, .4);
+  // Oil pan on the floor (PAN: inside, used by the running oil).
+  add([box(2.7, .06, 2.2, [7.4, .06, 0]), box(2.7, .4, .08, [7.4, .22, 1.08]), box(2.7, .4, .08, [7.4, .22, -1.08]), box(.08, .4, 2.2, [6.09, .22, 0]), box(.08, .4, 2.2, [8.71, .22, 0]), box(2.8, .05, .16, [7.4, .42, 1.1]), box(2.8, .05, .16, [7.4, .42, -1.1]), box(.16, .05, 2.3, [6.07, .42, 0]), box(.16, .05, 2.3, [8.73, .42, 0])], '#8b9096', .5, .4);
   // Bike stand under the frame cradle.
   if (stand === 'pivot') { // Road bike: two arms hold it at the swingarm pivot.
-    const y = 3.98 + lift; add([box(9, .25, .5, [7.2, .13, 2.3]), box(9, .25, .5, [7.2, .13, -2.3]), box(.5, .25, 5, [3.2, .13, 0]), box(.5, .25, 5, [11.2, .13, 0]), ...[2.3, -2.3].flatMap(z => [box(.45, y - .1, .35, [5.56, y / 2, z]), box(.3, y * .92, .2, [7.05, y * .43, z], [0, 0, .58])])], '#2b2d31', .45, .3); add([2.05, -2.05].map(z => box(.34, .34, .9, [5.56, y, z * .97])), '#b01822', .45, .2); return; }
+    const y = 3.98 + lift; add([box(9, .25, .5, [7.2, .13, 2.3]), box(9, .25, .5, [7.2, .13, -2.3]), box(.5, .25, 5, [3.2, .13, 0]), box(.5, .25, 5, [11.2, .13, 0]), ...[2.3, -2.3].flatMap(z => [box(.45, y - .1, .35, [5.56, y / 2, z]), box(.3, y * .66, .2, [4.5, y * .3, z], [0, 0, -.58])])], '#2b2d31', .45, .3); add([2.05, -2.05].map(z => box(.34, .34, .9, [5.56, y, z * .97])), '#b01822', .45, .2); return; }
   // Two separate supports: the middle stays open, so the oil drain bolt can be reached from below.
   const top = 2.6 + lift; add([...[6.45, 9.05].flatMap(x => [box(.5, .2, 2.3, [x, top - .12, 0]), ...[1, -1].flatMap(z => [box(.3, top - .1, .3, [x, top / 2, z])])]), ...[1.2, -1.2].map(z => box(5.6, .22, .4, [7.75, .12, z])), box(.4, .22, 2.8, [5.1, .12, 0]), box(.4, .22, 2.8, [10.4, .12, 0])], '#2b2d31', .45, .3); add([6.45, 9.05].map(x => box(.44, .08, 2.1, [x, top + .01, 0])), '#1b1b1c', .95);
 }
