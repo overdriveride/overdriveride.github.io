@@ -20,8 +20,8 @@ const o = (id, name, note, fx = {}, look) => ({ id, name, note, fx, look });
 
 g('body');
 p('seat', 'Seat', 'Banco', 'small', 12, '', 95, 'Hides the battery, ECU and airbox bolts. First thing off in most jobs.', { opts: [o('std', 'Standard', '888 mm high'), o('low', 'Low seat', 'Easier to reach the ground', { comfort: 1 }, { squash: .8 }), o('grip', 'Gripper seat', 'Ribbed cover, holds you in place', { grip: 1 })], paint: ['#d80f22', '#1c1d1f', '#24407a', '#d9d9d5'] });
-p('sideR', 'Right side cover', 'Tampa lateral direita', 'small', 5, '', 38, 'Hides the airbox and the front of the muffler.', { paint: PAINT });
-p('sideL', 'Left side cover', 'Tampa lateral esquerda', 'hand', 0, '', 38, 'Pops off by hand, because the air filter behind it needs cleaning often.', { paint: PAINT });
+p('sideR', 'Right side cover', 'Tampa lateral direita', 'small', 5, '', 38, 'The air filter is behind it. Nothing else has to come off to reach the filter.', { paint: PAINT });
+p('sideL', 'Left side cover', 'Tampa lateral esquerda', 'hand', 0, '', 38, 'Covers the left side of the airbox. It pops off by hand.', { paint: PAINT });
 p('shroudR', 'Right tank shroud', 'Aba do tanque direita', 'small', 7, 'seat', 62, 'Guides air to the engine and lets you grip the bike with your knees.', { paint: PAINT });
 p('shroudL', 'Left tank shroud', 'Aba do tanque esquerda', 'small', 7, 'seat', 62, 'Same job as the right one. Usually the first thing to scratch in a fall.', { paint: PAINT });
 p('fcap', 'Fuel cap', 'Tampa do tanque', 'hand', 0, '', 18, 'Seals the tank. The small hose on top lets air in as fuel goes out.');
@@ -126,7 +126,7 @@ p('startgear', 'Starter gear', 'Engrenagem de partida', 'hand', 0, 'flywheel', 6
 p('camchain', 'Cam chain', 'Corrente de comando', 'hand', 0, 'startgear cam', 32, 'Links the crankshaft to the camshaft, two turns to one.');
 
 g('air');
-p('afilter', 'Air filter', 'Filtro de ar', 'hand', 0, 'sideL', 17, 'Oiled foam. A dirty one steals power; a missing one ruins the engine.', { clean: 1, opts: [o('std', 'Standard', 'Foam'), o('flow', 'High flow', 'Breathes more freely', { hp: .5 }, { mat: 'blue' })] });
+p('afilter', 'Air filter', 'Filtro de ar', 'hand', 0, 'sideR', 17, 'Oiled foam. A dirty one steals power; a missing one ruins the engine.', { clean: 1, opts: [o('std', 'Standard', 'Foam'), o('flow', 'High flow', 'Breathes more freely', { hp: .5 }, { mat: 'blue' })] });
 p('airbox', 'Airbox', 'Caixa de ar', 'small', 8, 'seat sideL sideR afilter battery ecu', 80, 'Clean, calm air waits here for the engine.');
 p('tbody', 'Throttle body and injector', 'Corpo de injeção', 'screw', 5, 'tank airbox', 220, 'The flap measures the air, the injector sprays the fuel.');
 p('fpump', 'Fuel pump', 'Bomba de combustível', 'small', 11, 'tank', 135, 'Pushes fuel to the injector under pressure.');
