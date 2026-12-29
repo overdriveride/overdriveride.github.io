@@ -1,6 +1,6 @@
 # Moto workshop 300
 
-A 3D mechanic game. Two bikes: a Honda CRF 300F (108 parts) and a Honda CB 500X of 2014 (125 parts). Take them apart down to the crankshaft, repair customer bikes, change and paint parts, and run the engine with X-ray view.
+A 3D mechanic game. Three bikes: a Honda CRF 300F (108 parts), a Honda CRF 450R of 2014 (111 parts) and a Honda CB 500X of 2014 (125 parts). Take them apart down to the crankshaft, repair customer bikes, change and paint parts, and run the engine with X-ray view.
 
 Open it with `PLAY.cmd` (needs Node). The bike is drawn by code; there are no model files. The surroundings and floor are photos from Poly Haven (Autoshop 01, Concrete Floor Worn 001, CC0) in `img/`.
 
@@ -21,6 +21,8 @@ Open it with `PLAY.cmd` (needs Node). The bike is drawn by code; there are no mo
 From published specifications: 294 cc, 77 x 63 mm, 9.3:1, 24.6 cv at 7,500 rpm, 25.4 Nm at 6,000 rpm, 14/50 teeth, 520 chain, 41 mm fork, 240 and 220 mm discs, tyres, wheelbase, rake, trail, weight.
 
 CB 500X, from Honda press releases and Brazilian tests: 471 cc, 67 x 66.8 mm, 10.7:1, 50.4 cv at 8,500 rpm, 44.6 Nm at 7,000 rpm, 41 mm fork, 320 and 240 mm discs, tyres, wheelbase, rake, tank, weight, 60/55 W headlight. Its shape was measured from a factory side photo. Sprocket teeth and gear ratios of the CB are game values.
+
+CRF 450R of 2014, from the Honda USA specification sheet: 449 cc, 96 x 62.1 mm, 12.5:1, Unicam with four valves, five gears, 13/48 teeth, 48 mm KYB air fork, 240 mm discs, tyres, 1491 mm wheelbase, 27 deg rake, 110 kg ready to ride. Its shape was measured from factory photos. Power, torque curve, gear ratios, oil amounts, clearances, air pressure and prices are game values.
 
 Game values, not for a real bike: tightening torques, gear ratios, tyre pressure, most settings, prices, top speed and acceleration.
 
