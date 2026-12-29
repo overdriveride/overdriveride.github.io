@@ -68,7 +68,7 @@ const D = {
   'From below': 'Ver de baixo',
   'Where does the dust end up? The air filter is behind the right side cover. Nothing else has to come off.': 'Onde a poeira vai parar? O filtro de ar fica atrás da tampa lateral direita. Não precisa tirar mais nada.',
   'Turn your phone sideways': 'Deixe o celular de lado', 'The bike gets bigger and everything fits on the screen.': 'A moto fica maior e tudo cabe na tela.', 'For full screen on iPhone: tap Share, then Add to Home Screen, and open the game from there.': 'Para tela cheia no iPhone: toque em Compartilhar, depois em Adicionar à Tela de Início, e abra o jogo por lá.', 'Play in full screen': 'Jogar em tela cheia', 'Continue upright': 'Continuar em pé', 'Full screen': 'Tela cheia',
-  'Throttle': 'Acelerador', 'Two motorcycles: the button with the name of the bike changes it.': 'São duas motos: o botão com o nome da moto troca de uma para a outra.',
+  'Throttle': 'Acelerador', 'Three motorcycles: the button with the name of the bike changes it.': 'São três motos: o botão com o nome da moto troca de uma para outra.',
   "810 mm high": "810 mm de altura",
   "Clear": "Transparente",
   "Touring screen": "Para-brisa de viagem",
