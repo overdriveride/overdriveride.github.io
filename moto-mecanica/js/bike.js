@@ -13,4 +13,5 @@ import * as HORN from './bike-horn.js';
 import * as C45 from './bike-c45.js';
 import * as SXT from './bike-sxt.js';
 import * as KOM from './bike-kom.js';
-export const { buildBike, pose, RATIO, PRIMARY } = { crf: CRF, cb: CB, r450: R450, r12: R12, ktm: KTM, cg: CG, kan: KAN, yz: YZ, tor: TOR, shi: SHI, horn: HORN, c45: C45, sxt: SXT, kom: KOM }[BIKE];
+import * as V12 from './bike-v12.js';
+export const { buildBike, pose, RATIO, PRIMARY } = { crf: CRF, cb: CB, r450: R450, r12: R12, ktm: KTM, cg: CG, kan: KAN, yz: YZ, tor: TOR, shi: SHI, horn: HORN, c45: C45, sxt: SXT, kom: KOM, v12: V12 }[BIKE];

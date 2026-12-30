@@ -13,6 +13,7 @@ export const VOICE = {
   shi: { L: 1.2, back: .6, dull: 1900, snap: 2.3, grit: .42, drive: 1.6, mech: .16, inn: .26, level: .86 },
   tor: { L: 1.3, back: .6, dull: 2100, snap: 2.6, grit: .36, drive: 1.5, mech: .12, inn: .28, level: .88 },
   sxt: { L: 1.1, back: .66, dull: 3400, snap: 3.8, grit: .5, drive: 1.9, mech: .07, inn: .36, level: .9 },
+  v12: { L: .9, back: .5, dull: 5200, snap: 3.6, grit: .12, drive: 1.5, mech: .012, inn: .36, level: .95 },
   kom: { L: 1.7, back: .5, dull: 1500, snap: 2.1, grit: .4, drive: 1.35, mech: .15, inn: .34, level: .86 },
   yz: { L: .95, back: .78, dull: 5200, snap: 5, grit: .55, drive: 2.2, mech: .07, inn: .4, level: .95 },
   cg: { L: 1.15, back: .5, dull: 2600, snap: 2.6, grit: .28, drive: 1.35, mech: .1, inn: .3, level: .8 },
@@ -24,10 +25,10 @@ const rand = seed => () => (seed = seed * 16807 % 2147483647) / 2147483647;
 export function engineLoop(v, twin, rpm, load, sr) {
   const cyc = 120 / rpm * sr, n = max(8, round(1.5 * sr / cyc)), N = round(n * cyc), C = N / n, r = rand(rpm + load * 977 + 11), out = new Float32Array(N), src = new Float32Array(N), gas = new Float32Array(N), noise = new Float32Array(N), mech = new Float32Array(N);
   for (let i = 0; i < N; i++) noise[i] = r() * 2 - 1;
-  const add = (b, at, len, f) => { const s = Math.ceil(at), e = min(len, N - 1); for (let i = 0; i < e; i++) b[(((s + i) % N) + N) % N] += f(s + i - at); }, rough = .05 + .16 * max(0, 1 - rpm / 4500), a = sr * (.0005 + .011 * C / sr), shots = twin === 4 ? [0, .25, .5, .75] : twin === 2 || twin === 3 ? [0, .5] : twin ? [0, .25] : [0], click = (at, g, f) => add(mech, at, sr * .012, x => sin(x * 2 * PI * f / sr) * exp(-x / sr * 520) * g);
+  const add = (b, at, len, f) => { const s = Math.ceil(at), e = min(len, N - 1); for (let i = 0; i < e; i++) b[(((s + i) % N) + N) % N] += f(s + i - at); }, rough = .05 + .16 * max(0, 1 - rpm / 4500), a = sr * (.0005 + (twin === 12 ? .0045 : .011) * C / sr), shots = twin === 12 ? [0, 1, 2, 3, 4, 5].flatMap(k => [k / 6, k / 6 + 65 / 720]) : twin === 4 ? [0, .25, .5, .75] : twin === 2 || twin === 3 ? [0, .5] : twin ? [0, .25] : [0], click = (at, g, f) => add(mech, at, sr * .012, x => sin(x * 2 * PI * f / sr) * exp(-x / sr * 520) * g);
   for (let k = 0; k < n; k++) for (const w of shots) {
     const amp = (.34 + .66 * load) * (1 + (r() - .5) * 2 * rough), at = (k + w + .21 + (r() - .5) * .02 * rough * 4) * C;
-    add(src, at, a * 14, x => x / a * exp(1 - x / a) * amp); add(src, at + a * 2, C * .25, x => sin(x / (C * .25) * PI) * .22 * amp); // first burst, then the piston pushes the rest out
+    add(src, at, a * 14, x => x / a * exp(1 - x / a) * amp); add(src, at + a * 2, C * (twin === 12 ? .1 : .25), x => sin(x / (C * (twin === 12 ? .1 : .25)) * PI) * .22 * amp); // first burst, then the piston pushes the rest out
     add(gas, (k + w + .48) * C, C * .28, x => sin(x / (C * .28) * PI) ** 2 * (.3 + .7 * load)); // breathing in
     if (twin === 2) { click((k + w + .3) * C, .3 + r() * .2, 3100); continue; } click((k + w + .02) * C, .5 + r() * .3, 1900 + r() * 200); click((k + w + .52) * C, .5 + r() * .2, 2600 + r() * 300); click((k + w + .79) * C, .4 + r() * .2, 2300);
   }
