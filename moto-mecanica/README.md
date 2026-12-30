@@ -1,20 +1,22 @@
 # Moto workshop 300
 
-A 3D mechanic game. Four bikes: a Honda CRF 300F (108 parts), a Honda CRF 450R of 2012 (111 parts), a Honda CRF 450R of 2014 (111 parts) and a Honda CB 500X of 2014 (125 parts). Take them apart down to the crankshaft, repair customer bikes, change and paint parts, and run the engine with X-ray view.
+A 3D mechanic game. Five bikes: a KTM 350 EXC-F of 2026, a Honda CRF 300F (108 parts), a Honda CRF 450R of 2012 (111 parts), a Honda CRF 450R of 2014 (111 parts) and a Honda CB 500X of 2014 (125 parts). Take them apart down to the crankshaft, repair customer bikes, change and paint parts, and run the engine with X-ray view.
 
 Open it with `PLAY.cmd` (needs Node). The bike is drawn by code; there are no model files. The surroundings and floor are photos from Poly Haven (Autoshop 01, Concrete Floor Worn 001, CC0) in `img/`.
 
 ## Files
 
-- `js/parts.js`: chooses the bike (button in the game, or `?moto=crf` / `?moto=cb` in the address).
+- `js/parts.js`: chooses the bike (button in the game, or `?moto=` with `crf`, `cb`, `r450`, `r12` or `ktm` in the address).
 - `js/parts-crf.js`, `js/parts-cb.js`: list of all parts (English and Portuguese names, tool, torque, what must come off first, options, colours) and the settings.
 - `js/bike-crf.js`, `js/bike-cb.js` (chosen by `js/bike.js`): the 3D shape of every part, and how the moving parts move.
+- `js/parts-X.js` and `js/bike-X.js` exist for each bike (X = `crf`, `cb`, `r450`, `r12`, `ktm`).
+- `js/fire.js`: fuel, air, spark, flame and burnt gas inside the cylinder ("Watch the combustion" in the engine panel). It depends only on the crank position. Simplified for learning: the glass channels, the injector position and the colours are drawings, not measurements.
 - `js/shapes.js`: modelling tools and materials.
 - `js/pt.js`: Brazilian Portuguese texts. New English texts need a line here; the PT/EN button is at the top.
 - `js/work.js`: rules, wear, faults, jobs, performance. No graphics, so it can be tested alone.
 - `js/engine.js`: engine simulation and sounds.
 - `js/room.js`: workshop and light.
-- `js/main.js`: screen, mouse, keys, camera, saved game (`moto300.v1` for the CRF and `moto300.cb` for the CB, in the browser). Draws only when something changes, to save battery on phones.
+- `js/main.js`: screen, mouse, keys, camera, saved game (`moto300.v1` for the CRF `moto300.cb`, `.r450`, `.r12` and `.ktm` for the others, in the browser). Draws only when something changes, to save battery on phones.
 
 ## What is real and what is not
 
@@ -26,8 +28,10 @@ CRF 450R of 2012, from the Honda USA specification sheet and feature list: 449 c
 
 CRF 450R of 2014, from the Honda USA specification sheet: 449 cc, 96 x 62.1 mm, 12.5:1, Unicam with four valves, five gears, 13/48 teeth, 48 mm KYB air fork, 240 mm discs, tyres, 1491 mm wheelbase, 27 deg rake, 110 kg ready to ride. Its shape was measured from factory photos. Power, torque curve, gear ratios, oil amounts, clearances, air pressure and prices are game values.
 
+KTM 350 EXC-F of 2026, from the KTM specification page and Cycle News: 349.7 cc, 88 x 57.5 mm, six gears, 42 mm throttle body, primary 24:72, hydraulic clutch, 48 mm fork, PDS shock without linkage, 260 and 220 mm discs, 26.1 deg rake, LED light, lithium battery, electric start, 106.8 kg without fuel. Its shape was measured from factory photos. The 14/52 teeth come from older years; power, gear ratios, oil amount and clearances are game values.
+
 Game values, not for a real bike: tightening torques, gear ratios, tyre pressure, most settings, prices, top speed and acceleration.
 
-Fan project, not made or approved by Honda. `vendor/` holds three.js (MIT licence).
+Fan project, not made or approved by Honda or KTM. `vendor/` holds three.js (MIT licence).
 
 The Brazilian CRF 300F has a 35 W headlight (Honda Brasil data sheet); the US version has none. The front follows a photo from motoo.com.br.
