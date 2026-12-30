@@ -14,6 +14,7 @@ export const VOICE = {
   tor: { L: 1.3, back: .6, dull: 2100, snap: 2.6, grit: .36, drive: 1.5, mech: .12, inn: .28, level: .88 },
   sxt: { L: 1.1, back: .66, dull: 3400, snap: 3.8, grit: .5, drive: 1.9, mech: .07, inn: .36, level: .9 },
   v12: { L: .9, back: .5, dull: 5200, snap: 3.6, grit: .12, drive: 1.5, mech: .012, inn: .36, level: .95 },
+  up: { L: 1.6, back: .52, dull: 1650, snap: 2.2, grit: .24, drive: 1.35, mech: .05, inn: .3, level: .86, whis: .05 },
   kom: { L: 1.7, back: .5, dull: 1500, snap: 2.1, grit: .4, drive: 1.35, mech: .15, inn: .34, level: .86 },
   yz: { L: .95, back: .78, dull: 5200, snap: 5, grit: .55, drive: 2.2, mech: .07, inn: .4, level: .95 },
   cg: { L: 1.15, back: .5, dull: 2600, snap: 2.6, grit: .28, drive: 1.35, mech: .1, inn: .3, level: .8 },
@@ -25,7 +26,7 @@ const rand = seed => () => (seed = seed * 16807 % 2147483647) / 2147483647;
 export function engineLoop(v, twin, rpm, load, sr) {
   const cyc = 120 / rpm * sr, n = max(8, round(1.5 * sr / cyc)), N = round(n * cyc), C = N / n, r = rand(rpm + load * 977 + 11), out = new Float32Array(N), src = new Float32Array(N), gas = new Float32Array(N), noise = new Float32Array(N), mech = new Float32Array(N);
   for (let i = 0; i < N; i++) noise[i] = r() * 2 - 1;
-  const add = (b, at, len, f) => { const s = Math.ceil(at), e = min(len, N - 1); for (let i = 0; i < e; i++) b[(((s + i) % N) + N) % N] += f(s + i - at); }, rough = .05 + .16 * max(0, 1 - rpm / 4500), a = sr * (.0005 + (twin === 12 ? .0045 : .011) * C / sr), shots = twin === 12 ? [0, 1, 2, 3, 4, 5].flatMap(k => [k / 6, k / 6 + 65 / 720]) : twin === 4 ? [0, .25, .5, .75] : twin === 2 || twin === 3 ? [0, .5] : twin ? [0, .25] : [0], click = (at, g, f) => add(mech, at, sr * .012, x => sin(x * 2 * PI * f / sr) * exp(-x / sr * 520) * g);
+  const add = (b, at, len, f) => { const s = Math.ceil(at), e = min(len, N - 1); for (let i = 0; i < e; i++) b[(((s + i) % N) + N) % N] += f(s + i - at); }, rough = .05 + .16 * max(0, 1 - rpm / 4500), a = sr * (.0005 + (twin === 12 ? .0045 : .011) * C / sr), shots = twin === 12 ? [0, 1, 2, 3, 4, 5].flatMap(k => [k / 6, k / 6 + 65 / 720]) : twin === 33 ? [0, 1 / 3, 2 / 3] : twin === 4 ? [0, .25, .5, .75] : twin === 2 || twin === 3 ? [0, .5] : twin ? [0, .25] : [0], click = (at, g, f) => add(mech, at, sr * .012, x => sin(x * 2 * PI * f / sr) * exp(-x / sr * 520) * g);
   for (let k = 0; k < n; k++) for (const w of shots) {
     const amp = (.34 + .66 * load) * (1 + (r() - .5) * 2 * rough), at = (k + w + .21 + (r() - .5) * .02 * rough * 4) * C;
     add(src, at, a * 14, x => x / a * exp(1 - x / a) * amp); add(src, at + a * 2, C * (twin === 12 ? .1 : .25), x => sin(x / (C * (twin === 12 ? .1 : .25)) * PI) * .22 * amp); // first burst, then the piston pushes the rest out
@@ -33,12 +34,13 @@ export function engineLoop(v, twin, rpm, load, sr) {
     if (twin === 2) { click((k + w + .3) * C, .3 + r() * .2, 3100); continue; } click((k + w + .02) * C, .5 + r() * .3, 1900 + r() * 200); click((k + w + .52) * C, .5 + r() * .2, 2600 + r() * 300); click((k + w + .79) * C, .4 + r() * .2, 2300);
   }
   const D = max(2, round(2 * v.L / 510 * sr)), D2 = max(2, round(D * .37)), pipe = new Float32Array(D), box = new Float32Array(D2), lp = 1 - exp(-2 * PI * v.dull * (.55 + .45 * load + rpm / 16000) / sr), wall = 1 - exp(-2 * PI * 2600 / sr), hp = 1 - exp(-2 * PI * 38 / sr), hi = 1 - exp(-2 * PI * 1800 / sr), fi = 190 + rpm * .012, q = .985, c1 = 2 * q * cos(2 * PI * fi / sr);
+  const wk = v.whis ? 2 * PI * round(N * (2600 + rpm * .75) / sr) / N : 0; // whistle of a turbo, whole waves in the loop
   let i1 = 0, i2 = 0, w1 = 0, m1 = 0, m2 = 0, dc = 0, r1 = 0, r2 = 0, nh = 0, g1 = 0, sh = 0; const ks = 1 - exp(-2 * PI * 520 / sr);
   for (let p = 0, t = 0; p < 2; p++) for (let i = 0; i < N; i++, t++) {
     const z = noise[i]; g1 += (z - g1) * .45; const s = src[i] * (1 + g1 * v.grit * 1.8), back = pipe[t % D]; w1 += (back - w1) * wall; const y = s - w1 * v.back; pipe[t % D] = y; // open end: comes back upside down
     const b = box[t % D2], x = y + b * .32; box[t % D2] = x; m1 += (x - m1) * lp; m2 += (m1 - m2) * lp; const e0 = m2 * .75 + m1 * .25; sh += (e0 - sh) * ks; const e = (sh * .7 + (e0 - sh) * v.snap) * .7; dc += (e - dc) * hp;
     const air = z * gas[i] * .06; r1 = air + c1 * i1 - q * q * i2; i2 = i1; i1 = r1; nh += (z - nh) * hi;
-    if (p) out[i] = tanh((e - dc) * v.drive * 1.5) + r1 * v.inn * .8 + mech[i] * v.mech * (1.3 - load * .5) + (z - nh) * v.mech * .10 * (.4 + rpm / 9000);
+    if (p) out[i] = tanh((e - dc) * v.drive * 1.5) + r1 * v.inn * .8 + mech[i] * v.mech * (1.3 - load * .5) + (z - nh) * v.mech * .10 * (.4 + rpm / 9000) + (wk ? sin(wk * i) * v.whis * (.08 + load * min(1, rpm / 3500)) : 0);
   }
   let sum = 0, pk = 0; for (const x of out) sum += x * x; const want = (.1 + .07 * min(1, rpm / 8000)) * (.5 + .5 * load) * v.level, g = want / sqrt(sum / N); for (let i = 0; i < N; i++) { out[i] *= g; pk = max(pk, Math.abs(out[i])); } if (pk > .95) for (let i = 0; i < N; i++) out[i] = tanh(out[i]);
   return out;
