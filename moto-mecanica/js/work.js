@@ -161,6 +161,16 @@ if (BIKE === 'tor') {
     { t: 'No petrol comes down', who: 'Neighbour', pay: 50, say: 'The tank is full, but the engine turns and turns with no smell of petrol.', tip: 'There is no pump here. The petrol only has to fall. What sits between the tank and the carburettor?', set: hurt('fpump') },
     { t: 'A stone hit the cooler', who: 'Trail rider', pay: 130, say: 'A stone hit something behind the right shroud. Now oil drips there on every ride.', tip: 'This engine has no water, but it has a small radiator for the oil. Change it and fill the oil to the mark.', set: s => { hurt('ocool')(s); s.adj.oil = 900; } });
 }
+if (BIKE === 'shi') {
+  const J = (t, x) => Object.assign(JOBS.find(j => j.t === t), x);
+  J('It will not start', { pay: 40 }); J('Oil service', { set: s => { s.oilq = 12; }, pay: 45, tip: 'The bolt is on the left side of the engine, not under it. There is no paper filter. Refit the bolt before you pour 1.1 litres of new oil.' });
+  J('No pull at high revs', { pay: 60, tip: 'Where does the dust end up? The filter is behind the seat and both side covers. The manual asks for a look every 3,000 km.' });
+  J('Screaming front brake', { pay: 65 }); J('Flat rear tyre', { pay: 95 }); J('Clank clank clank', { set: s => { hurt('chain', 'fsprocket', 'rsprocket')(s); s.adj.slack = 48; }, pay: 125 }); J('Ticking engine', { pay: 85 });
+  J('Big crash', { pay: 180, set: hurt('bars', 'clever', 'shroudL', 'mirrorL', 'gripL'), tip: 'Check the left side: mirror, grip, lever, handlebar and tank cover.' }); J('Oil on the fork', { pay: 130 }); J('Revs up, does not go', { pay: 140 }); J('Dead battery, again', { pay: 140 }); J('It bounces like a horse', { pay: 170 }); J('Rattle on cold start', { pay: 170 }); J('Blue smoke', { pay: 260 }); J('Jumps out of gear', { pay: 430 }); J('Dark trail', { pay: 120 });
+  JOBS.push({ t: 'It coughs and jerks', who: 'Student', pay: 130, say: 'It sat for a year with old petrol in it. Now it starts, but it coughs when I open the throttle.', tip: 'Old petrol leaves varnish in the small holes of the carburettor. The tank has to come off first.', set: hurt('tbody') },
+    { t: 'No petrol comes down', who: 'Neighbour', pay: 45, say: 'The tank is full, but the engine turns and turns with no smell of petrol.', tip: 'There is no pump here. The petrol only has to fall. What sits between the tank and the carburettor?', set: hurt('fpump') },
+    { t: 'Wind in the face', who: 'Traveller', pay: 95, say: 'A branch broke the screen in front of the clocks. On the highway the wind pushes my head back.', tip: 'It is held by a few bolts on the sides. Nothing else has to come off.', set: hurt('plate') });
+}
 if (BIKE === 'yz') {
   const J = (t, x) => Object.assign(JOBS.find(j => j.t === t), x);
   for (const t of ['Dead battery, again', 'Dark trail', 'Ticking engine', 'Rattle on cold start']) JOBS.splice(JOBS.findIndex(j => j.t === t), 1);
