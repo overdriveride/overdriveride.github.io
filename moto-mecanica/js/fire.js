@@ -24,7 +24,7 @@ export function makeFire(dyn, parts, cyls, lite) {
   const pm = new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uK: { value: 500 } }, vertexShader: 'attribute vec4 rgba; attribute float size; uniform float uK; varying vec4 c; void main(){ c = rgba; vec4 p = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p; gl_PointSize = rgba.a > 0. ? max(1.5, size * uK / -p.z) : 0.; }', fragmentShader: 'varying vec4 c; void main(){ float d = length(gl_PointCoord - .5) * 2.; if (d > 1. || c.a < .01) discard; float k = 1. - d * d; gl_FragColor = vec4(c.rgb * (.75 + .5 * k), 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\ngl_FragColor.a = c.a * k; }' });
   const cy = Array.from({ length: cyls }, (_, i) => {
     const v = [0, 1, 2, 3].map(k => dyn['valve' + (i * 4 + k)].position.clone()), zc = (v[0].z + v[1].z) / 2, roof = max(...v.map(p => p.y)) + .03;
-    const vol = new T.Mesh(new T.CylinderGeometry(B, B, 1, 48), new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, vertexShader: VERT, fragmentShader: FRAG(lite ? 12 : 26), uniforms: Object.fromEntries(['uB', 'uH', 'uR', 'uHeat', 'uMix', 'uBurnt', 'uT', 'uA'].map(k => [k, { value: 1 }]).concat([['uS', { value: new T.Vector3() }]])) })); vol.material.uniforms.uB.value = B;
+    const vol = new T.Mesh(new T.CylinderGeometry(B, B, 1, 48), new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, vertexShader: VERT, fragmentShader: FRAG(lite ? 9 : 26), uniforms: Object.fromEntries(['uB', 'uH', 'uR', 'uHeat', 'uMix', 'uBurnt', 'uT', 'uA'].map(k => [k, { value: 1 }]).concat([['uS', { value: new T.Vector3() }]])) })); vol.material.uniforms.uB.value = B;
     const g = new T.BufferGeometry(), at = (n, s) => { const a = new T.BufferAttribute(new Float32Array(N * s), s); a.setUsage(T.DynamicDrawUsage); g.setAttribute(n, a); return a.array; }, pos = at('position', 3), rgba = at('rgba', 4), size = at('size', 1), pts = new T.Points(g, pm);
     // Each grain has its own start time, valve, side of the valve and resting place.
     const gr = Array.from({ length: NI + NX }, (_, k) => { const inn = k < NI, a = rnd() * 2 * PI, r = sqrt(rnd()) * B * .9, w = (rnd() - .5) * 2.4; return { inn, fuel: rnd() < .6, s: inn ? .98 + rnd() * .44 : .47 + rnd() * .47, d: .16 + rnd() * .1, v: rnd() < .5 ? 0 : 1, a, r, h: .06 + rnd() * .88, w: PI / 2 + w, j: [rnd() - .5, rnd() - .5, rnd() - .5], z: .7 + rnd() * .7 }; });
@@ -36,7 +36,9 @@ export function makeFire(dyn, parts, cyls, lite) {
     glass.traverse(m => { m.frustumCulled = false; m.raycast = () => { }; if (m.material === gm) m.renderOrder = 8; }); glass.visible = false; root.add(glass);
     for (const m of [vol, pts]) { m.frustumCulled = false; m.visible = false; m.raycast = () => { }; m.renderOrder = 7; root.add(m); } vol.renderOrder = 6; return { v, zc, roof, vol, pts, glass, pos, rgba, size, gr, g };
   });
-  const lerp = (a, b, t) => a + (b - a) * t, path = (P, t) => { const n = P.length - 1, u = min(n - 1e-4, max(0, t) * n), i = u | 0, k = u - i; return [0, 1, 2].map(c => lerp(P[i][c], P[i + 1][c], k)); };
+  // Points along a way, without making new lists in every frame (that makes phones stutter).
+  const way = new Float32Array(15), rest = new Float32Array(3), rim = new Float32Array(3), p = new Float32Array(3), WHITE = [3, 4, 6], FUEL = [1, .55, .08], AIR = [.45, .75, 1], BLUE = [.2, .32, .62], grey = [0, .13, .13], NONE = [0, 0, 0];
+  const path = t => { const u = min(4 - 1e-4, max(0, t) * 4), i = u | 0, k = u - i; for (let c = 0; c < 3; c++) p[c] = way[i * 3 + c] + (way[i * 3 + 3 + c] - way[i * 3 + c]) * k; }, set3 = (o, a, b, c) => { o[0] = a; o[1] = b; o[2] = c; };
   let shown = false;
   return {
     // f = 0-2 (0 power, .5 exhaust, 1 intake, 1.5 compression) of the first cylinder. o = { on: burning, fuel, thr, smoke, k: pixels per unit, fade }
@@ -45,20 +47,20 @@ export function makeFire(dyn, parts, cyls, lite) {
         const f = (f1 + i * .5) % 2, y0 = dyn[i ? 'piston2' : 'piston'].position.y + crown, H = max(.02, q.roof - y0), F = o.fuel ? .5 + .5 * max(.25, o.thr) : 0, t = (f + .035) % 2, lit = o.on && F > 0 && t < 1.05, R = lit ? min(t / .15, 1.4) * B * 2 : 0, heat = lit ? exp(-max(0, t - .16) * 4.2) * S(0, .02, t) : 0;
         const u = q.vol.material.uniforms; q.vol.visible = q.pts.visible = true; q.glass.visible = !!o.glass; q.vol.position.set(0, (y0 + q.roof) / 2, q.zc); q.vol.scale.y = H; u.uH.value = H; u.uS.value.set(0, H / 2 - .03, 0); u.uR.value = R; u.uHeat.value = heat * (.65 + .35 * F); u.uT.value = f * 9; u.uA.value = o.fade;
         u.uMix.value = F * (f > .98 ? S(1.02, 1.5, f) * .55 + S(1.5, 1.95, f) * 1.5 : t < .16 ? 2 : 0); u.uBurnt.value = lit ? S(.16, .45, t) * (1 - S(.6, 1.02, t)) * .8 : 0; best = max(best, heat); if (heat === best && heat) light.position.set(0, q.roof - .1, q.zc);
-        let k = 0; const put = (p, c, a, s) => { q.pos.set(p, k * 3); q.rgba.set([...c, a * o.fade], k * 4); q.size[k++] = s; };
+        let k = 0; const put = (p, c, a, s) => { const i3 = k * 3, i4 = k * 4; q.pos[i3] = p[0]; q.pos[i3 + 1] = p[1]; q.pos[i3 + 2] = p[2]; q.rgba[i4] = c[0]; q.rgba[i4 + 1] = c[1]; q.rgba[i4 + 2] = c[2]; q.rgba[i4 + 3] = a * o.fade; q.size[k++] = s; };
         for (const g of q.gr) {
-          const y = y0 + g.h * H, V = q.v[(g.inn ? 0 : 2) + g.v], sx = g.inn ? -1 : 1, rim = [V.x - sx * .0 + .15 * cos(g.a), V.y + .0, V.z + .15 * sin(g.a)], swirl = g.a + f * 2.2, rest = [g.r * cos(swirl), y, q.zc + g.r * sin(swirl)];
+          const y = y0 + g.h * H, V = q.v[(g.inn ? 0 : 2) + g.v], swirl = g.a + f * 2.2; set3(rim, V.x + .15 * cos(g.a), V.y, V.z + .15 * sin(g.a)); set3(rest, g.r * cos(swirl), y, q.zc + g.r * sin(swirl));
           if (g.inn) { // mixture: along the intake port, past the open valve, into the cylinder; gone once the flame reaches it
-            const a = f < .2 && f >= 0 ? 1 : f > .9 ? (f - g.s) / g.d : -1; if (a < 0 || g.fuel && !F) { put(rest, [0, 0, 0], 0, 0); continue; }
-            const p = a < 1 ? path([g.fuel ? [-1.08, 2.68, q.zc] : [-1.5 + g.j[0] * .1, 2.64 + g.j[1] * .24, V.z * .6 + q.zc * .4 + g.j[2] * .24], [-.8, 2.34 + g.j[1] * .2, V.z + g.j[2] * .2], [-.42, 2.13 + g.j[1] * .12, V.z + g.j[2] * .16], rim, rest], a) : rest;
-            const gone = lit && sqrt(p[0] ** 2 + (q.roof - p[1]) ** 2 + (p[2] - q.zc) ** 2) < R; put(p, g.fuel ? [1, .55, .08] : [.45, .75, 1], gone ? 0 : (a < 1 ? .95 : g.fuel ? .8 : .5) * min(1, a * 8), (g.fuel ? .042 : .032) * g.z * (a < 1 ? 1 : .85));
+            const a = f < .2 && f >= 0 ? 1 : f > .9 ? (f - g.s) / g.d : -1; if (a < 0 || g.fuel && !F) { put(rest, NONE, 0, 0); continue; }
+            if (a < 1) { const [j0, j1, j2] = g.j; if (g.fuel) set3(way, -1.08, 2.68, q.zc); else set3(way, -1.5 + j0 * .1, 2.64 + j1 * .24, V.z * .6 + q.zc * .4 + j2 * .24); way[3] = -.8; way[4] = 2.34 + j1 * .2; way[5] = V.z + j2 * .2; way[6] = -.42; way[7] = 2.13 + j1 * .12; way[8] = V.z + j2 * .16; way.set(rim, 9); way.set(rest, 12); path(a); } else p.set(rest);
+            const gone = lit && sqrt(p[0] ** 2 + (q.roof - p[1]) ** 2 + (p[2] - q.zc) ** 2) < R; put(p, g.fuel ? FUEL : AIR, gone ? 0 : (a < 1 ? .95 : g.fuel ? .8 : .5) * min(1, a * 8), (g.fuel ? .042 : .032) * g.z * (a < 1 ? 1 : .85));
           } else { // burnt gas: past the exhaust valve and out through the port
-            const a = o.on && F && f > .2 && f < 1.4 ? max(0, (f - g.s) / (g.d * 1.35)) : 2; if (a >= 1) { put(rest, [0, 0, 0], 0, 0); continue; }
-            const p = a > 0 ? path([rest, rim, [.42, 2.1 + g.j[1] * .1, V.z + g.j[2] * .16], [.8, 2.18 + g.j[1] * .2, V.z + g.j[2] * .2], [1.35, 2.02 + g.j[1] * .3, V.z + g.j[2] * .3]], a) : rest, hot = max(0, 1 - f * 1.1), c = o.smoke ? [.2, .32, .62] : [.15 + hot * .5, .135 + hot * .1, .13]; put(p, c, S(.2, .42, f) * .62 * (a > .75 ? (1 - a) * 4 : 1), .085 * g.z);
+            const a = o.on && F && f > .2 && f < 1.4 ? max(0, (f - g.s) / (g.d * 1.35)) : 2; if (a >= 1) { put(rest, NONE, 0, 0); continue; }
+            if (a > 0) { const [, j1, j2] = g.j; way.set(rest); way.set(rim, 3); way[6] = .42; way[7] = 2.1 + j1 * .1; way[8] = V.z + j2 * .16; way[9] = .8; way[10] = 2.18 + j1 * .2; way[11] = V.z + j2 * .2; way[12] = 1.35; way[13] = 2.02 + j1 * .3; way[14] = V.z + j2 * .3; path(a); } else p.set(rest); const hot = max(0, 1 - f * 1.1); set3(grey, .15 + hot * .5, .135 + hot * .1, .13); const c = o.smoke ? BLUE : grey; put(p, c, S(.2, .42, f) * .62 * (a > .75 ? (1 - a) * 4 : 1), .085 * g.z);
           }
         }
         // the spark: a bright point with a few short rays
-        const sp = o.on ? max(0, 1 - Math.abs(t - .012) / .03) : 0; for (let n = 0; n < 6; n++) { const a = n * 2.4 + f * 300; put([n ? cos(a) * .05 : 0, q.roof - .06 - (n ? .03 * (n % 3) : 0), q.zc + (n ? sin(a) * .05 : 0)], [3, 4, 6], sp, n ? .05 : .2); }
+        const sp = o.on ? max(0, 1 - Math.abs(t - .012) / .03) : 0; for (let n = 0; n < 6; n++) { const a = n * 2.4 + f * 300; set3(p, n ? cos(a) * .05 : 0, q.roof - .06 - (n ? .03 * (n % 3) : 0), q.zc + (n ? sin(a) * .05 : 0)); put(p, WHITE, sp, n ? .05 : .2); }
         for (const n of ['position', 'rgba', 'size']) q.g.attributes[n].needsUpdate = true;
       }); light.intensity = best * 13 * o.fade;
     },
