@@ -7,6 +7,7 @@ export const VOICE = {
   cb: { L: 1.05, back: .5, dull: 2100, snap: 3, grit: .25, drive: 1.1, mech: .035, inn: .28, level: .75 },
   r450: { L: .85, back: .7, dull: 4600, snap: 4.6, grit: .6, drive: 2.4, mech: .06, inn: .42, level: 1 },
   r12: { L: .95, back: .72, dull: 4200, snap: 4.3, grit: .65, drive: 2.6, mech: .06, inn: .4, level: 1 },
+  kan: { L: 1.5, back: .55, dull: 2300, snap: 2.3, grit: .32, drive: 1.35, mech: .12, inn: .26, level: .84 },
   cg: { L: 1.15, back: .5, dull: 2600, snap: 2.6, grit: .28, drive: 1.35, mech: .1, inn: .3, level: .8 },
   ktm: { L: 1.05, back: .66, dull: 3400, snap: 4, grit: .5, drive: 1.9, mech: .07, inn: .38, level: .9 },
 };

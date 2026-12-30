@@ -5,10 +5,11 @@ import * as R450 from './parts-r450.js';
 import * as R12 from './parts-r12.js';
 import * as KTM from './parts-ktm.js';
 import * as CG from './parts-cg.js';
+import * as KAN from './parts-kan.js';
 export { TOOLS } from './parts-crf.js';
-export const BIKES = { crf: { name: 'CRF 300F', note: 'Trail bike, one cylinder, 294 cc' }, r12: { name: 'CRF 450R 2012', note: 'Motocross bike of 2012, one cylinder, 449 cc, one muffler' }, r450: { name: 'CRF 450R 2014', note: 'Motocross bike of 2014, one cylinder, 449 cc, kick start' }, ktm: { name: 'KTM 350 EXC-F', note: 'Enduro bike of 2026, one cylinder, 350 cc, electric start' }, cg: { name: 'CG 160 Titan', note: 'Street bike of 2026, one cylinder, 163 cc, air-cooled' }, cb: { name: 'CB 500X', note: 'Road bike of 2014, two cylinders, 471 cc' } };
+export const BIKES = { crf: { name: 'CRF 300F', note: 'Trail bike, one cylinder, 294 cc' }, r12: { name: 'CRF 450R 2012', note: 'Motocross bike of 2012, one cylinder, 449 cc, one muffler' }, r450: { name: 'CRF 450R 2014', note: 'Motocross bike of 2014, one cylinder, 449 cc, kick start' }, ktm: { name: 'KTM 350 EXC-F', note: 'Enduro bike of 2026, one cylinder, 350 cc, electric start' }, cg: { name: 'CG 160 Titan', note: 'Street bike of 2026, one cylinder, 163 cc, air-cooled' }, kan: { name: 'Kansas 150', note: 'Dafra custom of 2008, one cylinder, 150 cc, carburettor' }, cb: { name: 'CB 500X', note: 'Road bike of 2014, two cylinders, 471 cc' } };
 const ask = () => { try { const q = new URLSearchParams(location.search).get('moto'); if (BIKES[q]) return q; const s = localStorage.getItem('moto300.bike'); if (BIKES[s]) return s; } catch { } return 'crf'; };
-export const BIKE = globalThis.MOTO_BIKE || ask(), MOD = { crf: CRF, cb: CB, r450: R450, r12: R12, ktm: KTM, cg: CG }[BIKE];
+export const BIKE = globalThis.MOTO_BIKE || ask(), MOD = { crf: CRF, cb: CB, r450: R450, r12: R12, ktm: KTM, cg: CG, kan: KAN }[BIKE];
 export const { GROUPS, PARTS, ADJ, SPEC } = MOD, BY = Object.fromEntries(PARTS.map(q => [q.id, q]));
 // Parts that block a later refit: X must be on before Y (Y covers X).
 export const UNDER = Object.fromEntries(PARTS.map(q => [q.id, []])); for (const q of PARTS) for (const n of q.need) { if (!UNDER[n]) throw Error(q.id + ' needs unknown ' + n); UNDER[n].push(q.id); }
