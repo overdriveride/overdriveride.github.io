@@ -26,7 +26,7 @@ export const gear = (r, n, w, p = [0, 0, 0], hole = r * .3, depth = .05, holes =
   const o = []; for (let i = 0; i < n; i++) for (const [f, k] of [[0, -depth], [.28, -depth], [.42, depth * .8], [.68, depth * .8], [.82, -depth]]) { const a = (i + f) / n * 2 * Math.PI; o.push([(r + k) * Math.cos(a), (r + k) * Math.sin(a)]); }
   return plate(o, w, -w / 2, [[0, 0, hole], ...holes], Math.min(.012, w / 5)).translate(...p);
 };
-export const spring = (R, r, turns, h, p, ax = 'y') => { const c = new T.Curve(); c.getPoint = (t, o = V(0, 0, 0)) => o.set(R * Math.cos(t * turns * 2 * Math.PI), (t - .5) * h, R * Math.sin(t * turns * 2 * Math.PI)); return at(new T.TubeGeometry(c, turns * 22, r, 8), p, AX[ax]); };
+export const spring = (R, r, turns, h, p, ax = 'y') => { const c = new T.Curve(); c.getPoint = (t, o = V(0, 0, 0)) => o.set(R * Math.cos(t * turns * 2 * Math.PI), (t - .5) * h, R * Math.sin(t * turns * 2 * Math.PI)); return at(new T.TubeGeometry(c, Math.round(turns * 22), r, 8), p, AX[ax]); };
 // Soft closed body along x: sections [x, centre y, half height, half width].
 export const loft = (secs, pow = 2.6, zc = 0) => {
   const n = 40, m = 44, cv = new T.CatmullRomCurve3(secs.map(s => V(s[0], s[1], 0)), false, 'centripetal'), cw = new T.CatmullRomCurve3(secs.map(s => V(s[0], s[2], s[3])), false, 'centripetal'), pos = [], uv = [], idx = [];
