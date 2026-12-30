@@ -81,7 +81,7 @@ export const PARTS = P;
 
 // 999 cc, 74.5 x 76.4 mm, 10.5:1, 105 cv (ethanol) at 5000 rpm, 16.8 kgf.m at 1500 rpm, order 1-2-3 every 240 degrees: O Mecanico no. 286.
 export const LATE = [0, 2 / 3, 4 / 3], ZC = [-.82, 0, .82];
-export const SPEC = { motor: 1, turbo: 1, di: 1, zc: ZC, hp: 105, kg: 90, R: .3, drag: 1, front: 1, rear: 1, inertia: .17, fric: .009, cap: 0, twin: 1, ph: LATE.map(x => (2 - x) % 2), lim: 6200, red: 6700, max: { hp: 200, nm: 300, top: 1, kg: 130 }, run: [], plastics: ['aclid', 'airbox', 'bcover', 'fcover', 'duct', 'man'], stand: { none: 1, pan: 7 }, lowZ: .5,
+export const SPEC = { motor: 1, line: 1, turbo: 1, di: 1, zc: ZC, hp: 105, kg: 90, R: .3, drag: 1, front: 1, rear: 1, inertia: .17, fric: .009, cap: 0, twin: 1, ph: LATE.map(x => (2 - x) % 2), lim: 6200, red: 6700, max: { hp: 200, nm: 300, top: 1, kg: 130 }, run: [], plastics: ['aclid', 'airbox', 'bcover', 'fcover', 'duct', 'man'], stand: { none: 1, pan: 7 }, lowZ: .5,
   view: [[18.2, 13.6, 16], [7.1, 8.5, 0]], strip: [30, 25, 34], fire: [[7.6, 4.8, 9.4], [.1, .75, 0]], eye: [[15, 13, 11], [7, 8.4, 0]],
   say: 'Firing order 1-2-3: every 240 degrees another cylinder fires. This text follows cylinder 1, beside the timing belt. The fuel goes straight into the cylinder, and the turbo has already pressed the air.',
   curve: [[0, 60], [900, 90], [1200, 125], [1500, 164.8], [3500, 164.8], [4200, 158], [5000, 147.5], [5500, 132], [6200, 110], [6800, 40]],
