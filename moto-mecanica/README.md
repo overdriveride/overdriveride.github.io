@@ -15,6 +15,8 @@ Open it with `PLAY.cmd` (needs Node). The bike is drawn by code; there are no mo
 - `js/pt.js`: Brazilian Portuguese texts. New English texts need a line here; the PT/EN button is at the top.
 - `js/work.js`: rules, wear, faults, jobs, performance. No graphics, so it can be tested alone.
 - `js/engine.js`: engine simulation and sounds.
+- `js/sound.js`: calculates how each engine sounds (no recordings).
+- `js/stats.js`: anonymous visit counting with Umami, without cookies, only on the public page.
 - `js/room.js`: workshop and light.
 - `js/main.js`: screen, mouse, keys, camera, saved game (`moto300.v1` for the CRF `moto300.cb`, `.r450`, `.r12` and `.ktm` for the others, in the browser). Draws only when something changes, to save battery on phones.
 
