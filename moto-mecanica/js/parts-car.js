@@ -8,11 +8,11 @@ const V9 = { body: 'civ9', arch: 4.05, wheels: [13.25, -12.8], wy: -4.2, tz: 7.5
 const V10 = { ...V9, body: 'civ10', arch: 3.8, wheels: [13.75, -13.3], wy: -3.95, tz: 7.7, crank: [15.2, -2.5, 1.5], roof: 7.0, shelf: 3.0, tail: -21.3, rad: 18.9, wiper: 10.6, tips: [[-21.2, -4.0, -5.2]],
   lids: { ...V9.lids, bonnet: { p: [10.6, 2.35, 0], ax: 'z', ang: .95 }, trunk: { p: [-17.7, 3.4, 0], ax: 'z', ang: -1.15 }, doorFR: { p: [8.95, 0, 8.5], ax: 'y', ang: 1.1 }, doorFL: { p: [8.95, 0, -8.5], ax: 'y', ang: -1.1 }, doorRR: { p: [-2.2, 0, 8.6], ax: 'y', ang: 1.1 }, doorRL: { p: [-2.2, 0, -8.6], ax: 'y', ang: -1.1 } },
   pts: { grille: [[21.7, .25, 1.8], [21.7, .25, -1.8]], bumpF: [[20.6, -.4, 3.4], [20.6, -.4, -3.4], [16.9, -1.0, 8.2], [16.9, -1.0, -8.2]], bumpR: [[-18.6, -4.2, 6.6], [-18.6, -4.2, -6.6], [-20.6, -3.6, 2.0], [-20.6, -3.6, -2.0]], head: [[18.7, .5, 5.8], [17.6, .55, 7.2]], fend: [[12.8, 1.5, 7.7], [16.0, .9, 7.6], [9.8, -3.3, 8.2]], tail: [[-19.0, 2.2, 6.6], [-19.6, 1.0, 7.0]], mirror: [[7.0, 2.5, 7.7], [6.5, 2.8, 7.7]] } };
-const LOOK = { m18: { ...V9, color: '#ffffff' }, m20: { ...V9, color: '#a7acb0' }, n20: { ...V10, color: '#ffffff' }, n15: { ...V10, color: '#3f679f' } };
+const LOOK = { m18: { ...V9, color: '#ffffff' }, m20: { ...V9, color: '#a7acb0' }, n20: { ...V10, color: '#0f1012' }, n15: { ...V10, color: '#3f679f' } };
 export function car(id) {
   const base = CARS[id], E = civ(base), T = base === 'c15', M = base === 'c18', NEW = id[0] === 'n', Y = NEW ? 2017 : 2016, P = [], L = LOOK[id], pump = T ? 'lpump' : 'fpump';
   const GROUPS = { panel: 'Body', cabin: 'Cabin', chassis: 'Wheels, brakes and suspension', cool: 'Radiator, gearbox and tank', ...E.GROUPS, body: 'Engine: belt, water and accessories', air: T ? 'Air, turbo, fuel and exhaust' : 'Air, fuel and exhaust', frame: 'Body shell' };
-  let G; const g = k => { G = k; }, o = (id, name, note, fx = {}, look) => ({ id, name, note, fx, look }), PAINT = ['#ffffff', '#a7acb0', '#5a6066', '#1d1e21', '#3f679f', '#b3202a'];
+  let G; const g = k => { G = k; }, o = (id, name, note, fx = {}, look) => ({ id, name, note, fx, look }), PAINT = ['#ffffff', '#a7acb0', '#5a6066', '#0f1012', '#3f679f', '#b3202a'];
   const n = (id, en, pt, tool, nm, need, price, does, ptd, x = {}) => P.push({ id, en, pt, group: G, tool, nm, need: need ? need.split(' ') : [], price, does, ptd, ...x }), LR = [['R', 'Right', 'direit'], ['L', 'Left', 'esquerd']];
   g('panel');
   n('bonnet', 'Bonnet', 'Capô', 'small', 10, '', 140, 'Double-click it to open and close it. The whole engine is below.', 'Toque duas vezes para abrir e fechar. O motor inteiro fica embaixo.', { paint: PAINT });
