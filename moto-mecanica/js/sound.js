@@ -13,6 +13,7 @@ export const VOICE = {
   shi: { L: 1.2, back: .6, dull: 1900, snap: 2.3, grit: .42, drive: 1.6, mech: .16, inn: .26, level: .86 },
   tor: { L: 1.3, back: .6, dull: 2100, snap: 2.6, grit: .36, drive: 1.5, mech: .12, inn: .28, level: .88 },
   sxt: { L: 1.1, back: .66, dull: 3400, snap: 3.8, grit: .5, drive: 1.9, mech: .07, inn: .36, level: .9 },
+  kom: { L: 1.7, back: .5, dull: 1500, snap: 2.1, grit: .4, drive: 1.35, mech: .15, inn: .34, level: .86 },
   yz: { L: .95, back: .78, dull: 5200, snap: 5, grit: .55, drive: 2.2, mech: .07, inn: .4, level: .95 },
   cg: { L: 1.15, back: .5, dull: 2600, snap: 2.6, grit: .28, drive: 1.35, mech: .1, inn: .3, level: .8 },
   ktm: { L: 1.05, back: .66, dull: 3400, snap: 4, grit: .5, drive: 1.9, mech: .07, inn: .38, level: .9 },

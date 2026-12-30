@@ -8,7 +8,7 @@ export function setup(s, wheel) { E.tune = tuneOf(s); E.sp = sprockets(s); E.idl
 export const total = g => PRIMARY * RATIO[g - 1] * E.sp.rear / E.sp.front;
 export function step(dt, slow = 1) {
   const n = Math.max(1, Math.ceil(dt / .001)), h = dt / n; for (let i = 0; i < n; i++) {
-    if (E.on) { const lim = (SPEC.lim || 9200) + E.tune.rev, idle = Math.max(0, Math.min(.5, (E.idle - E.rpm) / 700 + .115)), th = Math.max(idle, E.thr), Te = (E.rpm > lim ? 0 : torque(E.tune, E.rpm) * th) - 1.2 - E.rpm * .00055;
+    if (E.on) { const lim = (SPEC.lim || 9200) + E.tune.rev, idle = Math.max(0, Math.min(.5, (E.idle - E.rpm) / 700 + .115)), th = Math.max(idle, E.thr), Te = (E.rpm > lim ? 0 : torque(E.tune, E.rpm) * th) - 1.2 - E.rpm * (SPEC.fric || .00055);
       let Tc = 0; if (E.gear) { const e = Math.max(0, Math.min(1, (E.rpm - 1650) / 900)), cap = SPEC.cap * e * (E.tune.slip < 1 ? .13 : 1), d = E.rpm - E.out; Tc = cap * Math.max(-1, Math.min(1, d / 150)); E.slip = Math.abs(d); }
       E.rpm = Math.max(0, E.rpm + (Te - Tc) / SPEC.inertia * 9.55 * h); if (E.gear) { const G = total(E.gear), w = E.out / G * Math.PI / 30, v = w * SPEC.R, load = (SPEC.drag * v * v + 20) * SPEC.R / G + (E.out > 5 ? .1 : 0), J = 3.4 * SPEC.kg / 123 / G / G; E.out = Math.max(0, E.out + (Tc * .9 - load) / Math.max(.004, J) * 9.55 * h); } if (E.rpm < 450) { E.on = 0; E.stalled = 1; } }
     else { E.rpm += ((E.cranking ? 320 : 0) - E.rpm) * Math.min(1, h * 6); if (E.gear) E.out = Math.max(0, E.out - E.out * h * .8 - 200 * h); }

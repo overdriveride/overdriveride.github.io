@@ -18,6 +18,7 @@ export function makeRoom(scene, R, lift, stand = 'cradle') {
   const mat = (x0, x1, z0, z1) => { add(box(x1 - x0 + 1, .06, z1 - z0 + 1, [(x0 + x1) / 2, .05, (z0 + z1) / 2]), '#34363a', .95, 0, false); add(box(x1 - x0 + 1.4, .04, z1 - z0 + 1.4, [(x0 + x1) / 2, .03, (z0 + z1) / 2]), '#8f1420', .9, 0, false); }; mat(-6, 22, 6.2, 15); mat(-8, 26, -17, -6);
   // Oil pan on the floor (PAN: inside, used by the running oil).
   const px = PAN.x = stand.pan || PAN.x; add([box(2.7, .06, 2.2, [px, .06, 0]), box(2.7, .4, .08, [px, .22, 1.08]), box(2.7, .4, .08, [px, .22, -1.08]), box(.08, .4, 2.2, [px - 1.31, .22, 0]), box(.08, .4, 2.2, [px + 1.31, .22, 0]), box(2.8, .05, .16, [px, .42, 1.1]), box(2.8, .05, .16, [px, .42, -1.1]), box(.16, .05, 2.3, [px - 1.33, .42, 0]), box(.16, .05, 2.3, [px + 1.33, .42, 0])], '#8b9096', .5, .4);
+  if (stand.none) return; // the model brings its own stand
   // Bike stand under the frame cradle.
   if (stand === 'pivot') { // Road bike: two arms hold it at the swingarm pivot.
     const y = 3.98 + lift; add([box(9, .25, .5, [7.2, .13, 2.3]), box(9, .25, .5, [7.2, .13, -2.3]), box(.5, .25, 5, [3.2, .13, 0]), box(.5, .25, 5, [11.2, .13, 0]), ...[2.3, -2.3].flatMap(z => [box(.45, y - .1, .35, [5.56, y / 2, z]), box(.3, y * .66, .2, [4.5, y * .3, z], [0, 0, -.58])])], '#2b2d31', .45, .3); add([2.05, -2.05].map(z => box(.34, .34, .9, [5.56, y, z * .97])), '#b01822', .45, .2); return; }
