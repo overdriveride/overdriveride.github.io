@@ -33,7 +33,7 @@ export function problems(s) {
   if (s.oilq < 40 && s.adj.oil > 0) out.push({ part: 'drain', text: SPEC.two ? 'The gearbox oil is black' : 'The engine oil is black', kind: 'adj' }); return out;
 }
 // Result of pressing the starter button.
-const RUN = PARTS.filter(p => ['top', 'bottom', 'left', 'elec', 'air'].includes(p.group) && !['shifter', 'scover', 'fsprocket', 'reg', 'airbox', 'afilter', 'muffler', 'mufflerL', 'gdrain', 'header', 'forks', 'dash', 'horn'].includes(p.id)).map(p => p.id).concat('switches', 'tank', 'throttle', 'tcable', ...SPEC.run);
+const RUN = PARTS.filter(p => ['top', 'bottom', 'left', 'elec', 'air'].includes(p.group) && !['shifter', 'scover', 'fsprocket', 'reg', 'airbox', 'afilter', 'muffler', 'mufflerL', 'gdrain', 'header', 'forks', 'dash', 'horn'].includes(p.id)).map(p => p.id).concat('switches', 'tank', 'throttle', ...(BY.tcable ? ['tcable'] : []), ...SPEC.run);
 const OK = id => ADJBY[id]?.ok || [-1, 1e9]; // a bike without valves has no valve clearance
 export function start(s) {
   const bad = id => s.parts[id]?.w < BAD, off = RUN.filter(id => !isOn(s, id));
@@ -160,6 +160,24 @@ if (BIKE === 'tor') {
     { t: 'The pedal goes down', who: 'Teacher', pay: 110, say: 'I step on the rear brake and the pedal goes almost to the ground, but the bike does not stop.', tip: 'A drum brake has shoes, not pads. Change them and then set the pedal play.', set: s => { hurt('rpads')(s); s.adj.bplay = 55; } },
     { t: 'No petrol comes down', who: 'Neighbour', pay: 50, say: 'The tank is full, but the engine turns and turns with no smell of petrol.', tip: 'There is no pump here. The petrol only has to fall. What sits between the tank and the carburettor?', set: hurt('fpump') },
     { t: 'A stone hit the cooler', who: 'Trail rider', pay: 130, say: 'A stone hit something behind the right shroud. Now oil drips there on every ride.', tip: 'This engine has no water, but it has a small radiator for the oil. Change it and fill the oil to the mark.', set: s => { hurt('ocool')(s); s.adj.oil = 900; } });
+}
+if (BIKE === 'horn') {
+  const J = (t, x) => Object.assign(JOBS.find(j => j.t === t), x);
+  J('It will not start', { who: 'Lawyer', pay: 160, tip: 'Fuel and turning are fine. What is missing is the spark. The four plugs are under the tank and the airbox.' });
+  J('Oil service', { who: 'Commuter', say: 'I ride it to work every day and I cannot remember the last oil change.', pay: 140, tip: 'Drain bolt under the engine, then the filter on the right side in front. Refit the bolt before you pour 2.8 litres of new oil.' });
+  J('No pull at high revs', { who: 'Track day fan', say: 'It used to fly above 8,000. Now it starts, but it has no strength.', pay: 150, tip: 'Where does the dust end up? The air filter is on top of the airbox, under the tank.' });
+  J('Screaming front brake', { pay: 190, set: hurt('fpads', 'fpadsL'), tip: 'There are two calipers. Take both off and change the pads on both sides.' });
+  J('Flat rear tyre', { say: 'I rode over a nail. The rear tyre goes flat in ten minutes.', set: s => { hurt('rtyre')(s); s.adj.psiR = 6; }, pay: 520, tip: 'This tyre has no inner tube, so change the tyre. Then set the pressure and the chain slack.' });
+  J('Clank clank clank', { set: s => { hurt('chain', 'fsprocket', 'rsprocket')(s); s.adj.slack = 88; }, pay: 460, tip: 'Chain and both sprockets wear together. Change all three. This bike wants more slack than most: 58 to 63 mm.' });
+  J('Ticking engine', { pay: 480, tip: 'Nothing is broken. Sixteen valves are set with shims under the buckets. Open the head cover and set both clearances.' });
+  J('Big crash', { pay: 620, set: hurt('bars', 'clever', 'shroudL', 'mirrorL', 'gripL'), tip: 'Check the left side: mirror, grip, lever, handlebar and radiator wing.' });
+  J('Oil on the fork', { who: 'Courier', pay: 420, tip: 'Wheel, calipers and headlight cowl come off first. Both legs must come out of the clamps to change the seals.' }); J('Revs up, does not go', { who: 'Traveller', pay: 390 });
+  J('Dead battery, again', { pay: 420 }); J('It bounces like a horse', { who: 'Commuter', say: 'The rear jumps up and down after every bump in the road.', pay: 820 });
+  J('Rattle on cold start', { say: 'Every morning the right side of the engine rattles.', pay: 640, tip: 'On this engine the cam chain runs on the right, behind the clutch. Its tensioner is behind the cylinders.' });
+  J('Blue smoke', { who: 'Collector', pay: 1650, tip: 'Oil passes the rings of the four pistons. Top end off, pistons out. A new head gasket is wise.' }); J('Jumps out of gear', { pay: 1900 });
+  J('Dark trail', { t: 'Dark highway', pay: 700, say: 'Both headlights went out on the highway at night. I came home behind a truck.', tip: 'The battery and the wires are fine. The lights sit behind the painted nose.' });
+  JOBS.push({ t: 'It boils in traffic', who: 'City rider', pay: 420, say: 'In slow traffic the red temperature light comes on.', tip: 'The coolant does not move. The water pump is low on the left side. Fill the coolant again.', set: s => { hurt('wpump')(s); s.adj.cool = 45; } },
+    { t: 'Dead after the car wash', who: 'Mechanic student', pay: 260, say: 'I washed it with high pressure. Now it only turns over. I already fitted new plugs.', tip: 'The plugs are new, but they stay dark. What sits on top of each plug?', set: hurt('coil') });
 }
 if (BIKE === 'shi') {
   const J = (t, x) => Object.assign(JOBS.find(j => j.t === t), x);
