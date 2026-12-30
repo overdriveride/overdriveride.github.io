@@ -2,9 +2,9 @@
 // Everything is a pure function of the crank position, so it looks right at any speed.
 import * as T from 'three';
 const { PI, sin, cos, exp, min, max, sqrt } = Math, S = (a, b, x) => { const t = min(1, max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const VERT = 'varying vec3 vP; varying vec3 vO; void main(){ vP = position; vO = (inverse(modelMatrix) * vec4(cameraPosition, 1.)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
+export const VERT = 'varying vec3 vP; varying vec3 vO; void main(){ vP = position; vO = (inverse(modelMatrix) * vec4(cameraPosition, 1.)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
 // The gas is drawn by walking through the cylinder in small steps.
-const FRAG = n => `#define STEPS ${n}
+export const FRAG = n => `#define STEPS ${n}
 varying vec3 vP; varying vec3 vO; uniform float uB, uH, uR, uHeat, uMix, uBurnt, uT, uA; uniform vec3 uS;
 float ns(vec3 p){ return .5 + .25 * (sin(p.x * 9. + uT * 5. + sin(p.y * 7. - uT * 3.) * 1.3) * cos(p.z * 8. - uT * 4. + sin(p.x * 6.)) + sin(p.y * 17. + uT * 7. + p.z * 13.) * cos(p.x * 19. - uT * 6.)); }
 void main(){ vec3 k = vec3(1., uH, 1.), a = vP * k, d = normalize(a - vO * k); float A = dot(d.xz, d.xz) + 1e-6, b = dot(a.xz, d.xz), c = dot(a.xz, a.xz) - uB * uB, far = (-b + sqrt(max(0., b * b - A * c))) / A;
@@ -17,13 +17,16 @@ void main(){ vec3 k = vec3(1., uH, 1.), a = vP * k, d = normalize(a - vO * k); f
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   gl_FragColor = vec4(gl_FragColor.rgb * al * uA, al * uA); }`;
+// Round soft dots, and clear glass that only shows at its edges. Also used by the two-stroke view.
+export const dots = () => new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uK: { value: 500 } }, vertexShader: 'attribute vec4 rgba; attribute float size; uniform float uK; varying vec4 c; void main(){ c = rgba; vec4 p = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p; gl_PointSize = rgba.a > 0. ? max(1.5, size * uK / -p.z) : 0.; }', fragmentShader: 'varying vec4 c; void main(){ float d = length(gl_PointCoord - .5) * 2.; if (d > 1. || c.a < .01) discard; float k = 1. - d * d; gl_FragColor = vec4(c.rgb * (.75 + .5 * k), 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\ngl_FragColor.a = c.a * k; }' });
+export const glassMat = () => new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, vertexShader: 'varying vec3 n; varying vec3 e; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.); n = normalMatrix * normal; e = -p.xyz; gl_Position = projectionMatrix * p; }', fragmentShader: 'varying vec3 n; varying vec3 e; void main(){ float k = pow(1. - abs(dot(normalize(n), normalize(e))), 2.6); gl_FragColor = vec4(.82, .9, 1., .04 + k * .5); }' });
 export function makeFire(dyn, parts, cyls, lite, spec = {}) {
   const DY = spec.topY || 0, carb = spec.carb; // short engines carry the head lower; a carburettor mixes the fuel before the port
   const two = !dyn['valve' + (cyls * 4 - 1)], VR = two ? .11 : .15; // two valves in the cylinder (CG 160) or four
   const root = dyn.piston.parent.parent, geo = parts.piston.meshes[0].geometry; geo.computeBoundingBox(); const B = geo.boundingBox.max.x * .985, crown = geo.boundingBox.max.y, NI = lite ? 150 : 260, NX = lite ? 90 : 150, N = NI + NX + 6;
   let seed = 3; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   const light = new T.PointLight('#ff8a2a', 0, 4); root.add(light);
-  const pm = new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uK: { value: 500 } }, vertexShader: 'attribute vec4 rgba; attribute float size; uniform float uK; varying vec4 c; void main(){ c = rgba; vec4 p = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p; gl_PointSize = rgba.a > 0. ? max(1.5, size * uK / -p.z) : 0.; }', fragmentShader: 'varying vec4 c; void main(){ float d = length(gl_PointCoord - .5) * 2.; if (d > 1. || c.a < .01) discard; float k = 1. - d * d; gl_FragColor = vec4(c.rgb * (.75 + .5 * k), 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\ngl_FragColor.a = c.a * k; }' });
+  const pm = dots();
   const cy = Array.from({ length: cyls }, (_, i) => {
     const v = (two ? [0, 0, 1, 1] : [0, 1, 2, 3]).map(k => dyn['valve' + (i * 4 + k)].position.clone().add(new T.Vector3(0, DY, 0))), zc = (v[0].z + v[1].z) / 2, roof = max(...v.map(p => p.y)) + .03;
     const vol = new T.Mesh(new T.CylinderGeometry(B, B, 1, 48), new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, vertexShader: VERT, fragmentShader: FRAG(lite ? 9 : 26), uniforms: Object.fromEntries(['uB', 'uH', 'uR', 'uHeat', 'uMix', 'uBurnt', 'uT', 'uA'].map(k => [k, { value: 1 }]).concat([['uS', { value: new T.Vector3() }]])) })); vol.material.uniforms.uB.value = B;
@@ -32,7 +35,7 @@ export function makeFire(dyn, parts, cyls, lite, spec = {}) {
     const gr = Array.from({ length: NI + NX }, (_, k) => { const inn = k < NI, a = rnd() * 2 * PI, r = sqrt(rnd()) * B * .9, w = (rnd() - .5) * 2.4; return { inn, fuel: rnd() < .6, s: inn ? .98 + rnd() * .44 : .47 + rnd() * .47, d: .16 + rnd() * .1, v: rnd() < .5 ? 0 : 1, a, r, h: .06 + rnd() * .88, w: PI / 2 + w, j: [rnd() - .5, rnd() - .5, rnd() - .5], z: .7 + rnd() * .7 }; });
     // Glass walls: cylinder, two channels to the intake valves, two from the exhaust valves. And the injector.
     const tubes = v.flatMap((p, k) => { if (two && k % 2) return []; const s = k < 2 ? -1 : 1, P = s < 0 ? [[-1.5, 2.64, p.z * .6 + zc * .4], [-.85, 2.36, p.z], [-.42, 2.12, p.z], [p.x, p.y + .02, p.z]] : [[1.4, 2.02, p.z * .8 + zc * .2], [.8, 2.18, p.z], [.42, 2.12, p.z], [p.x, p.y + .02, p.z]]; return new T.TubeGeometry(new T.CatmullRomCurve3(P.map((q, i) => new T.Vector3(q[0], q[1] + (i < 3 ? DY : 0), q[2]))), 30, .165, 20, false); });
-    const glass = new T.Group(), gm = new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, vertexShader: 'varying vec3 n; varying vec3 e; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.); n = normalMatrix * normal; e = -p.xyz; gl_Position = projectionMatrix * p; }', fragmentShader: 'varying vec3 n; varying vec3 e; void main(){ float k = pow(1. - abs(dot(normalize(n), normalize(e))), 2.6); gl_FragColor = vec4(.82, .9, 1., .04 + k * .5); }' });
+    const glass = new T.Group(), gm = glassMat();
     for (const x of [new T.CylinderGeometry(B * 1.03, B * 1.03, roof - .95, 64, 1, true).translate(0, (roof + .95) / 2, zc), ...tubes]) glass.add(new T.Mesh(x, gm));
     const im = new T.MeshStandardMaterial({ color: '#c9a24a', metalness: .8, roughness: .35 }), ib = new T.MeshStandardMaterial({ color: '#1f5fd0', roughness: .5 }), dir = new T.Vector3(-.62, .78, 0), inj = (r1, r2, h, d, m) => { const q = new T.Mesh(new T.CylinderGeometry(r1, r2, h, 20), m); q.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), dir); q.position.set(-1.06, 2.66 + DY, zc).addScaledVector(dir, d); glass.add(q); }; if (!carb) { inj(.055, .035, .16, .06, im); inj(.09, .09, .3, .28, ib); inj(.06, .06, .16, .5, im); } else { const j = (r, h, y, m) => { const c = new T.Mesh(new T.CylinderGeometry(r, r, h, 24), m); c.position.set(-1.44, y + DY, zc); glass.add(c); }; j(.03, .3, 2.5, im); j(.17, .3, 2.24, ib); j(.05, .1, 2.05, im); } // injector, or the jet and float bowl of a carburettor
     glass.traverse(m => { m.frustumCulled = false; m.raycast = () => { }; if (m.material === gm) m.renderOrder = 8; }); glass.visible = false; root.add(glass);

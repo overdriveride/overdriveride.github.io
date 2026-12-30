@@ -1,15 +1,15 @@
 # Moto workshop 300
 
-A 3D mechanic game. Seven bikes: a Dafra Kansas 150, a Honda CG 160 Titan of 2025/2026, a KTM 350 EXC-F of 2026, a Honda CRF 300F (108 parts), a Honda CRF 450R of 2012 (111 parts), a Honda CRF 450R of 2014 (111 parts) and a Honda CB 500X of 2014 (125 parts). Take them apart down to the crankshaft, repair customer bikes, change and paint parts, and run the engine with X-ray view.
+A 3D mechanic game. Eight bikes: a Yamaha YZ 125 of 1998 (two-stroke), a Dafra Kansas 150, a Honda CG 160 Titan of 2025/2026, a KTM 350 EXC-F of 2026, a Honda CRF 300F (108 parts), a Honda CRF 450R of 2012 (111 parts), a Honda CRF 450R of 2014 (111 parts) and a Honda CB 500X of 2014 (125 parts). Take them apart down to the crankshaft, repair customer bikes, change and paint parts, and run the engine with X-ray view.
 
 Open it with `PLAY.cmd` (needs Node). The bike is drawn by code; there are no model files. The surroundings and floor are photos from Poly Haven (Autoshop 01, Concrete Floor Worn 001, CC0) in `img/`.
 
 ## Files
 
-- `js/parts.js`: chooses the bike (button in the game, or `?moto=` with `crf`, `cb`, `r450`, `r12`, `ktm`, `cg` or `kan` in the address).
+- `js/parts.js`: chooses the bike (button in the game, or `?moto=` with `crf`, `cb`, `r450`, `r12`, `ktm`, `cg`, `kan` or `yz` in the address).
 - `js/parts-crf.js`, `js/parts-cb.js`: list of all parts (English and Portuguese names, tool, torque, what must come off first, options, colours) and the settings.
 - `js/bike-crf.js`, `js/bike-cb.js` (chosen by `js/bike.js`): the 3D shape of every part, and how the moving parts move.
-- `js/parts-X.js` and `js/bike-X.js` exist for each bike (X = `crf`, `cb`, `r450`, `r12`, `ktm`, `cg`, `kan`).
+- `js/parts-X.js` and `js/bike-X.js` exist for each bike (X = `crf`, `cb`, `r450`, `r12`, `ktm`, `cg`, `kan`, `yz`).
 - `js/fire.js`: fuel, air, spark, flame and burnt gas inside the cylinder ("Watch the combustion" in the engine panel). It depends only on the crank position. Simplified for learning: the glass channels, the injector position and the colours are drawings, not measurements.
 - `js/shapes.js`: modelling tools and materials.
 - `js/pt.js`: Brazilian Portuguese texts. New English texts need a line here; the PT/EN button is at the top.
@@ -18,7 +18,7 @@ Open it with `PLAY.cmd` (needs Node). The bike is drawn by code; there are no mo
 - `js/sound.js`: calculates how each engine sounds (no recordings).
 - `js/stats.js`: anonymous visit counting with Umami, without cookies, only on the public page.
 - `js/room.js`: workshop and light.
-- `js/main.js`: screen, mouse, keys, camera, saved game (`moto300.v1` for the CRF `moto300.cb`, `.r450`, `.r12`, `.ktm`, `.cg` and `.kan` for the others, in the browser). Draws only when something changes, to save battery on phones.
+- `js/main.js`: screen, mouse, keys, camera, saved game (`moto300.v1` for the CRF `moto300.cb`, `.r450`, `.r12`, `.ktm`, `.cg`, `.kan` and `.yz` for the others, in the browser). Draws only when something changes, to save battery on phones.
 
 ## What is real and what is not
 
@@ -38,6 +38,8 @@ CG 160 Titan of 2025/2026, from the Motoo specification sheet and an iCarros art
 
 Dafra Kansas 150 of about 2008 to 2011, from Motonline tests and the Carzin sheet: 149.5 cc, 62 x 49.5 mm, 13.1 cv at 8400 rpm, 1.13 kgf.m at 7100 rpm, five gears, 114 kg, 1400 mm wheelbase, 2.75-18 and 3.50-16 tyres, front disc on the left, rear drum, carburettor. Its shape was measured from a studio photo of the right side. Sprocket teeth, gear ratios, compression, oil amount, clearances and the place of the air filter and battery are game values. `SPEC.carb` switches the texts and the combustion view to a carburettor; `SPEC.topY` lowers the top end of a short-stroke engine; `SPEC.lowZ` picks the side from which the camera looks at the drain bolt.
 
-Fan project, not made or approved by Honda, KTM or Dafra. `vendor/` holds three.js (MIT licence).
+Yamaha YZ 125 of 1998, from Fix Your Dirt Bike tables, Cyclechaos and Mbike: 54 x 54.5 mm, six gears, 1443 mm wheelbase, 86.2 kg dry and 93.9 kg wet, 8 litre tank, premix 30:1, Mikuni TMX 36 carburettor, air screw 2 1/4 turns, plug gap 0.5 to 0.6 mm, 650 ml of gearbox oil at a change, 80/100-21 and 100/90-19 tyres. Its shape was measured from owners' photos on BikePics. Power, gear ratios, sprocket teeth, port timing and the idle speed are game values. `SPEC.two` switches rules, sound and the combustion view (`js/fire2.js`) to a two-stroke engine: one cycle per turn, no valves.
+
+Fan project, not made or approved by Honda, KTM, Dafra or Yamaha. `vendor/` holds three.js (MIT licence).
 
 The Brazilian CRF 300F has a 35 W headlight (Honda Brasil data sheet); the US version has none. The front follows a photo from motoo.com.br.
