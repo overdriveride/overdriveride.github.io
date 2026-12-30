@@ -13,6 +13,16 @@ const DOES = {
   lamp: 'Ilumina a trilha à noite. O original usa lâmpada de 35 watts e fica embutido na carenagem frontal.', battery: '12 volts. A partida é elétrica, então bateria fraca para tudo.', ecu: 'Decide quanta gasolina injetar e quando soltar a faísca.', reg: 'Transforma a corrente do estator em 14 volts estáveis para a bateria.', coil: 'Sobe de 12 volts para milhares, o bastante para pular a abertura da vela.', starter: 'Gira o motor quando você aperta o botão.', harness: 'Todos os fios da moto num feixe só.', pegR: 'Dentes de aço que agarram a bota.', pegL: 'Dobra para cima quando bate numa pedra.', sstand: 'Confira sempre se está recolhido antes de andar.', frame: 'Tubos duplos de aço. Tudo fica preso nele, por isso ele não sai do suporte.' };
 const D = {
   // CRF 450R
+  'Motocross bike of 2012, one cylinder, 449 cc, one muffler': 'Moto de motocross de 2012, um cilindro, 449 cc, um escapamento',
+  'Steel springs': 'Molas de aço',
+  'Race springs': 'Molas de corrida',
+  '5.7 L': '5,7 L',
+  '12.0:1 compression': 'Compressão 12,0:1',
+  'The bars shake': 'O guidão balança',
+  'On the fast straight the handlebar starts to shake on its own.': 'Na reta rápida o guidão começa a balançar sozinho.',
+  'The bearings are fine. Look behind the front number plate.': 'Os rolamentos estão bons. Olhe atrás da placa de número da frente.',
+  'The steering damper lost its oil': 'O amortecedor de direção perdeu o óleo',
+  'This bike is modelled on the Honda CRF 450R of 2012: 449 cc, 96 × 62.1 mm, 13/48 teeth, 108 kg with a full tank. Torque values, gear ratios, power and most settings are game values. For a real bike, use the service manual. This is a fan project, not made by Honda.': 'Esta moto é inspirada na Honda CRF 450R de 2012: 449 cc, 96 × 62,1 mm, 13/48 dentes, 108 kg com tanque cheio. Torques, relações de marcha, potência e a maioria das regulagens são valores do jogo. Para uma moto de verdade, use o manual de serviço. É um projeto de fã, não é da Honda.',
   '953 mm high': '953 mm de altura',
   '6.3 L': '6,3 L',
   'Works with air, no steel spring': 'Funciona com ar, sem mola de aço',
@@ -68,7 +78,7 @@ const D = {
   'From below': 'Ver de baixo',
   'Where does the dust end up? The air filter is behind the right side cover. Nothing else has to come off.': 'Onde a poeira vai parar? O filtro de ar fica atrás da tampa lateral direita. Não precisa tirar mais nada.',
   'Turn your phone sideways': 'Deixe o celular de lado', 'The bike gets bigger and everything fits on the screen.': 'A moto fica maior e tudo cabe na tela.', 'For full screen on iPhone: tap Share, then Add to Home Screen, and open the game from there.': 'Para tela cheia no iPhone: toque em Compartilhar, depois em Adicionar à Tela de Início, e abra o jogo por lá.', 'Play in full screen': 'Jogar em tela cheia', 'Continue upright': 'Continuar em pé', 'Full screen': 'Tela cheia',
-  'Throttle': 'Acelerador', 'Three motorcycles: the button with the name of the bike changes it.': 'São três motos: o botão com o nome da moto troca de uma para outra.',
+  'Throttle': 'Acelerador', 'Four motorcycles: the button with the name of the bike changes it.': 'São quatro motos: o botão com o nome da moto troca de uma para outra.',
   "810 mm high": "810 mm de altura",
   "Clear": "Transparente",
   "Touring screen": "Para-brisa de viagem",
