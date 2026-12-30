@@ -3,4 +3,5 @@ import * as CRF from './bike-crf.js';
 import * as CB from './bike-cb.js';
 import * as R450 from './bike-r450.js';
 import * as R12 from './bike-r12.js';
-export const { buildBike, pose, RATIO, PRIMARY } = { crf: CRF, cb: CB, r450: R450, r12: R12 }[BIKE];
+import * as KTM from './bike-ktm.js';
+export const { buildBike, pose, RATIO, PRIMARY } = { crf: CRF, cb: CB, r450: R450, r12: R12, ktm: KTM }[BIKE];
