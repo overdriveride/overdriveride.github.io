@@ -7,4 +7,5 @@ import * as KTM from './bike-ktm.js';
 import * as CG from './bike-cg.js';
 import * as KAN from './bike-kan.js';
 import * as YZ from './bike-yz.js';
-export const { buildBike, pose, RATIO, PRIMARY } = { crf: CRF, cb: CB, r450: R450, r12: R12, ktm: KTM, cg: CG, kan: KAN, yz: YZ }[BIKE];
+import * as TOR from './bike-tor.js';
+export const { buildBike, pose, RATIO, PRIMARY } = { crf: CRF, cb: CB, r450: R450, r12: R12, ktm: KTM, cg: CG, kan: KAN, yz: YZ, tor: TOR }[BIKE];
