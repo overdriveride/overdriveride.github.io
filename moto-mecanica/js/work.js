@@ -149,6 +149,23 @@ if (BIKE === 'kan') {
     { t: 'The pedal goes down', who: 'Teacher', pay: 110, say: 'I step on the rear brake and the pedal goes almost to the ground, but the bike does not stop.', tip: 'A drum brake has shoes, not pads. Change them and then set the pedal play.', set: s => { hurt('rpads')(s); s.adj.bplay = 55; } },
     { t: 'No petrol comes down', who: 'Neighbour', pay: 50, say: 'The tank is full, but the engine turns and turns with no smell of petrol.', tip: 'There is no pump here. The petrol only has to fall. What sits between the tank and the carburettor?', set: hurt('fpump') });
 }
+if (BIKE === 'c45') {
+  const J = (t, x) => Object.assign(JOBS.find(j => j.t === t), x);
+  J('It will not start', { who: 'Collector', pay: 70, tip: 'Fuel and turning are fine. What is missing is the spark. The two plugs sit on the sides of the engine, one on each.' });
+  J('Oil service', { who: 'Retired mechanic', say: 'It slept two years in the garage. The oil is older than my grandson.', set: s => { s.oilq = 12; hurt('ofilter')(s); }, pay: 95, tip: 'Drain bolt under the engine, then the round housing in front. Refit the bolt before you pour 2.5 litres of new oil.' });
+  J('No pull at high revs', { who: 'Commuter', say: 'It got slow on the highway. It starts, but it has no strength.', pay: 70, tip: 'Where does the dust end up? The air filter is behind the left side cover.' });
+  J('Screaming front brake', { pay: 90 }); J('Flat rear tyre', { say: 'I rode over a nail. The rear tyre goes flat in ten minutes.', pay: 190, tip: 'Mufflers, axle, brake plate, wheel, tyre, tube. Then set the pressure, the chain slack and the brake pedal.' });
+  J('Clank clank clank', { set: s => { hurt('chain', 'fsprocket', 'rsprocket')(s); s.adj.slack = 46; }, pay: 240 });
+  J('Ticking engine', { pay: 190, tip: 'Nothing is broken. Each rocker arm has a small screw. Open the head cover and set both clearances.' });
+  J('Big crash', { pay: 290, set: hurt('bars', 'clever', 'mirrorL', 'gripL', 'sigF'), tip: 'Check the left side: mirror, grip, lever and handlebar. And the front indicators.' });
+  J('Oil on the fork', { who: 'Traveller', pay: 230 }); J('Revs up, does not go', { who: 'Traveller', pay: 230 }); J('Dead battery, again', { pay: 260 }); J('Rattle on cold start', { pay: 320 }); J('Blue smoke', { who: 'Collector', pay: 620 }); J('Jumps out of gear', { who: 'Commuter', pay: 860 });
+  J('It bounces like a horse', { who: 'Traveller', say: 'With a passenger, the rear jumps up and down after every bump.', set: hurt('shock', 'shockL'), pay: 280, tip: 'This bike has two shocks, one on each side. Change both.' });
+  J('Dark trail', { t: 'Dark highway', pay: 190, say: 'The headlight went out on the highway at night. I came home behind a truck.', tip: 'The battery and the wires are fine. The square headlight itself is dead.' });
+  JOBS.push({ t: 'It coughs and jerks', who: 'Student', pay: 270, say: 'It belonged to my grandfather and stood still for years. Now it starts, but it coughs when I open the throttle.', tip: 'Old petrol leaves varnish in the small holes of the two carburettors. The tank and the airbox come off first.', set: hurt('tbody') },
+    { t: 'The pedal goes down', who: 'Teacher', pay: 150, say: 'I step on the rear brake and the pedal goes almost to the ground, but the bike does not stop.', tip: 'A drum brake has shoes, not pads. Change them and then set the pedal play.', set: s => { hurt('rpads')(s); s.adj.bplay = 55; } },
+    { t: 'No petrol comes down', who: 'Neighbour', pay: 60, say: 'The tank is full, but the engine turns and turns with no smell of petrol.', tip: 'There is no pump here. The petrol only has to fall. What sits between the tank and the carburettors?', set: hurt('fpump') },
+    { t: 'It shakes like a drill', who: 'Collector', pay: 760, say: 'Since the last workshop opened the engine, my hands go numb and the mirrors show nothing.', tip: 'Both pistons move together, so two weights must cancel the shaking. They sit deep inside, next to the crankshaft.', set: hurt('balancer') });
+}
 if (BIKE === 'tor') {
   const J = (t, x) => Object.assign(JOBS.find(j => j.t === t), x);
   J('It will not start', { pay: 45 }); J('Oil service', { pay: 80, tip: 'Drain bolt first, then the filter. Refit the bolt before you pour new oil.' });
