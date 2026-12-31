@@ -3,6 +3,7 @@
 const { PI, sin, cos, exp, max, min, round, tanh, sqrt } = Math;
 // L pipe length in metres, back how much bounces back, dull muffler cut-off in Hz, snap how sharp the exhaust leaves the pipe, grit rough gas noise, drive hardness, mech metal noise, inn intake
 export const VOICE = {
+  mas: { L: 2.4, back: .5, dull: 1350, snap: 2.9, grit: .5, drive: 1.75, mech: .2, inn: .3, level: .9, whis: .045 },
   crf: { L: 1.25, back: .62, dull: 2400, snap: 3.2, grit: .35, drive: 1.3, mech: .05, inn: .3, level: .8 },
   cb: { L: 1.05, back: .5, dull: 2100, snap: 3, grit: .25, drive: 1.1, mech: .035, inn: .28, level: .75 },
   r450: { L: .85, back: .7, dull: 4600, snap: 4.6, grit: .6, drive: 2.4, mech: .06, inn: .42, level: 1 },
