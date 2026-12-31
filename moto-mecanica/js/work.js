@@ -47,6 +47,7 @@ export function start(s) {
   if (Math.abs(s.adj.gap - ADJBY.gap.std) > .3) return { ok: 0, crank: 1, say: 'It turns over, but the spark is too weak. Look at the plug gap.' }; return { ok: 1, crank: 1, say: 'It runs.' };
 }
 if (SPEC.car) Object.assign(FAULT, { bumpF: "The front bumper is cracked", bumpR: "The rear bumper is cracked", windsc: "The windscreen is cracked", headR: "The right headlight is dead", headL: "The left headlight is dead", tailR: "The right tail light is dead", tailL: "The left tail light is dead", mirrorR: "The right mirror is broken", mirrorL: "The left mirror is broken", fendR: "The right front fender is dented", fendL: "The left front fender is dented", fdisc: "The front discs are bent", rdisc: "The rear discs are bent", fcal: "A front caliper is stuck", rcal: "A rear caliper is stuck", shafts: "A joint of a drive shaft is worn", fstrut: "The front struts have lost their oil", rshock: "The rear dampers have lost their oil", farm: "The rubber joints of the front arms are torn", rack: "The steering rack has play", rarm: "The rubber joints of the rear arms are torn", bmaster: "The brake booster loses its vacuum", hoses: "A coolant hose is cracked", fan: "The radiator fans do not turn", mounts: "An engine mount is torn", gbox: "The gearbox is worn inside", xpipe: "The exhaust pipe has a rust hole", muffler: "The rear muffler is rusted through", [SPEC.car.pump]: "The fuel pump in the tank does not hum", tank: "The fuel tank leaks", dash: "The dashboard stays dark", wheelFR: "The right front tyre is worn flat", wheelFL: "The left front tyre is worn flat", wheelRR: "The right rear tyre is worn flat", wheelRL: "The left rear tyre is worn flat" });
+if (SPEC.car?.drum) Object.assign(FAULT, { rdisc: 'The rear drums are out of round', rpads: 'The rear brake shoes are worn down', rcal: 'A rear wheel cylinder leaks', rarm: 'The rubber joints of the rear axle are torn' });
 // What the car itself shows, apart from its engine.
 function carSymptoms(s, w, o) { const a = s.adj, on = i => isOn(s, i); for (const [c, x] of [
   [w('fdisc'), "The steering wheel shakes when you brake."],
@@ -185,6 +186,21 @@ if (BIKE === 'kan') {
     { t: 'The pedal goes down', who: 'Teacher', pay: 110, say: 'I step on the rear brake and the pedal goes almost to the ground, but the bike does not stop.', tip: 'A drum brake has shoes, not pads. Change them and then set the pedal play.', set: s => { hurt('rpads')(s); s.adj.bplay = 55; } },
     { t: 'No petrol comes down', who: 'Neighbour', pay: 50, say: 'The tank is full, but the engine turns and turns with no smell of petrol.', tip: 'There is no pump here. The petrol only has to fall. What sits between the tank and the carburettor?', set: hurt('fpump') });
 }
+// Jobs of the whole cars, added to those of their engine.
+function carJobs(K) {
+  K("Scraping brakes", "Delivery driver", 150, "It screams at every traffic light. People turn round and look at me.", "The pads are gone. Wheels off, calipers off, then you see them.", hurt('fpads'));
+  K("The steering wheel shakes", "Dentist", 210, "When I brake on the motorway, my hands shake. With my job, that is bad.", "Hot discs and a cold puddle: now they are bent. Change them, and the pads too.", hurt('fdisc', 'fpads'));
+  K("It bounces like a boat", "Fisher", 260, "After every speed bump it goes up and down, up and down. I get enough of that at work.", "The front struts are empty. Brakes and drive shafts must come off first.", hurt('fstrut'));
+  K("Click in the curve", "Pizza driver", 230, "Click, click, click, every time I turn into a garage.", "A torn rubber boot, and then the grease was gone. Change the drive shafts.", hurt('shafts'));
+  K("A tap on the nose", "New driver", 640, "The pillar in the car park came towards me. Really.", "Bumper, right headlight and right fender. Grille off first, then the bumper.", hurt('bumpF', 'headR', 'fendR'));
+  K("Stone against the glass", "Truck driver’s friend", 170, "I drove behind a gravel truck. Now I see two roads.", "The glass is glued in. Take the old windscreen out and put a new one in.", hurt('windsc'));
+  K("One eye", "Night nurse", 210, "A police officer asked me if I drive half a car.", "The left headlight. The bumper must come off to reach its bolts.", hurt('headL'));
+  K("It hums no more", "Baker", 150, "Every morning it hums when I turn the key. Today it is quiet and does not start.", "The pump sits in the tank, below the rear seat.", hurt(SPEC.car.pump));
+  K("Hot only in traffic", "Bus lane hater", 150, "On the road it is fine. In traffic the needle climbs.", "When the car drives, the wind cools. When it stands, two fans must do it.", hurt('fan'));
+  K("Louder than the tractor", "Farmer", 150, "My cows used to like this car. Now they run away.", "There is a hole in the exhaust, at the very back.", hurt('muffler'));
+  K("Always to the left", "Politician", 90, "If I let go of the wheel, it goes to one side by itself.", "Nothing is broken. The front wheels do not look straight ahead. Set the alignment.", s => { s.adj.toe = 8; });
+  K("Before the holiday", "Family of five", 120, "Five people, a dog and a surfboard. Is the air in the tyres right?", "Read both tyre pressures. They are far too low.", s => { s.adj.psiF = 18; s.adj.psiR = 20; });
+}
 if (SPEC.civ) {
   JOBS.length = 0; const K = (t, who, pay, say, tip, set) => JOBS.push({ t, who, pay, say, tip, set }), T = SPEC.turbo;
   K('Oil service', 'Taxi driver', 90, 'Ten thousand kilometres in six weeks. It asks for nothing else, so give it fresh oil.', T ? 'Drain plug, then the filter. Refit both before you pour three and a half litres.' : 'Drain plug, then the filter. Refit both before you pour a little less than four litres.', s => { hurt('ofilter')(s); s.oilq = 12; });
@@ -215,23 +231,10 @@ if (SPEC.civ) {
   K('Bubbles in the water', 'Swimming teacher', 440, 'There are bubbles in the coolant bottle. I know bubbles.', 'Fire gets into the water. The head must come off. Its gasket lies below.', hurt('gasket'));
   K('Blue smoke', 'Weekend racer', 620, 'Track day, no oil check. Now it smokes blue and I know that I am guilty.', 'Oil passes the rings. Head off, sump off, then the pistons come out.', hurt('rings', 'piston'));
   K('A knock from below', 'Truck driver', 700, 'I know this sound from my truck. It is never good and never cheap.', 'Down to the crankshaft. Change the bearings and look at the oil pump.', hurt('bear', 'oilpump'));
-  if (SPEC.car) {
-    K("Scraping brakes", "Delivery driver", 150, "It screams at every traffic light. People turn round and look at me.", "The pads are gone. Wheels off, calipers off, then you see them.", hurt('fpads'));
-    K("The steering wheel shakes", "Dentist", 210, "When I brake on the motorway, my hands shake. With my job, that is bad.", "Hot discs and a cold puddle: now they are bent. Change them, and the pads too.", hurt('fdisc', 'fpads'));
-    K("It bounces like a boat", "Fisher", 260, "After every speed bump it goes up and down, up and down. I get enough of that at work.", "The front struts are empty. Brakes and drive shafts must come off first.", hurt('fstrut'));
-    K("Click in the curve", "Pizza driver", 230, "Click, click, click, every time I turn into a garage.", "A torn rubber boot, and then the grease was gone. Change the drive shafts.", hurt('shafts'));
-    K("A tap on the nose", "New driver", 640, "The pillar in the car park came towards me. Really.", "Bumper, right headlight and right fender. Grille off first, then the bumper.", hurt('bumpF', 'headR', 'fendR'));
-    K("Stone against the glass", "Truck driver’s friend", 170, "I drove behind a gravel truck. Now I see two roads.", "The glass is glued in. Take the old windscreen out and put a new one in.", hurt('windsc'));
-    K("One eye", "Night nurse", 210, "A police officer asked me if I drive half a car.", "The left headlight. The bumper must come off to reach its bolts.", hurt('headL'));
-    K("It hums no more", "Baker", 150, "Every morning it hums when I turn the key. Today it is quiet and does not start.", "The pump sits in the tank, below the rear seat.", hurt(SPEC.car.pump));
-    K("Hot only in traffic", "Bus lane hater", 150, "On the road it is fine. In traffic the needle climbs.", "When the car drives, the wind cools. When it stands, two fans must do it.", hurt('fan'));
-    K("Louder than the tractor", "Farmer", 150, "My cows used to like this car. Now they run away.", "There is a hole in the exhaust, at the very back.", hurt('muffler'));
-    K("Always to the left", "Politician", 90, "If I let go of the wheel, it goes to one side by itself.", "Nothing is broken. The front wheels do not look straight ahead. Set the alignment.", s => { s.adj.toe = 8; });
-    K("Before the holiday", "Family of five", 120, "Five people, a dog and a surfboard. Is the air in the tyres right?", "Read both tyre pressures. They are far too low.", s => { s.adj.psiF = 18; s.adj.psiR = 20; });
-  }
+  if (SPEC.car) carJobs(K);
   if (BY.cdisc) K('Smell of burnt clutch', 'Pupil of the driving teacher', SPEC.car ? 420 : 210, 'On the ramp I held it with the pedal. For a long time. It smelled.', SPEC.car ? 'The gearbox hides the clutch: it comes off first.' : 'The engine is out, so the clutch is easy to reach, at the back.', hurt('cdisc', 'cplate'));
 }
-if (BIKE === 'up') {
+if (BIKE === 'up' || BIKE === 'upc') {
   JOBS.length = 0; const K = (t, who, pay, say, tip, set) => JOBS.push({ t, who, pay, say, tip, set });
   K('Oil service', 'Driving teacher', 80, 'My pupils stall it forty times a day. At least give it clean oil.', 'Drain plug, then the filter. Refit both before you pour four litres.', s => { hurt('ofilter')(s); s.oilq = 12; });
   K('It drinks more than before', 'App driver', 60, 'I do three hundred kilometres a day in the dust. Lately it is thirsty and lazy.', 'Look under the black cover on top of the engine.', hurt('afilter'));
@@ -248,7 +251,8 @@ if (BIKE === 'up') {
   K('It limps', 'Vet', 220, 'It runs like a dog with a bad paw. One, two, nothing. One, two, nothing.', 'Spark is fine. The fuel does not come out as it should. The intake manifold must come off.', hurt('inj'));
   K('120,000 kilometres', 'Careful owner', 260, 'The booklet says: change the timing belt now. If it breaks, the engine breaks. I do not want to wait.', 'Accessory belt, pulley and both covers come off first. Change the roller together with the belt.', hurt('camchain', 'tensioner'));
   K('Wrong by a few teeth', 'Used car dealer', 230, 'The last workshop changed the belt. Since then it has no strength at low revs.', 'The camshafts are not on their marks. Open the belt covers and put them in line.', s => { s.adj.camt = 9; });
-  K('Smell of burnt clutch', 'Pupil of the driving teacher', 200, 'On the ramp I held it with the pedal. For a long time. It smelled.', 'The engine is out, so the clutch is easy to reach, at the back.', hurt('cdisc', 'cplate'));
+  K('Smell of burnt clutch', 'Pupil of the driving teacher', SPEC.car ? 420 : 200, 'On the ramp I held it with the pedal. For a long time. It smelled.', SPEC.car ? 'The gearbox hides the clutch: it comes off first.' : 'The engine is out, so the clutch is easy to reach, at the back.', hurt('cdisc', 'cplate'));
+  if (SPEC.car) carJobs(K);
   K('Bubbles in the water', 'Swimming teacher', 420, 'There are bubbles in the coolant bottle. I know bubbles.', 'Fire gets into the water. The head must come off. Its gasket lies below.', hurt('gasket'));
   K('Blue smoke', 'Weekend racer', 560, 'Track day, no oil check. Now it smokes blue and I know that I am guilty.', 'Oil passes the rings. Head off, both sumps off, then the pistons come out.', hurt('rings', 'piston'));
 }
